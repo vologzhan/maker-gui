@@ -78,7 +78,7 @@ func newMaker(srcDir string) (*maker.Node, error) {
 
 func newServer() *echo.Echo {
 	server := echo.New()
-	server.Use(middleware.Logger())
+	server.Use(middleware.RequestLogger())
 	server.Use(middleware.CORSWithConfig(middleware.CORSConfig{
 		AllowOrigins: []string{"*"},
 		AllowHeaders: []string{echo.HeaderOrigin, echo.HeaderContentType, echo.HeaderAccept},
