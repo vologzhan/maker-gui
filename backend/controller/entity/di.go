@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
-	"github.com/vologzhan/maker-gui/backend/maker/repository"
+	"github.com/vologzhan/maker-gui/backend/repository"
 )
 
 func New(server *echo.Echo, rep *repository.Repository) {

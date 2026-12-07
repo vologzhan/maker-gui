@@ -2,7 +2,7 @@ package response
 
 import (
 	"github.com/google/uuid"
-	"github.com/vologzhan/maker-gui/backend/maker/models"
+	"github.com/vologzhan/maker-gui/backend/models"
 )
 
 type Attribute struct {

@@ -4,7 +4,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker"
 	"github.com/vologzhan/maker-common/slices"
-	"github.com/vologzhan/maker-gui/backend/internal/typeconv"
+	"github.com/vologzhan/maker-gui/backend/util/typeconv"
 )
 
 const (

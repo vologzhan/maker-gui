@@ -4,17 +4,17 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
-	"github.com/vologzhan/maker-gui/backend/http/request"
-	"github.com/vologzhan/maker-gui/backend/http/response"
-	"github.com/vologzhan/maker-gui/backend/maker/repository"
+	"github.com/vologzhan/maker-gui/backend/repository"
+	"github.com/vologzhan/maker-gui/backend/request"
+	"github.com/vologzhan/maker-gui/backend/response"
 )
 
-type Delete struct {
+type Update struct {
 	repository *repository.Repository
 }
 
-func (c *Delete) Handle(ctx echo.Context) error {
-	var req request.AttributeDelete
+func (c *Update) Handle(ctx echo.Context) error {
+	var req request.AttributeUpdate
 	if err := ctx.Bind(&req); err != nil {
 		return err
 	}
@@ -27,18 +27,16 @@ func (c *Delete) Handle(ctx echo.Context) error {
 	return ctx.JSON(http.StatusOK, response.NewSuccess())
 }
 
-func (c *Delete) handle(req request.AttributeDelete) error {
+func (c *Update) handle(req request.AttributeUpdate) error {
 	attr, err := c.repository.Attribute(req.Id)
 	if err != nil {
 		return err
 	}
 
-	err = attr.Delete()
+	err = attr.Update(req.NameDb, req.TypeDb, req.Default, req.FkTable, req.FkType, req.Nullable, req.PrimaryKey)
 	if err != nil {
 		return err
 	}
-
-	c.repository.DeleteAttribute(attr)
 
 	service := attr.Entity().Service()
 
