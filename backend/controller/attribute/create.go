@@ -1,9 +1,8 @@
 package attribute
 
 import (
-	"net/http"
+	"context"
 
-	"github.com/labstack/echo/v4"
 	"github.com/vologzhan/maker-gui/backend/models"
 	"github.com/vologzhan/maker-gui/backend/repository"
 	"github.com/vologzhan/maker-gui/backend/request"
@@ -14,29 +13,15 @@ type Create struct {
 	repository *repository.Repository
 }
 
-func (c *Create) Handle(ctx echo.Context) error {
-	var req request.AttributeCreate
-	if err := ctx.Bind(&req); err != nil {
-		return err
-	}
-
-	err := c.handle(req)
-	if err != nil {
-		return err
-	}
-
-	return ctx.JSON(http.StatusOK, response.NewSuccess())
-}
-
-func (c *Create) handle(req request.AttributeCreate) error {
+func (c *Create) Handle(ctx context.Context, req request.AttributeCreate) (*response.Success, error) {
 	entity, err := c.repository.Entity(req.EntityId)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	attr, err := models.NewAttribute(entity, req.Id, req.NameDb, req.TypeDb, req.Default, req.FkTable, req.FkType, req.Nullable, req.PrimaryKey)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	c.repository.CreateAttribute(attr)
@@ -45,5 +30,9 @@ func (c *Create) handle(req request.AttributeCreate) error {
 
 	// todo sql
 
-	return service.Flush()
+	if err := service.Flush(); err != nil {
+		return nil, err
+	}
+
+	return response.NewSuccess(), nil
 }

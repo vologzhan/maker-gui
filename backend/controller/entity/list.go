@@ -1,9 +1,8 @@
 package entity
 
 import (
-	"net/http"
+	"context"
 
-	"github.com/labstack/echo/v4"
 	"github.com/vologzhan/maker-gui/backend/repository"
 	"github.com/vologzhan/maker-gui/backend/request"
 	"github.com/vologzhan/maker-gui/backend/response"
@@ -13,21 +12,7 @@ type List struct {
 	repository *repository.Repository
 }
 
-func (c *List) Handle(ctx echo.Context) error {
-	var req request.EntityList
-	if err := ctx.Bind(&req); err != nil {
-		return err
-	}
-
-	res, err := c.handle(req)
-	if err != nil {
-		return err
-	}
-
-	return ctx.JSON(http.StatusOK, res)
-}
-
-func (c *List) handle(req request.EntityList) (*response.EntityList, error) {
+func (c *List) Handle(ctx context.Context, req request.EntityList) (*response.EntityList, error) {
 	service, err := c.repository.Service(req.ServiceId)
 	if err != nil {
 		return nil, err

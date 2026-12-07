@@ -1,17 +1,16 @@
 package entity
 
 import (
-	"net/http"
-
 	"github.com/labstack/echo/v4"
 	"github.com/vologzhan/maker-gui/backend/repository"
+	"github.com/vologzhan/maker-gui/backend/util/http"
 )
 
 func New(server *echo.Echo, rep *repository.Repository) {
 	g := server.Group("/api/entity")
 
-	g.Add(http.MethodGet, "/service/:service-id", (&List{rep}).Handle)
-	g.Add(http.MethodPost, "/service/:service-id", (&Create{rep}).Handle)
-	g.Add(http.MethodDelete, "/:id", (&Delete{rep}).Handle)
-	g.Add(http.MethodPut, "/:id", (&Update{rep}).Handle)
+	g.Add(http.MethodGet, "/service/:service-id", http.Handler((&List{rep}).Handle))
+	g.Add(http.MethodPost, "/service/:service-id", http.Handler((&Create{rep}).Handle))
+	g.Add(http.MethodDelete, "/:id", http.Handler((&Delete{rep}).Handle))
+	g.Add(http.MethodPut, "/:id", http.Handler((&Update{rep}).Handle))
 }

@@ -1,9 +1,8 @@
 package entity
 
 import (
-	"net/http"
+	"context"
 
-	"github.com/labstack/echo/v4"
 	"github.com/vologzhan/maker-gui/backend/models"
 	"github.com/vologzhan/maker-gui/backend/repository"
 	"github.com/vologzhan/maker-gui/backend/request"
@@ -14,34 +13,24 @@ type Create struct {
 	repository *repository.Repository
 }
 
-func (c *Create) Handle(ctx echo.Context) error {
-	var req request.EntityCreate
-	if err := ctx.Bind(&req); err != nil {
-		return err
-	}
-
-	err := c.handle(req)
-	if err != nil {
-		return err
-	}
-
-	return ctx.JSON(http.StatusOK, response.NewSuccess())
-}
-
-func (c *Create) handle(req request.EntityCreate) error {
+func (c *Create) Handle(ctx context.Context, req request.EntityCreate) (*response.Success, error) {
 	service, err := c.repository.Service(req.ServiceId)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	entity, err := models.NewEntity(service, req.Id, req.NameDb, req.NamePlural)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	c.repository.CreateEntity(entity)
 
 	// todo sql
 
-	return service.Flush()
+	if err := service.Flush(); err != nil {
+		return nil, err
+	}
+
+	return response.NewSuccess(), nil
 }

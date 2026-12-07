@@ -1,10 +1,10 @@
 package service
 
 import (
-	"net/http"
+	"context"
 
-	"github.com/labstack/echo/v4"
 	"github.com/vologzhan/maker-gui/backend/repository"
+	"github.com/vologzhan/maker-gui/backend/request"
 	"github.com/vologzhan/maker-gui/backend/response"
 )
 
@@ -12,16 +12,7 @@ type List struct {
 	rep *repository.Repository
 }
 
-func (c *List) Handle(ctx echo.Context) error {
-	res, err := c.handle()
-	if err != nil {
-		return err
-	}
-
-	return ctx.JSON(http.StatusOK, res)
-}
-
-func (c *List) handle() (*response.ServiceList, error) {
+func (c *List) Handle(ctx context.Context, req request.ServiceList) (*response.ServiceList, error) {
 	root := c.rep.Root()
 
 	services, err := root.Services()
