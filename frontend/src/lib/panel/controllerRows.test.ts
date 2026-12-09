@@ -14,7 +14,7 @@ function controller(id: string, path: string, endpoints: TreeEndpoint[]): TreeCo
 function sectionNode(controllers: TreeController[]): TreeNode {
   const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
     id: 'svc', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
-    has_fields: false, route_paths: false, shared_types: false, fixed: false, entities: [], controllers,
+    has_fields: false, fixed: false, entities: [], controllers,
   }
   const data: TreeGet = { templates: [], field_types: [], column_types: [], services: [svc] }
   const section = flatten(buildTree(data)).find((n) => n.kind === 'controllers')

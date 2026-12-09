@@ -93,7 +93,7 @@
   }
   .danger {
     color: #fff;
-    background: #a12020;
+    background: var(--danger);
     border: none;
     border-radius: 4px;
   }

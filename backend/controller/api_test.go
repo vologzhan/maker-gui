@@ -181,7 +181,8 @@ func TestSelfControllers(t *testing.T) {
 	svc := svcs[0]
 	assert.Equal(t, "maker", svc["template"])
 	assert.Equal(t, false, svc["has_entities"])
-	assert.Equal(t, true, svc["route_paths"])
+	assert.NotContains(t, svc, "route_paths")
+	assert.NotContains(t, svc, "shared_types")
 
 	sid := svc["id"].(string)
 	ctls := map[string]map[string]any{}

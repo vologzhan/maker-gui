@@ -6,7 +6,7 @@ import { navigate, visibleNodes } from './keys'
 function service(): TreeService {
   return { default_name: false, has_migrations: false, migration: null,
     id: 's', name: 'svc', template: 'maker', has_entities: false, has_controllers: true,
-    has_fields: false, route_paths: true, shared_types: true, fixed: true, entities: [],
+    has_fields: false, fixed: true, entities: [],
     controllers: [
       { default_name: false, id: 'c1', name: 'a', path: '/a', dtos: [], endpoints: [
         { default_name: false, id: 'e1', name: 'one', method: 'Get', path: '/', full_path: '/a', draft: false, missing: [], request: [], response: [] },

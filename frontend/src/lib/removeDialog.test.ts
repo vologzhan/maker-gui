@@ -5,7 +5,7 @@ import { buildTree, flatten, type TreeNode } from './tree'
 
 const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
   id: 'svc', name: 'maker-gui', template: 'maker', has_entities: true, has_controllers: true,
-  has_fields: true, route_paths: true, shared_types: true, fixed: false,
+  has_fields: true, fixed: false,
   entities: [{ default_name: false, id: 'ent', name: 'user', attributes: [] }],
   controllers: [{ default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [],
     endpoints: [{ default_name: false, id: 'ep', name: 'list', method: 'GET', path: '', full_path: '/api/item', draft: false, missing: [], request: [], response: [] }],

@@ -33,8 +33,10 @@ const SECTION_CREATE: Partial<Record<NodeKind, { kind: CreateKind; label: string
 }
 
 export type CreateItem = Extract<MenuItem, { op: 'create' | 'createService' }>
+/** Создание узла внутри якоря (без createService). */
+export type CreateAction = Extract<MenuItem, { op: 'create' }>
 
-function createItem(kind: CreateKind, anchor: TreeNode, label: string = CREATE_LABEL[kind]): MenuItem {
+function createItem(kind: CreateKind, anchor: TreeNode, label: string = CREATE_LABEL[kind]): CreateAction {
   return { label, op: 'create', kind, anchor }
 }
 
@@ -58,17 +60,17 @@ export function menuItems(node: TreeNode): MenuItem[] {
   ]
 }
 
+/** Подписи кнопок-иконок правой панели: без «+ » (FAQ 13), плюс сам — иконка. */
 const PANEL_CREATE_LABEL: Partial<Record<CreateKind, string>> = {
-  controller: '+ Группа контроллеров',
-  entity: '+ Таблица',
-  endpoint: '+ Endpoint',
+  controller: 'Группа контроллеров',
+  entity: 'Таблица',
+  endpoint: 'Endpoint',
 }
 
-/** Действия правой панели контроллера и раздела (FAQ 11): «+ …» и удаление каждого ребёнка — те же операции, что в меню. */
-export function panelItems(node: TreeNode): MenuItem[] {
+/** Создание в правой панели (FAQ 5, 13): плюс в заголовке раздела или группы/контроллера. Null — у узла нет создания. */
+export function panelCreate(node: TreeNode): CreateAction | null {
   const kind = node.kind === 'controller' ? 'endpoint' : SECTION_CREATE[node.kind]?.kind
-  const creates: MenuItem[] = kind ? [createItem(kind, node, PANEL_CREATE_LABEL[kind])] : []
-  return [...creates, ...node.children.map((child): MenuItem => ({ label: 'Удалить', op: 'delete', node: child }))]
+  return kind ? createItem(kind, node, PANEL_CREATE_LABEL[kind]) : null
 }
 
 /** Пункты кнопки «+ Сервис» над деревом: по одному на шаблон, даже если шаблон один (FAQ 3). */

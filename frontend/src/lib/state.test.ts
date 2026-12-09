@@ -14,8 +14,6 @@ function service(ctlId: string, epId: string): TreeService {
     has_entities: false,
     has_controllers: true,
     has_fields: false,
-    route_paths: true,
-    shared_types: true,
     fixed: true,
     entities: [],
     controllers: [

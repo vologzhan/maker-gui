@@ -4,6 +4,10 @@ import type { TreeController, TreeField, TreeService } from '../../api/response/
 import { buildTree, flatten } from '../tree'
 import ControllerForm from './ControllerForm.svelte'
 
+/** h2 и кнопка aria-label находятся внутри одного div строки заголовка (PageHeader). */
+const ROW_RE = (heading: string, label: string) =>
+  new RegExp(`<div class="page-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
+
 const f = (id: string, name: string): TreeField => ({ default_name: false,
   id, name, type: 'string', array: false, optional: false, source: '', draft: false, missing: [], error: '',
 })
@@ -16,7 +20,7 @@ function controllerNode(has_fields: boolean, template = 'maker', endpoints: Tree
   }
   const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
     id: 'svc', name: 'svc', template, has_entities: false, has_controllers: true,
-    has_fields, route_paths: true, shared_types: true, fixed: true, entities: [], controllers: [ctl],
+    has_fields, fixed: true, entities: [], controllers: [ctl],
   }
   const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.id === 'ctl')
   if (!node) throw new Error('нет узла контроллера')
@@ -44,12 +48,38 @@ describe('ControllerForm: endpoint и удаление (FAQ 11)', () => {
   it('список endpoint, «+ Endpoint» и «Удалить группу контроллеров»', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true, 'maker', [ep]) } }).body
     expect(html).toContain('list')
-    expect(html).toContain('+ Endpoint')
     expect(html).toContain('Удалить группу контроллеров')
+    expect(html).not.toContain('+ Endpoint')
   })
 
-  it('заголовок вкладки — «Группа контроллеров», кнопка удаления сразу под ним (TASK 13, 14)', () => {
+  it('заголовок вкладки — «Группа контроллеров», корзина в той же строке справа (TASK 13, 14, FAQ 4)', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true) } }).body
-    expect(html).toMatch(/<h2>Группа контроллеров<\/h2>(?:\s*<[^>]+>)*\s*Удалить группу контроллеров/)
+    expect(html).toMatch(ROW_RE('Группа контроллеров', 'Удалить группу контроллеров'))
+    expect(html).not.toMatch(/>Удалить группу контроллеров</)
+  })
+})
+
+describe('ControllerForm: плюс «Тип» в заголовке «Типы DTO» (FAQ 5, 13)', () => {
+  it('плюс с aria-label «Тип» стоит в строке заголовка «Типы DTO»; текста «+ Тип» нет', () => {
+    const html = render(ControllerForm, { props: { node: controllerNode(true) } }).body
+    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Типы DTO(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Тип"/)
+    expect(html).not.toContain('+ Тип')
+  })
+})
+
+describe('DtoBlock: плюс «Поле» и «Удалить тип» в строке имени типа (решение 5, FAQ 8)', () => {
+  it('плюс «Поле» и корзина «Удалить тип» в одной строке с полем имени', () => {
+    const html = render(ControllerForm, { props: { node: controllerNode(true) } }).body
+    expect(html).toMatch(/<div class="head field-row[^"]*">(?:(?!<\/div>)[\s\S])*?aria-label="Поле"(?:(?!<\/div>)[\s\S])*?aria-label="Удалить тип"/)
+    expect(html).not.toContain('+ Поле')
+  })
+})
+
+describe('ControllerForm: раздел «Endpoints» с плюсом «Endpoint» (FAQ 5, 13)', () => {
+  const ep = { default_name: false, id: 'ep', name: 'list', method: 'Get', path: '/list', full_path: '/api/item/list', draft: false, missing: [], request: [], response: [] }
+
+  it('заголовок «Endpoints», плюс «Endpoint» в той же строке', () => {
+    const html = render(ControllerForm, { props: { node: controllerNode(true, 'maker', [ep]) } }).body
+    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Endpoints(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Endpoint"/)
   })
 })

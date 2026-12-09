@@ -73,6 +73,6 @@
     background: var(--selected, #dbe7ff);
   }
   .danger {
-    color: #a12020;
+    color: var(--danger);
   }
 </style>

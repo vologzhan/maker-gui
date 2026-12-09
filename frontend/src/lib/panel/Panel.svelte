@@ -33,8 +33,6 @@
 <style>
   .panel {
     padding: 16px;
-  }
-  .hint {
-    color: #7a8294;
+    max-width: var(--content-width);
   }
 </style>

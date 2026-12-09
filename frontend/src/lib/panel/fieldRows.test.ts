@@ -52,7 +52,7 @@ describe('endpointDtoNames', () => {
   const data: TreeGet = {
     templates: [], field_types: [], column_types: [], services: [{ default_name: false, has_migrations: false, migration: null,
       id: 'svc', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
-      has_fields: true, route_paths: true, shared_types: true, fixed: true, entities: [],
+      has_fields: true, fixed: true, entities: [],
       controllers: [{ default_name: false,
         id: 'ctl', name: 'item', path: '/api/item',
         dtos: [{ default_name: false, id: 'd1', name: 'ItemDto', fields: [] }],

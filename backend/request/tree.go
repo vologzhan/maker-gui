@@ -13,8 +13,6 @@ type TreeService struct {
 	HasEntities    bool             `json:"has_entities"`
 	HasControllers bool             `json:"has_controllers"`
 	HasFields      bool             `json:"has_fields"`
-	RoutePaths     bool             `json:"route_paths"`
-	SharedTypes    bool             `json:"shared_types"`
 	Fixed          bool             `json:"fixed"`
 	Entities       []TreeEntity     `json:"entities"`
 	Controllers    []TreeController `json:"controllers"`

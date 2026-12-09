@@ -141,6 +141,11 @@ export function resolveSelection(roots: TreeNode[], prev: { key: string | null; 
   return all.find((n) => samePath(n.path, prev.path)) ?? null
 }
 
+/** Название раздела как в заголовке его страницы и в ссылке на странице сервиса (FAQ 9). */
+export function sectionTitle(node: TreeNode): string {
+  return node.kind === 'controllers' ? 'Группы контроллеров' : node.name
+}
+
 /** Сколько элементов удалится вместе с узлом (без виртуальных разделов) — для диалога (FAQ 7). */
 export function countRemoved(node: TreeNode): number {
   return node.children.reduce((sum, c) => sum + (isVirtual(c.kind) ? 0 : 1) + countRemoved(c), 0)

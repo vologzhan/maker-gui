@@ -15,8 +15,6 @@ export type TreeService = {
   has_entities: boolean
   has_controllers: boolean
   has_fields: boolean
-  route_paths: boolean
-  shared_types: boolean
   fixed: boolean
   entities: TreeEntity[]
   controllers: TreeController[]

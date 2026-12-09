@@ -1,5 +1,6 @@
 <script lang="ts">
   import { icons } from './icons'
+  import Icon from './Icon.svelte'
   import InlineRename from './InlineRename.svelte'
   import type { TreeService } from '../api/response/tree'
   import type { TreeNode } from './tree'
@@ -10,6 +11,7 @@
     depth,
     expanded,
     selected,
+    menuOpen = false,
     renaming,
     onselect,
     ontoggle,
@@ -21,6 +23,8 @@
     depth: number
     expanded: boolean
     selected: boolean
+    /** Контекстное меню открыто для этой строки: рамка, выделение не меняется (FAQ 3). */
+    menuOpen?: boolean
     renaming: boolean
     onselect: (node: TreeNode) => void
     ontoggle: (node: TreeNode) => void
@@ -36,6 +40,7 @@
 <div
   class="row"
   class:selected
+  class:menu-open={menuOpen}
   style:padding-left="{depth * 14 + 4}px"
   role="treeitem"
   tabindex="-1"
@@ -49,7 +54,7 @@
 >
   {#if hasChildren}
     <button class="chevron" class:open={expanded} aria-label={expanded ? 'Свернуть' : 'Раскрыть'} onclick={() => ontoggle(node)}>
-      <svg viewBox="0 0 16 16" width="12" height="12"><path d={icons.chevron} fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+      <Icon icon={icons.chevron} size={12} />
     </button>
   {:else}
     <span class="chevron-gap"></span>
@@ -77,6 +82,9 @@
   .row.selected {
     background: var(--selected, #dbe7ff);
   }
+  .row.menu-open {
+    box-shadow: inset 0 0 0 1px var(--accent, #4a7bd0);
+  }
   .chevron,
   .chevron-gap {
     flex: none;
@@ -86,10 +94,10 @@
     background: none;
     padding: 0;
   }
-  .chevron svg {
+  .chevron :global(svg) {
     transition: transform 0.1s;
   }
-  .chevron.open svg {
+  .chevron.open :global(svg) {
     transform: rotate(90deg);
   }
   .label {

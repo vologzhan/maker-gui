@@ -46,8 +46,6 @@ func newService(n *repository.ServiceNode) response.TreeService {
 		HasControllers: s.HasControllers(),
 		HasFields:      s.HasFields(),
 		HasMigrations:  s.HasMigrations(),
-		RoutePaths:     s.HasRoutePaths(),
-		SharedTypes:    s.SharedTypes(),
 		Fixed:          n.Fixed,
 		DefaultName:    n.DefaultName,
 		Entities:       mapSlice(n.Entities, newEntity),

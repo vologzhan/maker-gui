@@ -1,16 +1,22 @@
 <script lang="ts">
-  import type { TreeNode } from '../tree'
+  import { panelCreate } from '../actions'
+  import { sectionTitle, type TreeNode } from '../tree'
   import ChildList from './ChildList.svelte'
+  import CreateButton from './CreateButton.svelte'
   import GroupList from './GroupList.svelte'
+  import SectionHeader from './SectionHeader.svelte'
 
   let { node }: { node: TreeNode } = $props()
 
-  /** Заголовок страницы раздела: у групп контроллеров — не имя узла дерева (FAQ 11). */
-  const heading = $derived(node.kind === 'controllers' ? 'Группы контроллеров' : node.name)
+  const create = $derived(panelCreate(node))
 </script>
 
 <div class="section">
-  <h2>{heading}</h2>
+  <SectionHeader heading={sectionTitle(node)}>
+    {#snippet actions()}
+      <CreateButton action={create} />
+    {/snippet}
+  </SectionHeader>
   {#if node.kind === 'controllers'}
     <GroupList {node} />
   {:else}

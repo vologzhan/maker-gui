@@ -5,7 +5,11 @@
   import type { TreeNode } from '../tree'
   import Field from './Field.svelte'
   import FieldTable from './FieldTable.svelte'
-  import PanelHeader from './PanelHeader.svelte'
+  import PageHeader from './PageHeader.svelte'
+  import SectionHeader from './SectionHeader.svelte'
+  import IconButton from '../IconButton.svelte'
+  import { icons } from '../icons'
+  import { addField } from './create'
   import { ancestor, endpointDtoNames, hasFieldsOf } from './fieldRows'
   import type { TreeController } from '../../api/response/tree'
   import { endpointUpdate, httpMethod } from './requests'
@@ -23,14 +27,14 @@
 </script>
 
 <div>
-  <PanelHeader {node} heading="Endpoint" />
+  <PageHeader {node} heading="Endpoint" />
   <Field
     label="Имя"
     value={nameInput(d.default_name, d.name)}
     missing={node.missing.includes('name')}
     onsave={(v) => (hasNameEdit(d.default_name, v as string) ? saveForm(() => endpoint.update(endpointUpdate(d, { name: v as string }))) : Promise.resolve())}
   />
-  <div class="route">
+  <div class="field-row route">
     <Field
       label="Метод"
       kind="select"
@@ -39,30 +43,52 @@
       missing={node.missing.includes('method')}
       onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { method: v as string })))}
     />
-    <input type="text" disabled value={groupPath} aria-label="Путь группы" class="prefix" />
-    <Field
-      label="Путь"
-      value={d.path}
-      onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v as string })))}
-    />
+    <div class="path-pair">
+      <span class="title">Путь</span>
+      <div class="pair">
+        <input type="text" disabled value={groupPath} aria-label="Путь группы" class="prefix" />
+        <Field
+          hideLabel
+          label="Путь"
+          value={d.path}
+          onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v as string })))}
+        />
+      </div>
+    </div>
   </div>
   {#if withFields}
-    <h3>Request</h3>
-    <FieldTable part="request" parentId={d.id} fields={d.request} {dtoNames} method={httpMethod(d.method)} />
-    <h3>Response</h3>
-    <FieldTable part="response" parentId={d.id} fields={d.response} {dtoNames} method={httpMethod(d.method)} />
+    <SectionHeader level="h3" heading="Request">
+      {#snippet actions()}
+        <IconButton icon={icons.plus} label="Поле" onclick={() => addField(d.id, 'request', httpMethod(d.method), dtoNames)} />
+      {/snippet}
+    </SectionHeader>
+    <FieldTable part="request" fields={d.request} {dtoNames} />
+    <SectionHeader level="h3" heading="Response">
+      {#snippet actions()}
+        <IconButton icon={icons.plus} label="Поле" onclick={() => addField(d.id, 'response', httpMethod(d.method), dtoNames)} />
+      {/snippet}
+    </SectionHeader>
+    <FieldTable part="response" fields={d.response} {dtoNames} />
   {/if}
 </div>
 
 <style>
-  .route {
+  .path-pair {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .title {
+    color: var(--label);
+  }
+  .pair {
     display: flex;
     align-items: flex-end;
-    gap: 0;
   }
   .prefix {
-    background: #eef0f4;
-    color: #7a8294;
+    background: var(--badge);
+    color: var(--muted);
     border-right: none;
   }
 </style>

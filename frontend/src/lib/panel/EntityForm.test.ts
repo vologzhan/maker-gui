@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest'
+import { render } from 'svelte/server'
+import type { TreeEntity, TreeService } from '../../api/response/tree'
+import { buildTree, flatten } from '../tree'
+import EntityForm from './EntityForm.svelte'
+
+function entityNode() {
+  const ent: TreeEntity = { id: 'ent', name: 'item', default_name: false, attributes: [] }
+  const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
+    id: 'svc', name: 'svc', template: 'maker', has_entities: true, has_controllers: false,
+    has_fields: false, fixed: true, entities: [ent], controllers: [],
+  }
+  const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.id === 'ent')
+  if (!node) throw new Error('нет узла таблицы')
+  return node
+}
+
+describe('EntityForm: плюс «Колонка» в заголовке раздела (FAQ 5, 13)', () => {
+  it('плюс с aria-label «Колонка» стоит в строке заголовка «Колонки», до таблицы; текста «+ Колонка» нет', () => {
+    const html = render(EntityForm, { props: { node: entityNode() } }).body
+    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Колонки(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Колонка"/)
+    expect(html.indexOf('aria-label="Колонка"')).toBeLessThan(html.indexOf('<table'))
+    expect(html).not.toContain('+ Колонка')
+  })
+})

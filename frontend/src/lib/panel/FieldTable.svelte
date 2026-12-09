@@ -5,26 +5,22 @@
   import { sourceOptions, typeOptions } from '../fieldType'
   import { treeStore } from '../state.svelte'
   import ConfirmDialog from '../ConfirmDialog.svelte'
+  import IconButton from '../IconButton.svelte'
+  import { icons } from '../icons'
   import Field from './Field.svelte'
-  import { createFieldBody, fieldRows, type TablePart } from './fieldRows'
+  import { fieldRows, type TablePart } from './fieldRows'
   import { fieldUpdate, type FieldChange } from './requests'
   import { hasNameEdit, nameInput } from '../names'
 
   let {
     part,
-    parentId,
     fields,
     dtoNames,
-    method = '',
   }: {
     part: TablePart
-    /** Id endpoint (настоящего или черновика): родитель создаваемых полей. */
-    parentId: string
     fields: TreeField[]
     /** Имена DTO-типов контроллера для списка типов. */
     dtoNames: string[]
-    /** Метод endpoint (для request): от него зависит источник нового поля (TASK 3). */
-    method?: string
   } = $props()
 
   const rows = $derived(fieldRows(fields, part))
@@ -35,14 +31,6 @@
 
   function save(f: TreeField, change: FieldChange) {
     return saveForm(() => field.update(fieldUpdate(f, change)))
-  }
-
-  async function add() {
-    try {
-      await saveForm(() => field.create(createFieldBody(parentId, part, crypto.randomUUID(), types[0] ?? '', method)))
-    } catch (error) {
-      reportSaveError(error)
-    }
   }
 
   async function remove(f: TreeField) {
@@ -96,9 +84,9 @@
               <Field hideLabel label="Источник" kind="select" options={sourceOptions(row.locks.source)} value={f.source} disabled={row.locks.source} missing={f.missing.includes('source')} onsave={(v) => save(f, { source: v as string })} />
             </td>
           {/if}
-          <td>
+          <td class="actions">
             {#if row.removable}
-              <button onclick={() => (confirm = f)}>Удалить</button>
+              <IconButton icon={icons.trash} label="Удалить" danger onclick={() => (confirm = f)} />
             {/if}
           </td>
         </tr>
@@ -106,7 +94,6 @@
     </tbody>
   </table>
   {#if rows.length === 0}<p class="hint">Полей пока нет.</p>{/if}
-  <button onclick={add}>+ Поле</button>
 </div>
 
 {#if confirm}
@@ -138,11 +125,11 @@
   td :global(.field) {
     margin-bottom: 0;
   }
+  td.actions {
+    vertical-align: middle;
+  }
   .error {
     display: block;
-    color: #a12020;
-  }
-  .hint {
-    color: #7a8294;
+    color: var(--danger);
   }
 </style>

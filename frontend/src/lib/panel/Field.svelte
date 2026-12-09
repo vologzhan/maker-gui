@@ -91,11 +91,11 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    margin-bottom: 12px;
+    margin-bottom: var(--field-gap, 12px);
     font-size: 13px;
   }
   .title {
-    color: #4a5263;
+    color: var(--label);
   }
   .required {
     margin-left: 6px;
@@ -114,10 +114,10 @@
     border-color: var(--warn, #b26a00);
   }
   .invalid input[type='text'] {
-    border-color: #a12020;
+    border-color: var(--danger);
     background: #fdecec;
   }
   .error {
-    color: #a12020;
+    color: var(--danger);
   }
 </style>

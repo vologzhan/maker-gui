@@ -2,6 +2,7 @@
   import { service } from '../../api/controller/service'
   import type { ServiceContainers } from '../../api/response/service'
   import { composeErrorText, composeVisible } from './compose'
+  import SectionHeader from './SectionHeader.svelte'
 
   let { id }: { id: string } = $props()
 
@@ -48,7 +49,12 @@
 
 {#if composeVisible(status, failed)}
   <div class="compose">
-    <h3>Контейнеры</h3>
+    <SectionHeader level="h3" heading="Контейнеры">
+      {#snippet actions()}
+        <button onclick={up} disabled={busy}>docker compose up -d</button>
+        <button onclick={() => load(id)} disabled={busy} aria-label="Обновить статус">↻</button>
+      {/snippet}
+    </SectionHeader>
     {#if status && status.containers.length > 0}
       <ul>
         {#each status.containers as c (c.name)}
@@ -58,10 +64,6 @@
     {:else if status}
       <p class="hint">Контейнеров нет</p>
     {/if}
-    <div class="row">
-      <button onclick={up} disabled={busy}>docker compose up -d</button>
-      <button onclick={() => load(id)} disabled={busy}>↻</button>
-    </div>
     {#if error}
       <pre class="error" role="alert">{error}</pre>
     {/if}
@@ -73,18 +75,11 @@
     margin: 8px 0 12px;
     font-size: 14px;
   }
-  .hint {
-    color: #7a8294;
-  }
-  .row {
-    display: flex;
-    gap: 8px;
-  }
   pre {
     white-space: pre-wrap;
     font-size: 12px;
   }
   .error {
-    color: #a33;
+    color: var(--danger);
   }
 </style>

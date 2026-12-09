@@ -4,10 +4,14 @@ import type { TreeGet, TreeService } from '../../api/response/tree'
 import { buildTree, flatten, type TreeNode } from '../tree'
 import ServicePanel from './ServicePanel.svelte'
 
+/** h2 и кнопка aria-label находятся внутри одного div строки заголовка (PageHeader). */
+const ROW_RE = (heading: string, label: string) =>
+  new RegExp(`<div class="page-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
+
 function serviceNode(fixed: boolean, over: Partial<TreeService> = {}): TreeNode {
   const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
     id: 'svc', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
-    has_fields: true, route_paths: true, shared_types: true, fixed, entities: [], controllers: [], ...over,
+    has_fields: true, fixed, entities: [], controllers: [], ...over,
   }
   const data: TreeGet = { templates: [], field_types: [], column_types: [], services: [svc] }
   const node = flatten(buildTree(data)).find((n) => n.kind === 'service')
@@ -15,10 +19,11 @@ function serviceNode(fixed: boolean, over: Partial<TreeService> = {}): TreeNode 
   return node
 }
 
-describe('ServicePanel: кнопка удаления в шапке (TASK 10, 11, FAQ 8)', () => {
-  it('нефиксированный сервис: «Удалить сервис» сразу после заголовка', () => {
+describe('ServicePanel: кнопка удаления в строке заголовка (TASK 1.1, FAQ 4, 6, 8)', () => {
+  it('нефиксированный сервис: имя и корзина «Удалить сервис» в одной строке заголовка', () => {
     const html = render(ServicePanel, { props: { node: serviceNode(false) } }).body
-    expect(html).toMatch(/<h2>maker-gui<\/h2>(?:\s*<[^>]+>)*\s*Удалить сервис/)
+    expect(html).toMatch(ROW_RE('maker-gui', 'Удалить сервис'))
+    expect(html).not.toMatch(/>Удалить сервис</)
   })
 
   it('фиксированный сервис: кнопки удаления нет', () => {
@@ -27,16 +32,42 @@ describe('ServicePanel: кнопка удаления в шапке (TASK 10, 11
   })
 })
 
-describe('ServicePanel: подменю разделов (TASK 2, FAQ 4)', () => {
-  it('со всеми разделами: ссылки «Контроллеры» и «Таблицы»', () => {
-    const html = render(ServicePanel, { props: { node: serviceNode(false, { has_entities: true }) } }).body
-    expect(html).toContain('>Контроллеры<')
-    expect(html).toContain('>Таблицы<')
+describe('ServicePanel: ссылки разделов со счётчиками (TASK 1.3, FAQ 9)', () => {
+  const ctl = { default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [] }
+  const ent = (id: string) => ({ default_name: false, id, name: id, attributes: [] })
+
+  it('одна группа и две таблицы: «Группы контроллеров · 1» и «Таблицы · 2» в одной строке', () => {
+    const node = serviceNode(false, { has_entities: true, controllers: [ctl], entities: [ent('a'), ent('b')] })
+    const html = render(ServicePanel, { props: { node } }).body
+    expect(html).toContain('Группы контроллеров · 1')
+    expect(html).toContain('Таблицы · 2')
+    expect(html).toMatch(/Группы контроллеров · 1[\s\S]*?Таблицы · 2/)
   })
 
   it('без таблиц: ссылки «Таблицы» нет', () => {
-    const html = render(ServicePanel, { props: { node: serviceNode(false, { has_entities: false }) } }).body
-    expect(html).toContain('>Контроллеры<')
-    expect(html).not.toContain('>Таблицы<')
+    const html = render(ServicePanel, { props: { node: serviceNode(false, { has_entities: false, controllers: [ctl] }) } }).body
+    expect(html).toContain('Группы контроллеров · 1')
+    expect(html).not.toContain('Таблицы ·')
+  })
+
+  it('порядок: заголовок, строка шаблона, ссылки разделов, поле «Имя сервиса»', () => {
+    const node = serviceNode(false, { has_entities: true, controllers: [ctl], entities: [ent('a')] })
+    const html = render(ServicePanel, { props: { node } }).body
+    const at = (s: string) => html.indexOf(s)
+    expect(at('<h2>maker-gui</h2>')).toBeGreaterThanOrEqual(0)
+    expect(at('<h2>maker-gui</h2>')).toBeLessThan(at('maker</p>'))
+    expect(at('maker</p>')).toBeLessThan(at('Группы контроллеров · 1'))
+    expect(at('Группы контроллеров · 1')).toBeLessThan(at('Имя сервиса'))
+  })
+})
+
+describe('ServicePanel: информация о шаблоне и перечитывание убраны (FAQ 2, 7, 10)', () => {
+  it('нет «Перечитать», флагов и пометки «фиксированный сервис»', () => {
+    const html = render(ServicePanel, { props: { node: serviceNode(true) } }).body
+    expect(html).not.toContain('Перечитать')
+    expect(html).not.toContain('Пути в коде')
+    expect(html).not.toContain('Общие типы')
+    expect(html).not.toContain('Шаблон:')
+    expect(html).not.toContain('фиксированный сервис')
   })
 })

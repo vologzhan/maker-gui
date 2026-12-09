@@ -13,7 +13,7 @@ import { buildTree, flatten, type TreeNode } from './tree'
 
 const shop: TreeService = {
   default_name: false, id: 'shop', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
-  has_fields: false, route_paths: false, shared_types: false, fixed: false, entities: [], has_migrations: true,
+  has_fields: false, fixed: false, entities: [], has_migrations: true,
   controllers: [{
     default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [],
     endpoints: [{ default_name: false, id: 'ep', name: 'list', method: 'Get', path: '/list', full_path: '/api/item/list', draft: false, missing: [], request: [], response: [] }],

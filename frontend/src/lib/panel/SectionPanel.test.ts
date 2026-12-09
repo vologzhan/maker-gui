@@ -8,7 +8,7 @@ function entitiesSection(): TreeNode {
   const ent: TreeEntity = { default_name: false, id: 'ent', name: 'product', attributes: [] }
   const svc: TreeService = { default_name: false, has_migrations: true, migration: null,
     id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false,
-    has_fields: false, route_paths: false, shared_types: false, fixed: false, entities: [ent], controllers: [],
+    has_fields: false, fixed: false, entities: [ent], controllers: [],
   }
   const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'entities')
   if (!section) throw new Error('нет раздела таблиц')
@@ -18,7 +18,7 @@ function entitiesSection(): TreeNode {
 function controllersSection(): TreeNode {
   const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
     id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
-    has_fields: false, route_paths: false, shared_types: false, fixed: false, entities: [], controllers: [],
+    has_fields: false, fixed: false, entities: [], controllers: [],
   }
   const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controllers')
   if (!section) throw new Error('нет раздела контроллеров')
@@ -26,11 +26,11 @@ function controllersSection(): TreeNode {
 }
 
 describe('SectionPanel: группы с endpoint (TASK 17, 18, 21, 22, FAQ 9)', () => {
-  it('у каждой группы путь, строка endpoint «имя · метод · путь» и «+ Endpoint»', () => {
+  it('у каждой группы путь, строка endpoint «имя · метод · путь»; плюс «Endpoint» стоит перед корзиной в строке группы', () => {
     const ep = { default_name: false, id: 'ep', name: 'list', method: 'post', path: '/list', full_path: '/api/item/list', draft: false, missing: [], request: [], response: [] }
     const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
       id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
-      has_fields: false, route_paths: false, shared_types: false, fixed: false, entities: [],
+      has_fields: false, fixed: false, entities: [],
       controllers: [{ default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [ep] }],
     }
     const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controllers')
@@ -38,23 +38,27 @@ describe('SectionPanel: группы с endpoint (TASK 17, 18, 21, 22, FAQ 9)', 
     const html = render(SectionPanel, { props: { node: section } }).body
     expect(html).toContain('/api/item')
     expect(html).toContain('list · POST · /api/item/list')
-    expect(html).toContain('+ Endpoint')
+    const plus = html.indexOf('aria-label="Endpoint"')
+    expect(plus).toBeGreaterThan(-1)
+    expect(plus).toBeLessThan(html.indexOf('aria-label="Удалить"'))
+    expect(html).not.toContain('+ Endpoint')
   })
 })
 
-describe('SectionPanel: заголовок раздела групп контроллеров (TASK 20, FAQ 11)', () => {
-  it('заголовок — «Группы контроллеров», а не имя узла дерева', () => {
+describe('SectionPanel: заголовок раздела групп контроллеров (TASK 20, FAQ 5, 11)', () => {
+  it('заголовок — «Группы контроллеров», плюс «Группа контроллеров» в той же строке', () => {
     const html = render(SectionPanel, { props: { node: controllersSection() } }).body
-    expect(html).toContain('<h2>Группы контроллеров</h2>')
-    expect(html).toContain('+ Группа контроллеров')
+    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h2>Группы контроллеров(?:<!--[^>]*-->)*<\/h2>(?:(?!<\/div>)[\s\S])*?aria-label="Группа контроллеров"/)
+    expect(html).not.toContain('+ Группа контроллеров')
   })
 })
 
-describe('SectionPanel: список детей, «+ …» и удаление в строке (FAQ 11)', () => {
-  it('показывает таблицы, кнопку «+ Таблица» и удаление в строке', () => {
+describe('SectionPanel: список детей, плюс в заголовке и удаление в строке (FAQ 5, 11)', () => {
+  it('показывает таблицы, плюс «Таблица» в заголовке раздела и корзину в строке', () => {
     const html = render(SectionPanel, { props: { node: entitiesSection() } }).body
     expect(html).toContain('product')
-    expect(html).toContain('+ Таблица')
-    expect(html).toContain('Удалить')
+    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?aria-label="Таблица"/)
+    expect(html).not.toContain('+ Таблица')
+    expect(html).toContain('aria-label="Удалить"')
   })
 })

@@ -4,10 +4,14 @@ import type { TreeEndpoint, TreeService } from '../../api/response/tree'
 import { buildTree, flatten } from '../tree'
 import EndpointForm from './EndpointForm.svelte'
 
+/** h2 и кнопка aria-label находятся внутри одного div строки заголовка (PageHeader). */
+const ROW_RE = (heading: string, label: string) =>
+  new RegExp(`<div class="page-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
+
 function endpointNode(service: Partial<TreeService>, ep: Partial<TreeEndpoint> = {}) {
   const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: false, has_controllers: true,
-    has_fields: true, route_paths: true, shared_types: true, fixed: true, entities: [], controllers: [],
+    has_fields: true, fixed: true, entities: [], controllers: [],
     ...service,
   }
   const endpoint: TreeEndpoint = { default_name: false,
@@ -32,9 +36,25 @@ describe('EndpointForm', () => {
     expect(html.slice(prefix - 200, prefix)).toContain('disabled')
   })
 
-  it('кнопка «Удалить endpoint» сразу после заголовка (TASK 10, 11)', () => {
+  it('подпись «Путь» стоит над парой префикс + путь, до префикса; после префикса видимой подписи «Путь» нет', () => {
     const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
-    expect(html).toMatch(/<h2>Endpoint<\/h2>(?:\s*<[^>]+>)*\s*Удалить endpoint/)
+    const prefix = html.indexOf('aria-label="Путь группы"')
+    const title = html.indexOf('>Путь<')
+    expect(title).toBeGreaterThan(-1)
+    expect(title).toBeLessThan(prefix)
+    expect(html.indexOf('>Путь<', prefix)).toBe(-1)
+    expect(html).toContain('aria-label="Путь"')
+  })
+
+  it('строка маршрута — общий стиль строки полей (решение 8)', () => {
+    const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
+    expect(html).toMatch(/class="field-row route[^"]*"/)
+  })
+
+  it('h2 «Endpoint» и корзина «Удалить endpoint» в одной строке заголовка, текста кнопки нет (TASK 10, 11, FAQ 4)', () => {
+    const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
+    expect(html).toMatch(ROW_RE('Endpoint', 'Удалить endpoint'))
+    expect(html).not.toMatch(/>Удалить endpoint</)
   })
 
   it('у endpoint сервиса maker две таблицы полей: Request и Response', () => {
@@ -57,5 +77,14 @@ describe('EndpointForm', () => {
   it('у сервиса go таблиц полей нет (FAQ 13)', () => {
     const html = render(EndpointForm, { props: { node: endpointNode({ template: 'go', has_fields: false }) } }).body
     expect(html).not.toContain('<table')
+  })
+})
+
+describe('EndpointForm: плюс «Поле» в заголовках Request и Response (FAQ 5, 13)', () => {
+  it('в каждом заголовке раздела плюс «Поле»; текста «+ Поле» нет', () => {
+    const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
+    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Request(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Поле"/)
+    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Response(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Поле"/)
+    expect(html).not.toContain('+ Поле')
   })
 })

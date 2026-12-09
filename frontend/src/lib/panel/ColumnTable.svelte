@@ -3,19 +3,15 @@
   import { attribute } from '../../api/controller/attribute'
   import { reportSaveError, saveForm } from '../actions'
   import ConfirmDialog from '../ConfirmDialog.svelte'
+  import IconButton from '../IconButton.svelte'
+  import { icons } from '../icons'
   import { treeStore } from '../state.svelte'
   import Field from './Field.svelte'
-  import { columnRows, createColumnBody } from './columnRows'
+  import { columnRows } from './columnRows'
   import { attributeUpdate, type AttributeChange } from './requests'
   import { hasNameEdit, nameInput } from '../names'
 
-  let {
-    entityId,
-    attributes,
-  }: {
-    entityId: string
-    attributes: TreeAttribute[]
-  } = $props()
+  let { attributes }: { attributes: TreeAttribute[] } = $props()
 
   const rows = $derived(columnRows(attributes))
 
@@ -23,14 +19,6 @@
 
   function save(a: TreeAttribute, change: AttributeChange) {
     return saveForm(() => attribute.update(attributeUpdate(a, change)))
-  }
-
-  async function add() {
-    try {
-      await saveForm(() => attribute.create(createColumnBody(entityId, crypto.randomUUID(), treeStore.columnTypes[0] ?? '')))
-    } catch (error) {
-      reportSaveError(error)
-    }
   }
 
   async function remove(a: TreeAttribute) {
@@ -95,15 +83,14 @@
           <td>
             <Field hideLabel label="FK-тип" value={a.fk_type} onsave={(v) => save(a, { fk_type: v as string })} />
           </td>
-          <td>
-            <button onclick={() => (confirm = a)}>Удалить</button>
+          <td class="actions">
+            <IconButton icon={icons.trash} label="Удалить" danger onclick={() => (confirm = a)} />
           </td>
         </tr>
       {/each}
     </tbody>
   </table>
   {#if rows.length === 0}<p class="hint">Колонок пока нет.</p>{/if}
-  <button onclick={add}>+ Колонка</button>
 </div>
 
 {#if confirm}
@@ -135,11 +122,11 @@
   td :global(.field) {
     margin-bottom: 0;
   }
+  td.actions {
+    vertical-align: middle;
+  }
   .error {
     display: block;
-    color: #a12020;
-  }
-  .hint {
-    color: #7a8294;
+    color: var(--danger);
   }
 </style>

@@ -25,12 +25,12 @@ vi.mock('../api/controller/controller', () => ({
 }))
 
 import { buildTree, flatten, type TreeNode } from './tree'
-import { menuItems, panelItems, renameNode, runCreate, serviceMenuItems, type MenuItem } from './actions'
+import { menuItems, panelCreate, renameNode, runCreate, serviceMenuItems, type MenuItem } from './actions'
 import { endpoint } from '../api/controller/endpoint'
 
 const goService: TreeService = { default_name: false, has_migrations: true, migration: null,
   id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false,
-  has_fields: false, route_paths: false, shared_types: false, fixed: false,
+  has_fields: false, fixed: false,
   entities: [{ default_name: false,
     id: 'ent', name: 'product',
     attributes: [{ default_name: false,
@@ -43,7 +43,7 @@ const goService: TreeService = { default_name: false, has_migrations: true, migr
 
 const makerService: TreeService = { default_name: false, has_migrations: false, migration: null,
   id: 'mk', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
-  has_fields: true, route_paths: true, shared_types: true, fixed: true, entities: [],
+  has_fields: true, fixed: true, entities: [],
   controllers: [{ default_name: false,
     id: 'ctl', name: 'field', path: '/api/field', dtos: [{ default_name: false, id: 'dto', name: 'FieldItem', fields: [] }],
     endpoints: [{ default_name: false,
@@ -92,10 +92,10 @@ describe('menuItems', () => {
     expect(menuItems(section)).toEqual([expect.objectContaining({ label: 'Создать группу контроллеров', kind: 'controller' })])
   })
 
-  it('раздел групп контроллеров: кнопка «+ Группа контроллеров» (TASK 15)', () => {
+  it('раздел групп контроллеров: плюс «Группа контроллеров» без «+ » в подписи (TASK 15, FAQ 13)', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'controllers')
     if (!section) throw new Error('нет раздела контроллеров')
-    expect(panelItems(section)[0]).toEqual(expect.objectContaining({ label: '+ Группа контроллеров', kind: 'controller' }))
+    expect(panelCreate(section)).toEqual(expect.objectContaining({ label: 'Группа контроллеров', kind: 'controller' }))
   })
 
   it('endpoint — только «Переименовать» и «Удалить» (FAQ 9)', () => {
@@ -121,24 +121,24 @@ describe('menuItems', () => {
   })
 })
 
-describe('panelItems (правая панель, FAQ 11)', () => {
-  it('контроллер — create endpoint с якорем-контроллером и delete для каждого endpoint', () => {
+describe('panelCreate (правая панель, FAQ 5, 13)', () => {
+  it('контроллер — создание endpoint с якорем-контроллером, подпись «Endpoint»', () => {
     const ctl = find(buildTree(data), 'field')
-    const items = panelItems(ctl)
-    const create = items.find((i): i is Extract<MenuItem, { op: 'create' }> => i.op === 'create')
-    expect(create).toEqual(expect.objectContaining({ kind: 'endpoint' }))
+    const create = panelCreate(ctl)
+    expect(create).toEqual(expect.objectContaining({ op: 'create', kind: 'endpoint', label: 'Endpoint' }))
     expect(create?.anchor).toBe(ctl)
-    expect(items.filter((i) => i.op === 'delete').map((i) => i.node.name)).toEqual(['create'])
   })
 
-  it('раздел таблиц — create table с якорем-разделом и delete для каждой таблицы', () => {
+  it('раздел таблиц — создание таблицы с якорем-разделом, подпись «Таблица»', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
-    const items = panelItems(section)
-    const create = items.find((i): i is Extract<MenuItem, { op: 'create' }> => i.op === 'create')
-    expect(create).toEqual(expect.objectContaining({ kind: 'entity', label: '+ Таблица' }))
+    const create = panelCreate(section)
+    expect(create).toEqual(expect.objectContaining({ kind: 'entity', label: 'Таблица' }))
     expect(create?.anchor).toBe(section)
-    expect(items.filter((i) => i.op === 'delete').map((i) => i.node.name)).toEqual(['product'])
+  })
+
+  it('узел без создания в панели (таблица) — ничего', () => {
+    expect(panelCreate(find(buildTree(data), 'product'))).toBeNull()
   })
 })
 

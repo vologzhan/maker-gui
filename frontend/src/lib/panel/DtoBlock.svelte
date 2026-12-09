@@ -2,9 +2,12 @@
   import type { TreeDto } from '../../api/response/tree'
   import { dto } from '../../api/controller/dto'
   import ConfirmDialog from '../ConfirmDialog.svelte'
+  import IconButton from '../IconButton.svelte'
+  import { icons } from '../icons'
   import { reportSaveError, saveForm } from '../actions'
   import Field from './Field.svelte'
   import FieldTable from './FieldTable.svelte'
+  import { addField } from './create'
   import { dtoRemoveText } from './fieldRows'
   import { hasNameEdit, nameInput } from '../names'
 
@@ -30,15 +33,18 @@
 </script>
 
 <div class="dto">
-  <div class="head">
+  <div class="head field-row">
     <Field
       label="Имя"
       value={nameInput(d.default_name, d.name)}
       onsave={(v) => (hasNameEdit(d.default_name, v as string) ? saveForm(() => dto.update({ id: d.id, name: v as string })) : Promise.resolve())}
     />
-    <button onclick={() => (confirming = true)}>Удалить тип</button>
+    <div class="actions">
+      <IconButton icon={icons.plus} label="Поле" onclick={() => addField(d.id, 'dto', '', dtoNames)} />
+      <IconButton icon={icons.trash} label="Удалить тип" danger onclick={() => (confirming = true)} />
+    </div>
   </div>
-  <FieldTable part="dto" parentId={d.id} fields={d.fields} {dtoNames} />
+  <FieldTable part="dto" fields={d.fields} {dtoNames} />
 </div>
 
 {#if confirming}
@@ -57,8 +63,12 @@
     padding: 8px 0 12px;
   }
   .head {
-    display: flex;
-    align-items: flex-end;
     gap: 12px;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
   }
 </style>

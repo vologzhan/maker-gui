@@ -45,18 +45,6 @@ func (s *Service) HasEntities() bool { return s.node.HasNamespace("entity") }
 // HasControllers — в шаблоне сервиса есть контроллеры.
 func (s *Service) HasControllers() bool { return s.node.HasNamespace("controller") }
 
-// HasRoutePaths — пути endpoint хранятся в коде отдельно от имён.
-func (s *Service) HasRoutePaths() bool {
-	ns := s.root.set.Template
-	for _, name := range []string{"service", "controller", "endpoint"} {
-		if ns = ns.Children[name]; ns == nil {
-			return false
-		}
-	}
-
-	return ns.Values[endpointPath]
-}
-
 // HasFields — в шаблоне сервиса у endpoint есть поля DTO (request/response) и DTO-типы.
 func (s *Service) HasFields() bool {
 	ns := s.root.set.Template

@@ -67,13 +67,9 @@
     margin: 2px 0 0;
   }
   .error {
-    color: #a33;
+    color: var(--danger);
   }
   .link {
-    border: none;
-    background: none;
-    color: var(--accent, #4a7bd0);
-    cursor: pointer;
     padding: 0;
   }
 </style>

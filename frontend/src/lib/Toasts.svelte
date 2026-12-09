@@ -1,6 +1,7 @@
 <script lang="ts">
   import { dismiss, toasts } from './toasts.svelte'
   import { icons } from './icons'
+  import Icon from './Icon.svelte'
 </script>
 
 <div class="toasts" aria-live="polite">
@@ -8,7 +9,7 @@
     <div class="toast" role="alert">
       <span>{toast.text}</span>
       <button aria-label="Закрыть" onclick={() => dismiss(toast.id)}>
-        <svg viewBox="0 0 16 16" width="12" height="12"><path d={icons.close} fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+        <Icon icon={icons.close} size={12} />
       </button>
     </div>
   {/each}

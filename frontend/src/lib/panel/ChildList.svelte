@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { deleteNode, panelItems, reportSaveError, runCreate, type CreateItem } from '../actions'
+  import { deleteNode, reportSaveError } from '../actions'
   import ConfirmDialog from '../ConfirmDialog.svelte'
+  import IconButton from '../IconButton.svelte'
+  import { icons } from '../icons'
   import { treeStore } from '../state.svelte'
   import type { TreeNode } from '../tree'
+  import ListRow from './ListRow.svelte'
 
   let { node }: { node: TreeNode } = $props()
 
-  const items = $derived(panelItems(node))
-  const creates = $derived(items.filter((i): i is CreateItem => i.op === 'create'))
-  const children = $derived(items.flatMap((i) => (i.op === 'delete' ? [i.node] : [])))
+  const children = $derived(node.children)
   let target = $state.raw<TreeNode | null>(null)
 
   async function remove() {
@@ -23,17 +24,20 @@
   }
 </script>
 
-{#each creates as item (item.label)}
-  <button onclick={() => runCreate(item)}>{item.label}</button>
-{/each}
 {#if children.length === 0}
   <p class="hint">Пока пусто.</p>
 {:else}
   <ul>
     {#each children as child (child.key)}
       <li>
-        <button class="link" onclick={() => treeStore.select(child)}>{child.name}</button>
-        <button class="del" onclick={() => (target = child)}>Удалить</button>
+        <ListRow>
+          {#snippet content()}
+            <button class="link" onclick={() => treeStore.select(child)}>{child.name}</button>
+          {/snippet}
+          {#snippet actions()}
+            <IconButton icon={icons.trash} label="Удалить" danger onclick={() => (target = child)} />
+          {/snippet}
+        </ListRow>
       </li>
     {/each}
   </ul>
@@ -50,18 +54,8 @@
 {/if}
 
 <style>
-  .hint {
-    color: #7a8294;
-  }
-  .link {
-    border: none;
-    background: none;
-    padding: 2px 0;
-    font: inherit;
-    color: var(--accent, #4a7bd0);
-    cursor: pointer;
-  }
-  .del {
-    font-size: 12px;
+  ul {
+    padding-left: 0;
+    list-style: none;
   }
 </style>

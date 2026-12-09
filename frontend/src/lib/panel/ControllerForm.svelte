@@ -1,13 +1,17 @@
 <script lang="ts">
   import type { TreeController } from '../../api/response/tree'
   import { controller } from '../../api/controller/controller'
-  import { dto } from '../../api/controller/dto'
-  import { reportSaveError, saveForm } from '../actions'
+  import { panelCreate, saveForm } from '../actions'
+  import IconButton from '../IconButton.svelte'
+  import { icons } from '../icons'
+  import CreateButton from './CreateButton.svelte'
+  import SectionHeader from './SectionHeader.svelte'
+  import { addDto } from './create'
   import type { TreeNode } from '../tree'
   import EndpointList from './EndpointList.svelte'
   import DtoBlock from './DtoBlock.svelte'
   import Field from './Field.svelte'
-  import PanelHeader from './PanelHeader.svelte'
+  import PageHeader from './PageHeader.svelte'
   import { dtoNamesOfController, hasFieldsOf } from './fieldRows'
   import { controllerUpdate } from './requests'
   import { hasNameEdit, nameInput } from '../names'
@@ -17,19 +21,12 @@
   const d = $derived(node.data as TreeController)
   const withFields = $derived(hasFieldsOf(node))
   const dtoNames = $derived(dtoNamesOfController(d))
-
-  async function addDto() {
-    try {
-      await saveForm(() => dto.create({ controller_id: d.id, id: crypto.randomUUID(), name: '' }))
-    } catch (error) {
-      reportSaveError(error)
-    }
-  }
+  const endpointCreate = $derived(panelCreate(node))
 
 </script>
 
 <div>
-  <PanelHeader {node} heading="Группа контроллеров" />
+  <PageHeader {node} heading="Группа контроллеров" />
   <Field
     label="Имя"
     value={nameInput(d.default_name, d.name)}
@@ -41,20 +38,21 @@
     value={d.path}
     onsave={(v) => saveForm(() => controller.update(controllerUpdate(d, { path: v as string })))}
   />
-  <h3>Endpoint</h3>
+  <SectionHeader level="h3" heading="Endpoints">
+    {#snippet actions()}
+      <CreateButton action={endpointCreate} />
+    {/snippet}
+  </SectionHeader>
   <EndpointList group={node} />
   {#if withFields}
-    <h3>Типы DTO</h3>
+    <SectionHeader level="h3" heading="Типы DTO">
+      {#snippet actions()}
+        <IconButton icon={icons.plus} label="Тип" onclick={() => addDto(d.id)} />
+      {/snippet}
+    </SectionHeader>
     {#each d.dtos as t (t.id)}
       <DtoBlock dto={t} {dtoNames} />
     {/each}
     {#if d.dtos.length === 0}<p class="hint">Типов пока нет.</p>{/if}
-    <button onclick={addDto}>+ Тип</button>
   {/if}
 </div>
-
-<style>
-  .hint {
-    color: #7a8294;
-  }
-</style>
