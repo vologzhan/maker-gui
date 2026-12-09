@@ -16,6 +16,9 @@ export type TreeService = {
   fixed: boolean
   entities: TreeEntity[]
   controllers: TreeController[]
+  default_name: boolean
+  migration: TreeMigration | null
+  has_migrations: boolean
 }
 
 // dto
@@ -23,13 +26,13 @@ export type TreeEntity = {
   id: Uuid
   name: string
   attributes: TreeAttribute[]
+  default_name: boolean
 }
 
 // dto
 export type TreeAttribute = {
   id: Uuid
   name_db: string
-  type_db: string
   default: string
   fk_table: string
   fk_type: string
@@ -37,6 +40,10 @@ export type TreeAttribute = {
   primary_key: boolean
   draft: boolean
   missing: string[]
+  type: string
+  length: number
+  error: string
+  default_name: boolean
 }
 
 // dto
@@ -46,6 +53,7 @@ export type TreeController = {
   path: string
   endpoints: TreeEndpoint[]
   dtos: TreeDto[]
+  default_name: boolean
 }
 
 // dto
@@ -59,6 +67,7 @@ export type TreeEndpoint = {
   missing: string[]
   request: TreeField[]
   response: TreeField[]
+  default_name: boolean
 }
 
 // dto
@@ -66,6 +75,7 @@ export type TreeDto = {
   id: Uuid
   name: string
   fields: TreeField[]
+  default_name: boolean
 }
 
 // dto
@@ -79,5 +89,13 @@ export type TreeField = {
   draft: boolean
   missing: string[]
   error: string
+  default_name: boolean
+}
+
+// dto
+export type TreeMigration = {
+  name: string
+  up: string
+  down: string
 }
 

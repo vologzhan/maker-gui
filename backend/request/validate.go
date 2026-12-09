@@ -14,8 +14,9 @@ var snakeName = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)
 // HttpMethods — методы, которые можно выбрать для endpoint.
 var HttpMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
 
+// validateName — имя в snake_case; пустое — имя по умолчанию (FAQ 4).
 func validateName(field, value string) error {
-	if !snakeName.MatchString(value) {
+	if value != "" && !snakeName.MatchString(value) {
 		return fmt.Errorf("%s: '%s' must be snake_case (a-z, 0-9, _), e.g. get_active", field, value)
 	}
 	return nil
@@ -23,9 +24,10 @@ func validateName(field, value string) error {
 
 var kebabName = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
-// validateServiceName — имя сервиса в kebab-case (FAQ 5, 37), e.g. service-1.
+// validateServiceName — имя сервиса в kebab-case (FAQ 5, 37), e.g. service-1;
+// пустое — имя по умолчанию (FAQ 4).
 func validateServiceName(value string) error {
-	if !kebabName.MatchString(value) {
+	if value != "" && !kebabName.MatchString(value) {
 		return fmt.Errorf("name: '%s' must be kebab-case (a-z, 0-9, -), e.g. service-1", value)
 	}
 	return nil
@@ -85,7 +87,7 @@ func validateField(name, typeName, source string) error {
 func (r EntityCreate) Validate() error { return validateName("name", r.Name) }
 func (r EntityUpdate) Validate() error { return validateName("name", r.Name) }
 
-// у колонки type_db может быть пустым — черновик (FAQ 13)
+// у колонки type может быть пустым — черновик (FAQ 13)
 func (r AttributeCreate) Validate() error { return validateName("name_db", r.NameDb) }
 func (r AttributeUpdate) Validate() error { return validateName("name_db", r.NameDb) }
 

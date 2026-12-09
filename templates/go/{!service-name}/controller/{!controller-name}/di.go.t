@@ -8,8 +8,10 @@ import (
 )
 
 func New(server *echo.Echo, rep *repository.Repositories) {
-	g := server.Group("▶⬇Controller➡Path◀")
+	add(server.Group("▶⬇Controller➡Path≔◀"), rep)
+}
 
-	// maker:keep-di-endpoints
-⏩	g.Add(http.Method▶⬇Endpoint➡Method◀, "▶⬇Endpoint➡Path◀", http.Handler((&▶EndpointName◀{/* todo di */}).Handle))⏪
+// add регистрирует маршруты endpoint в группе контроллера.
+func add(g *echo.Group, rep *repository.Repositories) {
+⏩	g.Add(http.Method▶⬇Endpoint➡Method◀, "▶⬇Endpoint➡Path≔◀", http.Handler((&▶EndpointName◀{▶Endpoint➡DepsInit≔/* todo di */◀}).Handle))⏪
 }

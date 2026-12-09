@@ -9,6 +9,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/vologzhan/maker-common/strcase"
 	"github.com/vologzhan/maker-gui/backend/models"
+	"github.com/vologzhan/maker-gui/backend/util/typeconv"
 )
 
 // Draft — сущность, у которой не заполнены обязательные поля: живёт только
@@ -77,7 +78,11 @@ func (r *Repository) FieldDraft(id uuid.UUID) *Draft[models.FieldValues] {
 
 // DeleteDraft удаляет черновик любого вида; false — черновика с таким id нет.
 func (r *Repository) DeleteDraft(id uuid.UUID) bool {
-	return r.attrDrafts.remove(id) || r.endpointDrafts.remove(id) || r.fieldDrafts.remove(id)
+	if r.attrDrafts.remove(id) || r.endpointDrafts.remove(id) || r.fieldDrafts.remove(id) {
+		r.forget(id)
+		return true
+	}
+	return false
 }
 
 // requiredError — у настоящего узла нельзя очистить обязательные поля.
@@ -89,26 +94,26 @@ func requiredError(missing []string) error {
 // колонку. Пока не заполнены обязательные поля, колонка — черновик и результат nil;
 // когда заполнены — создаётся колонка с тем же id (записать на диск — Flush сервиса).
 func (r *Repository) PutAttribute(parentId, id uuid.UUID, v models.AttributeValues) (*models.Attribute, error) {
+	if err := v.Check(); err != nil {
+		return nil, err
+	}
 	if attr, ok := r.attributes[id]; ok {
 		if m := v.Missing(); len(m) > 0 {
 			return nil, requiredError(m)
 		}
-		if err := r.checkAttributeNameFree(attr.Entity(), id, v.NameDb); err != nil {
+		if err := r.attributeName(attr.Entity(), id, &v); err != nil {
 			return nil, err
 		}
-		return attr, attr.Update(v.NameDb, v.TypeDb, v.Default, v.FkTable, v.FkType, v.Nullable, v.PrimaryKey)
+		return attr, attr.Update(v)
 	}
 
-	parentId, err := draftParent(r.attrDrafts.find(id), parentId)
+	entity, err := r.attributeParent(parentId, id)
 	if err != nil {
 		return nil, err
 	}
-	entity, err := r.Entity(parentId)
-	if err != nil {
-		return nil, err
-	}
+	parentId = entity.Id()
 
-	if err := r.checkAttributeNameFree(entity, id, v.NameDb); err != nil {
+	if err := r.attributeName(entity, id, &v); err != nil {
 		return nil, err
 	}
 
@@ -117,7 +122,7 @@ func (r *Repository) PutAttribute(parentId, id uuid.UUID, v models.AttributeValu
 		return nil, nil
 	}
 
-	attr, err := models.NewAttribute(entity, id, v.NameDb, v.TypeDb, v.Default, v.FkTable, v.FkType, v.Nullable, v.PrimaryKey)
+	attr, err := models.NewAttribute(entity, id, v)
 	if err != nil {
 		return nil, err
 	}
@@ -125,6 +130,29 @@ func (r *Repository) PutAttribute(parentId, id uuid.UUID, v models.AttributeValu
 	r.CreateAttribute(attr)
 
 	return attr, nil
+}
+
+// AttributeService — сервис колонки, её черновика или новой колонки (parentId — как в PutAttribute).
+func (r *Repository) AttributeService(parentId, id uuid.UUID) (*models.Service, error) {
+	if attr, ok := r.attributes[id]; ok {
+		return attr.Entity().Service(), nil
+	}
+	entity, err := r.attributeParent(parentId, id)
+	if err != nil {
+		return nil, err
+	}
+
+	return entity.Service(), nil
+}
+
+// attributeParent — таблица черновика колонки id или таблица parentId для новой колонки.
+func (r *Repository) attributeParent(parentId, id uuid.UUID) (*models.Entity, error) {
+	parentId, err := draftParent(r.attrDrafts.find(id), parentId)
+	if err != nil {
+		return nil, err
+	}
+
+	return r.Entity(parentId)
 }
 
 // PutEndpoint — как PutAttribute, родитель — контроллер.
@@ -199,6 +227,9 @@ func (r *Repository) PutField(parentId, id uuid.UUID, v models.FieldValues) (*mo
 		if m := v.Missing(); len(m) > 0 {
 			return nil, requiredError(m)
 		}
+		if err := r.fieldName(f.ParentId(), id, &v); err != nil {
+			return nil, err
+		}
 		return f, f.Update(v.Name, v.Type, v.Source)
 	}
 
@@ -208,6 +239,9 @@ func (r *Repository) PutField(parentId, id uuid.UUID, v models.FieldValues) (*mo
 	}
 	parentId, err := draftParent(draft, parentId)
 	if err != nil {
+		return nil, err
+	}
+	if err := r.fieldName(parentId, id, &v); err != nil {
 		return nil, err
 	}
 
@@ -255,6 +289,69 @@ func (r *Repository) putEndpointDraftField(endpoint *Draft[models.EndpointValues
 	r.fieldDrafts.save(id, endpoint.Id, v)
 
 	return nil
+}
+
+// fieldName заменяет пустое имя поля именем по умолчанию, свободным среди полей,
+// черновиков и параметров path той же части родителя. Заданное имя проверяют
+// создание и изменение поля.
+func (r *Repository) fieldName(parentId, id uuid.UUID, v *models.FieldValues) error {
+	name, err := models.OrDefaultName(v.Name, models.DefaultFieldName, func(name string) error {
+		taken, err := r.fieldNames(parentId, id, v.Part)
+		if err != nil || !taken[strcase.ToSnake(name)] {
+			return err
+		}
+		return models.FieldNameTaken(name)
+	})
+	v.Name = name
+
+	return err
+}
+
+// fieldNames — имена, занятые в части родителя, кроме поля self: поля, черновики,
+// параметры path черновика endpoint.
+func (r *Repository) fieldNames(parentId, self uuid.UUID, part models.Part) (map[string]bool, error) {
+	taken := map[string]bool{}
+
+	fields, err := r.partFields(parentId, part)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range fields {
+		if f.Id() != self {
+			taken[f.Name()] = true
+		}
+	}
+
+	for _, d := range r.fieldDrafts.children(parentId) {
+		if d.Id != self && d.Values.Part == part {
+			taken[strcase.ToSnake(d.Values.Name)] = true
+		}
+	}
+
+	if e := r.endpointDrafts.find(parentId); e != nil && part == models.PartRequest {
+		for _, p := range typeconv.PathParams(e.Values.Path) {
+			taken[p] = true
+		}
+	}
+
+	return taken, nil
+}
+
+// partFields — поля части прочитанного родителя; у черновика endpoint полей нет.
+func (r *Repository) partFields(parentId uuid.UUID, part models.Part) ([]*models.Field, error) {
+	if d, ok := r.dtos[parentId]; ok {
+		return d.Fields()
+	}
+
+	e, ok := r.endpoints[parentId]
+	switch {
+	case !ok:
+		return nil, nil
+	case part == models.PartResponse:
+		return e.Response()
+	}
+
+	return e.Request()
 }
 
 // fieldCreator — функция создания поля у родителя; ошибка, если родителя нет
@@ -315,6 +412,16 @@ func (r *Repository) resyncFields(e *models.Endpoint) error {
 // EndpointDrafts — черновики endpoint контроллера в порядке создания.
 func (r *Repository) EndpointDrafts(controllerId uuid.UUID) []*Draft[models.EndpointValues] {
 	return r.endpointDrafts.children(controllerId)
+}
+
+// attributeName проверяет, что имя колонки свободно; пустое заменяет именем по умолчанию.
+func (r *Repository) attributeName(entity *models.Entity, id uuid.UUID, v *models.AttributeValues) error {
+	name, err := models.OrDefaultName(v.NameDb, models.DefaultAttributeName, func(name string) error {
+		return r.checkAttributeNameFree(entity, id, name)
+	})
+	v.NameDb = name
+
+	return err
 }
 
 // checkAttributeNameFree — имя колонки не занято колонкой или другим черновиком таблицы.

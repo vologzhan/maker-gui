@@ -24,6 +24,8 @@ type TemplateSet struct {
 type Root struct {
 	set      TemplateSet
 	services []*Service
+	// onBeforeReload вызывается перед заменой дерева: прежние модели ещё действительны
+	onBeforeReload func()
 	// onReload вызывается после того, как исходники перечитаны
 	onReload func()
 }
@@ -60,6 +62,10 @@ func (r *Root) Reload() error {
 		return err
 	}
 
+	if r.onBeforeReload != nil {
+		r.onBeforeReload()
+	}
+
 	r.set.Node = node
 	r.services = nil
 
@@ -72,6 +78,10 @@ func (r *Root) Reload() error {
 
 // OnReload задаёт функцию, вызываемую после того, как исходники перечитаны.
 func (r *Root) OnReload(f func()) { r.onReload = f }
+
+// OnBeforeReload задаёт функцию, вызываемую, когда исходники прочитаны заново,
+// но прежние модели ещё не заменены.
+func (r *Root) OnBeforeReload(f func()) { r.onBeforeReload = f }
 
 func NewRoot(set TemplateSet) *Root {
 	return &Root{set: set}

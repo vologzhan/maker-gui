@@ -35,7 +35,8 @@ func (d *Dto) Fields() ([]*Field, error) {
 
 // Update переименовывает DTO-тип и поля, которые на него ссылаются.
 func (d *Dto) Update(name string) error {
-	if err := d.controller.checkDtoNameFree(name, d); err != nil {
+	name, err := OrDefaultName(name, DefaultDtoName, func(n string) error { return d.controller.checkDtoNameFree(n, d) })
+	if err != nil {
 		return err
 	}
 
@@ -87,7 +88,8 @@ func NewDto(c *Controller, id uuid.UUID, name string) (*Dto, error) {
 	if _, err := c.Dtos(); err != nil {
 		return nil, err
 	}
-	if err := c.checkDtoNameFree(name, nil); err != nil {
+	name, err := OrDefaultName(name, DefaultDtoName, func(n string) error { return c.checkDtoNameFree(n, nil) })
+	if err != nil {
 		return nil, err
 	}
 

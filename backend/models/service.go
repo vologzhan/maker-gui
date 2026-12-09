@@ -119,13 +119,18 @@ func NewService(root *Root, id uuid.UUID, name string) (*Service, error) {
 	if root.Fixed() {
 		return nil, forbidden("template set '%s' has a fixed service", root.Name())
 	}
-	if err := root.checkServiceNameFree(name, nil); err != nil {
+	name, err := OrDefaultName(name, DefaultServiceName, func(n string) error { return root.checkServiceNameFree(n, nil) })
+	if err != nil {
 		return nil, err
 	}
 
-	node, err := root.set.Node.CreateChild("service", id, map[string]string{
-		serviceName: name,
-	})
+	values, err := servicePortValues(root)
+	if err != nil {
+		return nil, err
+	}
+	values[serviceName] = name
+
+	node, err := root.set.Node.CreateChild("service", id, values)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +143,8 @@ func (s *Service) Rename(name string) error {
 	if s.root.Fixed() {
 		return forbidden("service '%s' is fixed in template set '%s'", s.Name(), s.root.Name())
 	}
-	if err := s.root.checkServiceNameFree(name, s); err != nil {
+	name, err := OrDefaultName(name, DefaultServiceName, func(n string) error { return s.root.checkServiceNameFree(n, s) })
+	if err != nil {
 		return err
 	}
 

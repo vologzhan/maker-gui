@@ -2,26 +2,26 @@ import { describe, expect, it } from 'vitest'
 import type { TreeAttribute, TreeController, TreeEndpoint, TreeField } from '../../api/response/tree'
 import { attributeUpdate, controllerUpdate, endpointUpdate, fieldUpdate, httpMethod } from './requests'
 
-const column: TreeAttribute = {
-  id: 'col', name_db: 'title', type_db: 'text', default: '', fk_table: '', fk_type: '',
+const column: TreeAttribute = { default_name: false,
+  id: 'col', name_db: 'title', type: 'text', length: 0, error: '', default: '', fk_table: '', fk_type: '',
   nullable: false, primary_key: false, draft: false, missing: [],
 }
 
 describe('attributeUpdate', () => {
   it('шлёт все поля колонки, меняется только указанное', () => {
     expect(attributeUpdate(column, { nullable: true })).toEqual({
-      id: 'col', name_db: 'title', type_db: 'text', default: '', fk_table: '', fk_type: '',
+      id: 'col', name_db: 'title', type: 'text', length: 0, default: '', fk_table: '', fk_type: '',
       nullable: true, primary_key: false,
     })
   })
 
   it('после перечитывания дерева запрос собирается из новых значений (FAQ 23, 409)', () => {
-    const fresh: TreeAttribute = { ...column, type_db: 'int' }
-    expect(attributeUpdate(fresh, { default: '0' }).type_db).toBe('int')
+    const fresh: TreeAttribute = { ...column, type: 'int' }
+    expect(attributeUpdate(fresh, { default: '0' }).type).toBe('int')
   })
 })
 
-const controller: TreeController = { id: 'ctl', name: 'field', path: '/api/field', endpoints: [], dtos: [] }
+const controller: TreeController = { default_name: false, id: 'ctl', name: 'field', path: '/api/field', endpoints: [], dtos: [] }
 
 describe('controllerUpdate', () => {
   it('переименование шлёт текущий путь: следует ли он за именем, решает бэкенд (FAQ 15)', () => {
@@ -35,7 +35,7 @@ describe('controllerUpdate', () => {
   })
 })
 
-const endpoint: TreeEndpoint = {
+const endpoint: TreeEndpoint = { default_name: false,
   id: 'ep', name: 'create', method: 'Post', path: '/create', full_path: '/api/field/create',
   draft: false, missing: [], request: [], response: [],
 }
@@ -50,7 +50,7 @@ describe('endpointUpdate', () => {
   })
 })
 
-const bodyField: TreeField = { id: 'f', name: 'title', type: 'string', array: false, optional: false, source: 'body', draft: false, missing: [], error: '' }
+const bodyField: TreeField = { default_name: false, id: 'f', name: 'title', type: 'string', array: false, optional: false, source: 'body', draft: false, missing: [], error: '' }
 
 describe('fieldUpdate', () => {
   it('меняет тип, остальное берётся из текущих данных', () => {
@@ -63,5 +63,19 @@ describe('fieldUpdate', () => {
 describe('helpers', () => {
   it('httpMethod приводит метод записи шаблона к верхнему регистру', () => {
     expect(httpMethod('Post')).toBe('POST')
+  })
+})
+
+describe('узел с именем по умолчанию (FAQ 4, 6)', () => {
+  it('правка другого поля шлёт пустое имя: отметка не снимается', () => {
+    expect(attributeUpdate({ ...column, name_db: 'new_column', default_name: true }, { type: 'int' }).name_db).toBe('')
+    expect(controllerUpdate({ ...controller, name: 'new_controller', default_name: true }, { path: '/x' }).name).toBe('')
+    expect(endpointUpdate({ ...endpoint, name: 'new_endpoint', default_name: true }, { method: 'GET' }).name).toBe('')
+    expect(fieldUpdate({ ...bodyField, name: 'new_field', default_name: true }, { type: 'int' }).name).toBe('')
+  })
+
+  it('заданное имя уходит как есть', () => {
+    expect(attributeUpdate({ ...column, default_name: true }, { name_db: 'title' }).name_db).toBe('title')
+    expect(fieldUpdate({ ...bodyField, default_name: true }, { name: 'x' }).name).toBe('x')
   })
 })

@@ -6,6 +6,7 @@
   import Field from './Field.svelte'
   import FieldTable from './FieldTable.svelte'
   import { dtoRemoveText } from './fieldRows'
+  import { hasNameEdit, nameInput } from '../names'
 
   let {
     dto: d,
@@ -30,7 +31,11 @@
 
 <div class="dto">
   <div class="head">
-    <Field label="Имя" value={d.name} onsave={(v) => saveForm(() => dto.update({ id: d.id, name: v as string }))} />
+    <Field
+      label="Имя"
+      value={nameInput(d.default_name, d.name)}
+      onsave={(v) => (hasNameEdit(d.default_name, v as string) ? saveForm(() => dto.update({ id: d.id, name: v as string })) : Promise.resolve())}
+    />
     <button onclick={() => (confirming = true)}>Удалить тип</button>
   </div>
   <FieldTable part="dto" parentId={d.id} fields={d.fields} {dtoNames} />

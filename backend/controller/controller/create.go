@@ -2,10 +2,6 @@ package controller
 
 import (
 	"context"
-	"fmt"
-	"net/http"
-
-	"github.com/labstack/echo/v4"
 	"github.com/vologzhan/maker-gui/backend/models"
 	"github.com/vologzhan/maker-gui/backend/repository"
 	"github.com/vologzhan/maker-gui/backend/request"
@@ -22,11 +18,12 @@ func (c *Create) Handle(ctx context.Context, req request.ControllerCreate) (*res
 		return nil, err
 	}
 
-	if err := checkNameFree(service, req.Name, nil); err != nil {
+	name, err := freeName(service, req.Name, nil)
+	if err != nil {
 		return nil, err
 	}
 
-	controller, err := models.NewController(service, req.Id, req.Name)
+	controller, err := models.NewController(service, req.Id, name)
 	if err != nil {
 		return nil, err
 	}
@@ -37,17 +34,22 @@ func (c *Create) Handle(ctx context.Context, req request.ControllerCreate) (*res
 		return nil, err
 	}
 
+	c.rep.SetDefaultName(req.Id, req.Name == "")
+
 	return &response.ControllerCreate{}, nil
 }
 
-func checkNameFree(service *models.Service, name string, self *models.Controller) error {
-	existing, err := service.FindController(name)
-	if err != nil {
-		return err
-	}
-	if existing != nil && existing != self {
-		return echo.NewHTTPError(http.StatusConflict, fmt.Sprintf("controller '%s' already exists", name))
-	}
+// freeName — имя контроллера, не занятое другим контроллером сервиса; пустое — имя по умолчанию.
+func freeName(service *models.Service, name string, self *models.Controller) (string, error) {
+	return models.OrDefaultName(name, models.DefaultControllerName, func(name string) error {
+		existing, err := service.FindController(name)
+		if err != nil {
+			return err
+		}
+		if existing != nil && existing != self {
+			return models.Conflict("controller '%s' already exists", name)
+		}
 
-	return nil
+		return nil
+	})
 }

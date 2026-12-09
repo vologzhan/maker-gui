@@ -1,66 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import type { TreeService } from '../api/response/tree'
-import { defaultName, endpointNames } from './names'
+import { hasNameEdit, nameInput } from './names'
 
-describe('defaultName', () => {
-  it('возвращает базовое имя, если оно свободно', () => {
-    expect(defaultName([], 'table')).toBe('table')
+describe('nameInput (FAQ 4): поле имени узла с default_name пустое', () => {
+  it('у узла с default_name значение поля — пустая строка', () => {
+    expect(nameInput(true, 'new_table')).toBe('')
   })
 
-  it('берёт следующий суффикс после занятых', () => {
-    expect(defaultName(['table', 'table_1'], 'table')).toBe('table_2')
-  })
-
-  it('заполняет первую дырку в суффиксах', () => {
-    expect(defaultName(['table', 'table_2'], 'table')).toBe('table_1')
-  })
-
-  it('для сервисов go разделитель — дефис', () => {
-    expect(defaultName(['service'], 'service', '-')).toBe('service-1')
+  it('у узла с обычным именем значение поля — имя', () => {
+    expect(nameInput(false, 'users')).toBe('users')
   })
 })
 
-function service(sharedTypes: boolean): TreeService {
-  return {
-    id: 's',
-    name: 'maker-gui',
-    template: 'maker',
-    has_entities: false,
-    has_controllers: true,
-    has_fields: true,
-    route_paths: true,
-    shared_types: sharedTypes,
-    fixed: true,
-    entities: [],
-    controllers: [
-      {
-        id: 'c1',
-        name: 'field',
-        path: '/api/field',
-        dtos: [],
-        endpoints: [
-          { id: 'e1', name: 'create', method: 'Post', path: '/', full_path: '/api/field', draft: false, missing: [], request: [], response: [] },
-        ],
-      },
-      {
-        id: 'c2',
-        name: 'dto',
-        path: '/api/dto',
-        dtos: [],
-        endpoints: [
-          { id: 'e2', name: 'delete', method: 'Delete', path: '/:id', full_path: '/api/dto/:id', draft: false, missing: [], request: [], response: [] },
-        ],
-      },
-    ],
-  }
-}
-
-describe('endpointNames', () => {
-  it('при shared_types уникальность на весь сервис', () => {
-    expect(endpointNames(service(true), 'c1')).toEqual(['create', 'delete'])
+describe('hasNameEdit (FAQ 4): пустое поле у default_name — не правка', () => {
+  it('default_name и пустое поле — правки нет', () => {
+    expect(hasNameEdit(true, '')).toBe(false)
   })
 
-  it('без shared_types уникальность в рамках контроллера', () => {
-    expect(endpointNames(service(false), 'c1')).toEqual(['create'])
+  it('обычное имя и пустое поле — правка есть (бэкенд подберёт имя)', () => {
+    expect(hasNameEdit(false, '')).toBe(true)
+  })
+
+  it('default_name и введённое имя — правка есть', () => {
+    expect(hasNameEdit(true, 'users')).toBe(true)
   })
 })

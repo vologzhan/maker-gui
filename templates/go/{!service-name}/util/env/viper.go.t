@@ -20,11 +20,11 @@ func ReadPath(path string) error {
 
 func Postgres() repository.Config {
 	return repository.Config{
-		viper.GetString("POSTGRES_HOST"),
-		viper.GetString("POSTGRES_PORT"),
-		viper.GetString("POSTGRES_DATABASE"),
-		viper.GetString("POSTGRES_USER"),
-		viper.GetString("POSTGRES_PASSWORD"),
+		Host:     viper.GetString("POSTGRES_HOST"),
+		Port:     viper.GetString("POSTGRES_PORT"),
+		Database: viper.GetString("POSTGRES_DATABASE"),
+		User:     viper.GetString("POSTGRES_USER"),
+		Password: viper.GetString("POSTGRES_PASSWORD"),
 	}
 }
 

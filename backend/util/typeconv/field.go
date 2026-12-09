@@ -16,14 +16,16 @@ type FieldType struct {
 	Optional bool   `json:"optional"`
 }
 
-// Scalars — скалярные типы полей.
-var Scalars = []string{"string", "int", "int64", "float64", "bool", "uuid", "time"}
+// Scalars — скалярные типы полей в порядке списка в интерфейсе (FAQ 8).
+var Scalars = []string{"int", "datetime", "uuid", "string", "float", "json", "bool"}
 
-var scalarGo = map[string]string{"uuid": "uuid.UUID", "time": "time.Time"}
+var scalarGo = map[string]string{
+	"datetime": "time.Time", "uuid": "uuid.UUID", "float": "float64", "json": "json.RawMessage",
+}
 
 var scalarTs = map[string]string{
-	"string": "string", "int": "number", "int64": "number", "float64": "number",
-	"bool": "boolean", "uuid": "Uuid", "time": "Time",
+	"int": "number", "datetime": "Time", "uuid": "Uuid", "string": "string",
+	"float": "number", "json": "unknown", "bool": "boolean",
 }
 
 func IsScalar(name string) bool { return slices.Contains(Scalars, name) }

@@ -38,6 +38,10 @@ function currentHash(): string {
 export class TreeStore {
   roots = $state.raw<TreeNode[]>([])
   templates = $state.raw<string[]>([])
+  /** Скалярные типы полей из бэкенда, в порядке показа (FAQ 8). */
+  fieldTypes = $state.raw<string[]>([])
+  /** Типы колонок таблиц из бэкенда (FAQ 8). */
+  columnTypes = $state.raw<string[]>([])
   selected = $state.raw<TreeNode | null>(null)
   expanded = $state<Record<string, boolean>>(readExpanded())
 
@@ -49,6 +53,8 @@ export class TreeStore {
     const data = await treeApi.get({})
     this.roots = buildTree(data)
     this.templates = data.templates
+    this.fieldTypes = data.field_types
+    this.columnTypes = data.column_types
     const prev = { key: this.selected?.key ?? null, path: this.selected?.path ?? resolveLegacyPath(this.lastPath) }
     this.selected = resolveSelection(this.roots, prev)
     if (this.selected) this.lastPath = this.selected.path

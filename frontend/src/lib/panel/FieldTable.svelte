@@ -3,10 +3,12 @@
   import { field } from '../../api/controller/field'
   import { reportSaveError, saveForm } from '../actions'
   import { sourceOptions, typeOptions } from '../fieldType'
+  import { treeStore } from '../state.svelte'
   import ConfirmDialog from '../ConfirmDialog.svelte'
   import Field from './Field.svelte'
   import { createFieldBody, fieldRows, type TablePart } from './fieldRows'
   import { fieldUpdate, type FieldChange } from './requests'
+  import { hasNameEdit, nameInput } from '../names'
 
   let {
     part,
@@ -23,7 +25,7 @@
   } = $props()
 
   const rows = $derived(fieldRows(fields, part))
-  const types = $derived(typeOptions(dtoNames))
+  const types = $derived(typeOptions(treeStore.fieldTypes, dtoNames))
   const hasSource = $derived(part === 'request')
 
   let confirm = $state<TreeField | null>(null)
@@ -34,7 +36,7 @@
 
   async function add() {
     try {
-      await saveForm(() => field.create(createFieldBody(parentId, part, fields, crypto.randomUUID())))
+      await saveForm(() => field.create(createFieldBody(parentId, part, crypto.randomUUID())))
     } catch (error) {
       reportSaveError(error)
     }
@@ -67,7 +69,14 @@
         {@const f = row.field}
         <tr>
           <td>
-            <Field hideLabel label="Имя" value={f.name} disabled={row.locks.name} missing={f.missing.includes('name')} onsave={(v) => save(f, { name: v as string })} />
+            <Field
+              hideLabel
+              label="Имя"
+              value={nameInput(f.default_name, f.name)}
+              disabled={row.locks.name}
+              missing={f.missing.includes('name')}
+              onsave={(v) => (hasNameEdit(f.default_name, v as string) ? save(f, { name: v as string }) : Promise.resolve())}
+            />
             {#if f.error}<span class="error" role="alert">Тип в коде не распознан: {f.error}</span>{/if}
           </td>
           <td>

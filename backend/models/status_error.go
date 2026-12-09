@@ -23,6 +23,15 @@ func conflict(format string, args ...any) error {
 	return &StatusError{http.StatusConflict, fmt.Sprintf(format, args...)}
 }
 
+// Conflict — ошибка 409 «имя занято» вне пакета моделей (проверки в обработчиках).
+func Conflict(format string, args ...any) error {
+	return conflict(format, args...)
+}
+
+func unprocessable(format string, args ...any) error {
+	return &StatusError{http.StatusUnprocessableEntity, fmt.Sprintf(format, args...)}
+}
+
 func forbidden(format string, args ...any) error {
 	return &StatusError{http.StatusForbidden, fmt.Sprintf(format, args...)}
 }

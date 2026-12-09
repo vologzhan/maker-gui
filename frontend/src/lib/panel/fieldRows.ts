@@ -1,7 +1,6 @@
 import type { FieldCreate } from '../../api/request/field'
-import type { TreeController, TreeDto, TreeField, TreeService } from '../../api/response/tree'
+import type { TreeController, TreeField, TreeService } from '../../api/response/tree'
 import { fieldLocks, type FieldLocks, type FieldPart } from '../fieldType'
-import { defaultName } from '../names'
 import type { TreeNode } from '../tree'
 
 /** Часть, которой принадлежит таблица: request/response endpoint или поля DTO-типа. */
@@ -22,14 +21,9 @@ export function fieldRows(fields: TreeField[], part: TablePart): FieldRow[] {
   })
 }
 
-/** Имя нового поля: среди полей этой части (FAQ 5). */
-export function newFieldName(fields: TreeField[]): string {
-  return defaultName(fields.map((f) => f.name), 'field', '_')
-}
-
 /** Тело создания: тип и источник пусты, поле — черновик до выбора (FAQ 11). */
-export function createFieldBody(parentId: string, part: TablePart, fields: TreeField[], id: string): FieldCreate {
-  return { parent_id: parentId, id, part, name: newFieldName(fields), type: '', array: false, optional: false, source: '' }
+export function createFieldBody(parentId: string, part: TablePart, id: string): FieldCreate {
+  return { parent_id: parentId, id, part, name: '', type: '', array: false, optional: false, source: '' }
 }
 
 /** Имена DTO-типов контроллера (из данных контроллера, не из узлов дерева). */
@@ -41,11 +35,6 @@ export function dtoNamesOfController(controller: TreeController): string[] {
 export function endpointDtoNames(node: TreeNode): string[] {
   const controller = ancestor(node, 'controller')
   return controller ? dtoNamesOfController(controller.data as TreeController) : []
-}
-
-/** Имя нового DTO-типа среди типов контроллера (FAQ 6). */
-export function newDtoName(dtos: TreeDto[]): string {
-  return defaultName(dtos.map((d) => d.name), 'dto', '_')
 }
 
 /** Текст подтверждения удаления типа со счётчиком полей (FAQ 7). */

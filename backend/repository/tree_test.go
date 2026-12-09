@@ -60,8 +60,8 @@ func TestAttributeDraft(t *testing.T) {
 	assert.Nil(t, attr, "без type_db — черновик")
 
 	attrs := mustTree(t, rep).Services[0].Entities[0].Attributes
-	require.Len(t, attrs, 1)
-	assert.Equal(t, &AttributeNode{Id: id, Values: models.AttributeValues{NameDb: "title"}, Draft: true, Missing: []string{"type_db"}}, attrs[0])
+	require.Len(t, attrs, 2, "колонка id создаётся с таблицей")
+	assert.Equal(t, &AttributeNode{Id: id, Values: models.AttributeValues{NameDb: "title"}, Draft: true, Missing: []string{"type"}}, attrs[1])
 	assert.NotContains(t, readText(t, modelPath), "Title")
 
 	// изменение черновика без type_db: последние значения запомнены
@@ -71,24 +71,24 @@ func TestAttributeDraft(t *testing.T) {
 	assert.Equal(t, models.AttributeValues{NameDb: "title", Nullable: true}, rep.AttributeDraft(id).Values)
 	assert.Equal(t, entity.Id(), rep.AttributeDraft(id).ParentId)
 
-	attr, err = rep.PutAttribute(uuid.Nil, id, models.AttributeValues{NameDb: "title", TypeDb: "text"})
+	attr, err = rep.PutAttribute(uuid.Nil, id, models.AttributeValues{NameDb: "title", Type: typeconv.ColumnType{Name: "text"}})
 	require.NoError(t, err)
 	require.NotNil(t, attr)
 	require.NoError(t, svc.Flush())
 
 	assert.Contains(t, readText(t, modelPath), "Title")
 	attrs = mustTree(t, rep).Services[0].Entities[0].Attributes
-	require.Len(t, attrs, 1)
-	assert.Equal(t, id, attrs[0].Id, "тот же id")
-	assert.False(t, attrs[0].Draft)
-	assert.Empty(t, attrs[0].Missing)
-	assert.Equal(t, "text", attrs[0].Values.TypeDb)
+	require.Len(t, attrs, 2)
+	assert.Equal(t, id, attrs[1].Id, "тот же id")
+	assert.False(t, attrs[1].Draft)
+	assert.Empty(t, attrs[1].Missing)
+	assert.Equal(t, "text", attrs[1].Values.Type.Name)
 	assert.Nil(t, rep.AttributeDraft(id), "черновик снят")
 
 	// настоящая колонка меняется на месте, очистить type_db нельзя
 	_, err = rep.PutAttribute(uuid.Nil, id, models.AttributeValues{NameDb: "title"})
 	assertHTTPStatus(t, err, http.StatusBadRequest)
-	attr, err = rep.PutAttribute(uuid.Nil, id, models.AttributeValues{NameDb: "name", TypeDb: "text"})
+	attr, err = rep.PutAttribute(uuid.Nil, id, models.AttributeValues{NameDb: "name", Type: typeconv.ColumnType{Name: "text"}})
 	require.NoError(t, err)
 	require.NoError(t, svc.Flush())
 	assert.Contains(t, readText(t, modelPath), "Name ")
@@ -133,7 +133,7 @@ func TestEndpointAndFieldDrafts(t *testing.T) {
 
 	eps := mustTree(t, rep).Services[0].Controllers[0].Endpoints
 	require.Len(t, eps, 1)
-	assert.Equal(t, &EndpointNode{epId, models.EndpointValues{Name: "get", Path: "/:id"}, "/api/item/:id", true, []string{"method"}, []*FieldNode{}, []*FieldNode{}}, eps[0])
+	assert.Equal(t, &EndpointNode{epId, models.EndpointValues{Name: "get", Path: "/:id"}, "/api/item/:id", true, []string{"method"}, false, []*FieldNode{}, []*FieldNode{}}, eps[0])
 
 	e, err = rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get", Method: "GET", Path: "/:id"})
 	require.NoError(t, err)
@@ -169,7 +169,7 @@ func TestEndpointAndFieldDrafts(t *testing.T) {
 	require.Len(t, request, 2)
 	assert.Equal(t, "id", request[0].Values.Name)
 	assert.False(t, request[0].Draft)
-	assert.Equal(t, &FieldNode{fieldId, models.FieldValues{Part: models.PartRequest, Name: "title", Type: scalarType("string")}, true, []string{"source"}, ""}, request[1])
+	assert.Equal(t, &FieldNode{fieldId, models.FieldValues{Part: models.PartRequest, Name: "title", Type: scalarType("string")}, true, []string{"source"}, "", false}, request[1])
 	require.Len(t, ctlNode.Dtos, 1)
 	assert.Equal(t, []string{"type"}, ctlNode.Dtos[0].Fields[0].Missing)
 
@@ -287,8 +287,8 @@ func TestFieldUnderEndpointDraft(t *testing.T) {
 
 	ep := mustTree(t, rep).Services[0].Controllers[0].Endpoints[0]
 	assert.True(t, ep.Draft)
-	assert.Equal(t, []*FieldNode{{fieldId, title, true, []string{}, ""}}, ep.Request)
-	assert.Equal(t, []*FieldNode{{respId, models.FieldValues{Part: models.PartResponse, Name: "items"}, true, []string{"type"}, ""}}, ep.Response)
+	assert.Equal(t, []*FieldNode{{fieldId, title, true, []string{}, "", false}}, ep.Request)
+	assert.Equal(t, []*FieldNode{{respId, models.FieldValues{Part: models.PartResponse, Name: "items"}, true, []string{"type"}, "", false}}, ep.Response)
 	assert.NotNil(t, rep.FieldDraft(fieldId), "черновик пережил сборку дерева")
 
 	// проверки на входе — как у настоящего endpoint

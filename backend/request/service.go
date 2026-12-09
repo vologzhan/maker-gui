@@ -19,3 +19,7 @@ type ServiceDelete struct {
 
 type ServiceReload struct {
 }
+
+type ServiceMigrate struct {
+	Id uuid.UUID `param:"id"`
+}

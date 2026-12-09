@@ -26,5 +26,7 @@ func (c *Update) Handle(ctx context.Context, req request.ServiceUpdate) (*respon
 		return nil, err
 	}
 
+	c.rep.SetDefaultName(req.Id, req.Name == "")
+
 	return &response.ServiceUpdate{}, nil
 }

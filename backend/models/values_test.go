@@ -13,8 +13,8 @@ func TestMissing(t *testing.T) {
 		values DraftValues
 		want   []string
 	}{
-		{"колонка без типа", AttributeValues{NameDb: "title"}, []string{"type_db"}},
-		{"колонка", AttributeValues{NameDb: "title", TypeDb: "text"}, []string{}},
+		{"колонка без типа", AttributeValues{NameDb: "title"}, []string{"type"}},
+		{"колонка", AttributeValues{NameDb: "title", Type: typeconv.ColumnType{Name: "text"}}, []string{}},
 		{"endpoint без метода", EndpointValues{Name: "list"}, []string{"method"}},
 		{"endpoint", EndpointValues{Name: "list", Method: "GET"}, []string{}},
 		{"поле request пустое", FieldValues{Part: PartRequest, Name: "x"}, []string{"type", "source"}},

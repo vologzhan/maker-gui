@@ -7,7 +7,7 @@ vi.mock('../api/controller/tree', () => ({ tree: { get } }))
 import { TreeStore } from './state.svelte'
 
 function service(ctlId: string, epId: string): TreeService {
-  return {
+  return { default_name: false, has_migrations: false, migration: null,
     id: 'svc',
     name: 'maker-gui',
     template: 'maker',
@@ -19,19 +19,19 @@ function service(ctlId: string, epId: string): TreeService {
     fixed: true,
     entities: [],
     controllers: [
-      {
+      { default_name: false,
         id: ctlId,
         name: 'field',
         path: '/api/field',
         dtos: [],
-        endpoints: [{ id: epId, name: 'create', method: 'Post', path: '/', full_path: '/api/field', draft: false, missing: [], request: [], response: [] }],
+        endpoints: [{ default_name: false, id: epId, name: 'create', method: 'Post', path: '/', full_path: '/api/field', draft: false, missing: [], request: [], response: [] }],
       },
     ],
   }
 }
 
 function response(s: TreeService): TreeGet {
-  return { templates: ['maker'], services: [s] }
+  return { templates: ['maker'], field_types: [], column_types: [], services: [s] }
 }
 
 afterEach(() => {
@@ -59,7 +59,7 @@ describe('TreeStore.reload', () => {
     await store.reload()
     store.selected = store.roots[0].children[0].children[0]
 
-    get.mockResolvedValueOnce({ templates: [], services: [] })
+    get.mockResolvedValueOnce({ templates: [], field_types: [], column_types: [], services: [] })
     await store.reload()
 
     expect(store.selected).toBeNull()

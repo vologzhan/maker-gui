@@ -7,4 +7,5 @@ export const service = {
   update: (req: request.ServiceUpdate) => call<response.ServiceUpdate>('Put', '/api/service' + '/:id', req),
   delete: (req: request.ServiceDelete) => call<response.ServiceDelete>('Delete', '/api/service' + '/:id', req),
   reload: (req: request.ServiceReload) => call<response.ServiceReload>('Post', '/api/service' + '/reload', req),
+  migrate: (req: request.ServiceMigrate) => call<response.ServiceMigrate>('Post', '/api/service' + '/:id/migrate', req),
 }

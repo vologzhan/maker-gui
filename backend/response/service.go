@@ -11,3 +11,6 @@ type ServiceDelete struct {
 
 type ServiceReload struct {
 }
+
+type ServiceMigrate struct {
+}

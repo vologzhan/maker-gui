@@ -1,5 +1,4 @@
 import type {
-  TreeAttribute,
   TreeController,
   TreeEndpoint,
   TreeEntity,
@@ -7,12 +6,11 @@ import type {
   TreeService,
 } from '../api/response/tree'
 
-/** Вид узла. Разделы «Контроллеры» и «База данных» — виртуальные (нет в данных, только группировка). */
+/** Вид узла. Разделы «Контроллеры» и «Таблицы» — виртуальные (нет в данных, только группировка). */
 export type NodeKind =
   | 'service'
   | 'entities'
   | 'entity'
-  | 'attribute'
   | 'controllers'
   | 'controller'
   | 'endpoint'
@@ -23,7 +21,6 @@ export type MenuKind = 'service' | 'section' | 'item' | 'none'
 export type NodeData =
   | TreeService
   | TreeEntity
-  | TreeAttribute
   | TreeController
   | TreeEndpoint
   | null
@@ -93,17 +90,15 @@ function buildService(s: TreeService): TreeNode {
     for (const c of s.controllers) buildController(c, section)
   }
   if (s.has_entities) {
-    const section = makeNode('entities', s.id, 'База данных', root, 'section', null)
+    const section = makeNode('entities', s.id, 'Таблицы', root, 'section', null)
     for (const e of s.entities) buildEntity(e, section)
   }
   return root
 }
 
+// колонки таблицы — в панели таблицы, в дерево не попадают (FAQ 10)
 function buildEntity(e: TreeEntity, parent: TreeNode): void {
-  const node = makeNode('entity', e.id, e.name, parent, 'item', e)
-  for (const a of e.attributes) {
-    makeNode('attribute', a.id, a.name_db, node, 'item', a, { draft: a.draft, missing: a.missing })
-  }
+  makeNode('entity', e.id, e.name, parent, 'item', e)
 }
 
 // поля endpoint и DTO-типы настраиваются в панели, в дереве их нет (FAQ 2, 4)
@@ -157,6 +152,7 @@ export function countRemoved(node: TreeNode): number {
  * Разбор по позиции сегмента: endpoint может называться `request`.
  */
 export function resolveLegacyPath(path: string[]): string[] {
+  if (path[1] === 'entities') return path.length >= 4 ? path.slice(0, 3) : path
   if (path[1] !== 'controllers') return path
   if (path.length >= 5 && path[3] === 'dtos') return path.slice(0, 3)
   if (path.length >= 5 && (path[4] === 'request' || path[4] === 'response')) return path.slice(0, 4)

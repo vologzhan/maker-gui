@@ -40,7 +40,6 @@ func TestTree(t *testing.T) {
 	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop", "template": "go"})
 	entityId := uuid.New().String()
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "product"})
-	a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "id", "type_db": "serial", "primary_key": true})
 
 	svcs := services(a)
 	require.Len(t, svcs, 1)
@@ -49,6 +48,7 @@ func TestTree(t *testing.T) {
 	assert.Equal(t, "shop", svc["name"])
 	assert.Equal(t, "go", svc["template"])
 	assert.Equal(t, true, svc["has_entities"])
+	assert.Equal(t, true, svc["has_migrations"])
 	assert.Equal(t, false, svc["fixed"])
 	entities := list(svc["entities"])
 	require.Len(t, entities, 1)
@@ -56,7 +56,7 @@ func TestTree(t *testing.T) {
 	attrs := list(entities[0]["attributes"])
 	require.Len(t, attrs, 1)
 	assert.Equal(t, "id", attrs[0]["name_db"])
-	assert.Equal(t, "serial", attrs[0]["type_db"])
+	assert.Equal(t, "int", attrs[0]["type"])
 	assert.Equal(t, true, attrs[0]["primary_key"])
 	assert.Equal(t, false, attrs[0]["draft"])
 	assert.Equal(t, []any{}, attrs[0]["missing"])
@@ -84,6 +84,7 @@ func TestTreeMaker(t *testing.T) {
 	svc := svcs[0]
 	assert.Equal(t, true, svc["fixed"])
 	assert.Equal(t, true, svc["has_fields"])
+	assert.Equal(t, false, svc["has_migrations"], "в наборе maker нет миграций")
 
 	var ctl map[string]any
 	for _, c := range list(svc["controllers"]) {
@@ -106,7 +107,7 @@ func TestTreeMaker(t *testing.T) {
 	require.NotEmpty(t, req)
 	assert.Equal(t, map[string]any{
 		"id": req[0]["id"], "name": "controller_id", "type": "uuid", "array": false, "optional": false,
-		"source": "path", "draft": false, "missing": []any{}, "error": "",
+		"source": "path", "draft": false, "missing": []any{}, "error": "", "default_name": false,
 	}, req[0])
 
 	sid := svc["id"].(string)
@@ -146,4 +147,12 @@ func entitiesOf(a *api, serviceId string) []map[string]any {
 
 func controllersOf(a *api, serviceId string) []map[string]any {
 	return list(serviceNode(a, serviceId)["controllers"])
+}
+
+// GET /api/tree отдаёт список скалярных типов полей в порядке FAQ 8.
+func TestTreeFieldTypes(t *testing.T) {
+	a := newAPI(t, t.TempDir())
+
+	out := a.ok("GET", "/api/tree", nil)
+	assert.Equal(t, []any{"int", "datetime", "uuid", "string", "float", "json", "bool"}, out["field_types"])
 }

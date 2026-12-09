@@ -14,13 +14,22 @@ export function httpMethod(method: string): string {
   return method.toUpperCase()
 }
 
+/**
+ * Имя в запросе: заданное в change, иначе текущее; у узла с именем по умолчанию — пустое,
+ * чтобы правка другого поля не снимала отметку (бэкенд оставит своё имя, FAQ 4, 6).
+ */
+function keptName(d: { default_name: boolean }, current: string, changed: string | undefined): string {
+  return changed ?? (d.default_name ? '' : current)
+}
+
 export type AttributeChange = Partial<Omit<AttributeUpdate, 'id'>>
 
 export function attributeUpdate(d: TreeAttribute, change: AttributeChange): AttributeUpdate {
   return {
     id: d.id,
-    name_db: change.name_db ?? d.name_db,
-    type_db: change.type_db ?? d.type_db,
+    name_db: keptName(d, d.name_db, change.name_db),
+    type: change.type ?? d.type,
+    length: change.length ?? d.length,
     default: change.default ?? d.default,
     fk_table: change.fk_table ?? d.fk_table,
     fk_type: change.fk_type ?? d.fk_type,
@@ -34,11 +43,11 @@ export function attributeUpdate(d: TreeAttribute, change: AttributeChange): Attr
  * сам переводит на новое имя, заданный вручную сохраняет (FAQ 15, models/path.go).
  */
 export function controllerUpdate(d: TreeController, change: { name?: string; path?: string }): ControllerUpdate {
-  return { id: d.id, name: change.name ?? d.name, path: change.path ?? d.path }
+  return { id: d.id, name: keptName(d, d.name, change.name), path: change.path ?? d.path }
 }
 
 export function endpointUpdate(d: TreeEndpoint, change: { name?: string; method?: string; path?: string }): EndpointUpdate {
-  return { id: d.id, name: change.name ?? d.name, method: change.method ?? httpMethod(d.method), path: change.path ?? d.path }
+  return { id: d.id, name: keptName(d, d.name, change.name), method: change.method ?? httpMethod(d.method), path: change.path ?? d.path }
 }
 
 export type FieldChange = Partial<Omit<FieldUpdate, 'id'>>
@@ -46,7 +55,7 @@ export type FieldChange = Partial<Omit<FieldUpdate, 'id'>>
 export function fieldUpdate(d: TreeField, change: FieldChange): FieldUpdate {
   return {
     id: d.id,
-    name: change.name ?? d.name,
+    name: keptName(d, d.name, change.name),
     type: change.type ?? d.type,
     array: change.array ?? d.array,
     optional: change.optional ?? d.optional,

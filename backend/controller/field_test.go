@@ -48,7 +48,7 @@ func TestDtoAndField(t *testing.T) {
 		"id": uuid.New().String(), "part": "request", "name": "tags", "type": "tag", "array": true, "source": "body",
 	})
 	a.ok("POST", "/api/field/parent/"+epId, map[string]any{
-		"id": uuid.New().String(), "part": "response", "name": "created_at", "type": "time", "optional": true,
+		"id": uuid.New().String(), "part": "response", "name": "created_at", "type": "datetime", "optional": true,
 	})
 
 	reqGo := readFile(t, filepath.Join(dir, "shop/backend/request/item.go"))

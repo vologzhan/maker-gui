@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   epUpdate: vi.fn(),
   attrUpdate: vi.fn(),
   ctlUpdate: vi.fn(),
+  entCreate: vi.fn(),
 }))
 
 vi.mock('../api/controller/tree', () => ({ tree: { get: mocks.get } }))
@@ -16,40 +17,43 @@ vi.mock('../api/controller/attribute', () => ({
 vi.mock('../api/controller/endpoint', () => ({
   endpoint: { create: vi.fn(), update: mocks.epUpdate, delete: vi.fn() },
 }))
+vi.mock('../api/controller/entity', () => ({
+  entity: { create: mocks.entCreate, update: vi.fn(), delete: vi.fn() },
+}))
 vi.mock('../api/controller/controller', () => ({
   controller: { create: vi.fn(), update: mocks.ctlUpdate, delete: vi.fn() },
 }))
 
 import { buildTree, flatten, type TreeNode } from './tree'
-import { menuItems, renameNode, runCreate, serviceMenuItems } from './actions'
+import { menuItems, panelItems, renameNode, runCreate, serviceMenuItems, type MenuItem } from './actions'
 import { endpoint } from '../api/controller/endpoint'
 
-const goService: TreeService = {
+const goService: TreeService = { default_name: false, has_migrations: true, migration: null,
   id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false,
   has_fields: false, route_paths: false, shared_types: false, fixed: false,
-  entities: [{
+  entities: [{ default_name: false,
     id: 'ent', name: 'product',
-    attributes: [{
-      id: 'col', name_db: 'column', type_db: 'text', default: '', fk_table: '', fk_type: '',
+    attributes: [{ default_name: false,
+      id: 'col', name_db: 'column', type: 'text', length: 0, error: '', default: '', fk_table: '', fk_type: '',
       nullable: false, primary_key: false, draft: false, missing: [],
     }],
   }],
   controllers: [],
 }
 
-const makerService: TreeService = {
+const makerService: TreeService = { default_name: false, has_migrations: false, migration: null,
   id: 'mk', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
   has_fields: true, route_paths: true, shared_types: true, fixed: true, entities: [],
-  controllers: [{
-    id: 'ctl', name: 'field', path: '/api/field', dtos: [{ id: 'dto', name: 'FieldItem', fields: [] }],
-    endpoints: [{
+  controllers: [{ default_name: false,
+    id: 'ctl', name: 'field', path: '/api/field', dtos: [{ default_name: false, id: 'dto', name: 'FieldItem', fields: [] }],
+    endpoints: [{ default_name: false,
       id: 'ep', name: 'create', method: 'Post', path: '/create', full_path: '/api/field/create',
       draft: false, missing: [], request: [], response: [],
     }],
   }],
 }
 
-const data: TreeGet = { templates: ['go'], services: [goService, makerService] }
+const data: TreeGet = { templates: ['go'], field_types: [], column_types: [], services: [goService, makerService] }
 
 function find(roots: TreeNode[], name: string): TreeNode {
   const hit = flatten(roots).find((n) => n.name === name)
@@ -63,6 +67,7 @@ beforeEach(() => {
   mocks.attrCreate.mockResolvedValue({})
   mocks.attrUpdate.mockResolvedValue({})
   mocks.ctlUpdate.mockResolvedValue({})
+  mocks.entCreate.mockResolvedValue({})
   mocks.epUpdate.mockResolvedValue({})
 })
 
@@ -98,24 +103,39 @@ describe('menuItems', () => {
   })
 
 
-  it('таблица — создать колонку, переименовать, удалить', () => {
+  it('таблица — переименовать и удалить; колонки создаются в панели таблицы', () => {
     const table = find(buildTree(data), 'product')
-    expect(menuItems(table).map((i) => i.op)).toEqual(['create', 'rename', 'delete'])
+    expect(menuItems(table).map((i) => i.op)).toEqual(['rename', 'delete'])
   })
 })
 
-describe('runItem create', () => {
-  it('создание колонки при занятом column шлёт attribute.create с column_1', async () => {
-    const table = find(buildTree(data), 'product')
-    const item = menuItems(table).find((i) => i.op === 'create')
-    if (!item) throw new Error('нет пункта создания')
+describe('panelItems (правая панель, FAQ 11)', () => {
+  it('контроллер — create endpoint с якорем-контроллером и delete для каждого endpoint', () => {
+    const ctl = find(buildTree(data), 'field')
+    const items = panelItems(ctl)
+    const create = items.find((i): i is Extract<MenuItem, { op: 'create' }> => i.op === 'create')
+    expect(create).toEqual(expect.objectContaining({ kind: 'endpoint' }))
+    expect(create?.anchor).toBe(ctl)
+    expect(items.filter((i) => i.op === 'delete').map((i) => i.node.name)).toEqual(['create'])
+  })
 
-    await runCreate(item)
+  it('раздел таблиц — create table с якорем-разделом и delete для каждой таблицы', () => {
+    const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
+    if (!section) throw new Error('нет раздела таблиц')
+    const items = panelItems(section)
+    const create = items.find((i): i is Extract<MenuItem, { op: 'create' }> => i.op === 'create')
+    expect(create).toEqual(expect.objectContaining({ kind: 'entity', label: '+ Таблица' }))
+    expect(create?.anchor).toBe(section)
+    expect(items.filter((i) => i.op === 'delete').map((i) => i.node.name)).toEqual(['product'])
+  })
+})
 
-    expect(mocks.attrCreate).toHaveBeenCalledTimes(1)
-    expect(mocks.attrCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ entity_id: 'ent', name_db: 'column_1', id: expect.any(String) }),
-    )
+describe('создание без имени (FAQ 4)', () => {
+  it('таблица уходит с пустым именем — подбор имени делает бэкенд', async () => {
+    const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
+    if (!section) throw new Error('нет раздела таблиц')
+    await runCreate({ label: '+ Таблица', op: 'create', kind: 'entity', anchor: section })
+    expect(mocks.entCreate).toHaveBeenCalledWith(expect.objectContaining({ service_id: 'go', name: '' }))
   })
 })
 

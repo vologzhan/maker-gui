@@ -5,6 +5,7 @@ import (
 	"github.com/vologzhan/maker"
 	"github.com/vologzhan/maker-common/slices"
 	"github.com/vologzhan/maker-common/strcase"
+	"github.com/vologzhan/maker-gui/backend/util/typeconv"
 )
 
 const entityName = "name"
@@ -57,16 +58,20 @@ func (e *Entity) Delete() error {
 	return nil
 }
 
+// Update переименовывает таблицу; пустое имя — имя по умолчанию.
 func (e *Entity) Update(nameDb string) error {
-	if err := e.service.checkEntityNameFree(nameDb, e); err != nil {
+	nameDb, err := OrDefaultName(nameDb, DefaultEntityName, func(n string) error { return e.service.checkEntityNameFree(n, e) })
+	if err != nil {
 		return err
 	}
 
 	return e.node.SetValues(newEntityValues(nameDb))
 }
 
+// NewEntity создаёт таблицу; пустое имя — имя по умолчанию.
 func NewEntity(service *Service, id uuid.UUID, nameDb string) (*Entity, error) {
-	if err := service.checkEntityNameFree(nameDb, nil); err != nil {
+	nameDb, err := OrDefaultName(nameDb, DefaultEntityName, func(n string) error { return service.checkEntityNameFree(n, nil) })
+	if err != nil {
 		return nil, err
 	}
 
@@ -75,7 +80,13 @@ func NewEntity(service *Service, id uuid.UUID, nameDb string) (*Entity, error) {
 		return nil, err
 	}
 
-	return newEntity(node, service, []*Attribute{}), nil
+	entity := newEntity(node, service, []*Attribute{})
+	// новая таблица сразу получает колонку id serial primary key (FAQ 7)
+	if _, err := NewAttribute(entity, uuid.New(), AttributeValues{NameDb: "id", Type: typeconv.ColumnType{Name: "int"}, PrimaryKey: true}); err != nil {
+		return nil, err
+	}
+
+	return entity, nil
 }
 
 func newEntity(node *maker.Node, service *Service, attributes []*Attribute) *Entity {

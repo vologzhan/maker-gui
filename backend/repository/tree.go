@@ -23,13 +23,17 @@ type ServiceNode struct {
 	// Name — имя сервиса в kebab-case (FAQ 37)
 	Name        string
 	Fixed       bool
+	DefaultName bool
 	Entities    []*EntityNode
 	Controllers []*ControllerNode
+	// Migration — текущая (незафиксированная) миграция; nil — нет
+	Migration *models.Migration
 }
 
 type EntityNode struct {
-	Entity     *models.Entity
-	Attributes []*AttributeNode
+	Entity      *models.Entity
+	DefaultName bool
+	Attributes  []*AttributeNode
 }
 
 type AttributeNode struct {
@@ -37,27 +41,33 @@ type AttributeNode struct {
 	Values  models.AttributeValues
 	Draft   bool
 	Missing []string
+	// Error — тип в файле не разобран (неизвестный type_db)
+	Error       string
+	DefaultName bool
 }
 
 type ControllerNode struct {
-	Controller *models.Controller
-	Endpoints  []*EndpointNode
-	Dtos       []*DtoNode
+	Controller  *models.Controller
+	DefaultName bool
+	Endpoints   []*EndpointNode
+	Dtos        []*DtoNode
 }
 
 type EndpointNode struct {
-	Id       uuid.UUID
-	Values   models.EndpointValues
-	FullPath string
-	Draft    bool
-	Missing  []string
-	Request  []*FieldNode
-	Response []*FieldNode
+	Id          uuid.UUID
+	Values      models.EndpointValues
+	FullPath    string
+	Draft       bool
+	Missing     []string
+	DefaultName bool
+	Request     []*FieldNode
+	Response    []*FieldNode
 }
 
 type DtoNode struct {
-	Dto    *models.Dto
-	Fields []*FieldNode
+	Dto         *models.Dto
+	DefaultName bool
+	Fields      []*FieldNode
 }
 
 type FieldNode struct {
@@ -66,7 +76,8 @@ type FieldNode struct {
 	Draft   bool
 	Missing []string
 	// Error — тип поля в коде не распознан (значения без типа)
-	Error string
+	Error       string
+	DefaultName bool
 }
 
 // treeBuilder собирает дерево и запоминает живых родителей черновиков.
@@ -104,13 +115,19 @@ func (r *Repository) Tree() (*Tree, error) {
 	r.attrDrafts.keepParents(b.alive)
 	r.endpointDrafts.keepParents(b.alive)
 	r.fieldDrafts.keepParents(b.alive)
+	// все модели прочитаны: пути, не нашедшие узла, больше не нужны
+	r.forgetDefaultPaths()
 
 	return tree, nil
 }
 
 func (b *treeBuilder) service(root *models.Root, s *models.Service) (*ServiceNode, error) {
 	b.r.CreateService(s)
-	node := &ServiceNode{s, root.Name(), strcase.ToKebab(s.Name()), root.Fixed(), []*EntityNode{}, []*ControllerNode{}}
+	node := &ServiceNode{
+		Service: s, Template: root.Name(), Name: strcase.ToKebab(s.Name()), Fixed: root.Fixed(),
+		DefaultName: b.r.DefaultName(s.Id()), Entities: []*EntityNode{}, Controllers: []*ControllerNode{},
+		Migration: b.r.Migration(s.Id()),
+	}
 
 	entities, err := s.Entities()
 	if err != nil {
@@ -150,13 +167,13 @@ func (b *treeBuilder) entity(e *models.Entity) (*EntityNode, error) {
 		return nil, err
 	}
 
-	node := &EntityNode{e, []*AttributeNode{}}
+	node := &EntityNode{e, b.r.DefaultName(e.Id()), []*AttributeNode{}}
 	for _, a := range attrs {
 		b.r.CreateAttribute(a)
-		node.Attributes = append(node.Attributes, &AttributeNode{a.Id(), a.Values(), false, []string{}})
+		node.Attributes = append(node.Attributes, b.r.newAttributeNode(a))
 	}
 	for _, d := range b.r.attrDrafts.children(e.Id()) {
-		node.Attributes = append(node.Attributes, &AttributeNode{d.Id, d.Values, true, d.Values.Missing()})
+		node.Attributes = append(node.Attributes, &AttributeNode{d.Id, d.Values, true, d.Values.Missing(), "", b.r.DefaultName(d.Id)})
 	}
 
 	return node, nil
@@ -171,7 +188,7 @@ func (b *treeBuilder) controller(c *models.Controller) (*ControllerNode, error) 
 		return nil, err
 	}
 
-	node := &ControllerNode{c, []*EndpointNode{}, []*DtoNode{}}
+	node := &ControllerNode{c, b.r.DefaultName(c.Id()), []*EndpointNode{}, []*DtoNode{}}
 	for _, e := range endpoints {
 		endpoint, err := b.endpoint(e)
 		if err != nil {
@@ -182,7 +199,7 @@ func (b *treeBuilder) controller(c *models.Controller) (*ControllerNode, error) 
 	for _, d := range b.r.endpointDrafts.children(c.Id()) {
 		b.alive[d.Id] = true
 		node.Endpoints = append(node.Endpoints, &EndpointNode{
-			d.Id, d.Values, c.Path() + d.Values.Path, true, d.Values.Missing(),
+			d.Id, d.Values, c.Path() + d.Values.Path, true, d.Values.Missing(), b.r.DefaultName(d.Id),
 			b.draftFields([]*FieldNode{}, d.Id, models.PartRequest),
 			b.draftFields([]*FieldNode{}, d.Id, models.PartResponse),
 		})
@@ -198,7 +215,7 @@ func (b *treeBuilder) controller(c *models.Controller) (*ControllerNode, error) 
 		if err != nil {
 			return nil, err
 		}
-		node.Dtos = append(node.Dtos, &DtoNode{d, fields})
+		node.Dtos = append(node.Dtos, &DtoNode{d, b.r.DefaultName(d.Id()), fields})
 	}
 	sortByName(node.Dtos, func(n *DtoNode) string { return n.Dto.Name() })
 
@@ -217,7 +234,7 @@ func (b *treeBuilder) endpoint(e *models.Endpoint) (*EndpointNode, error) {
 		return nil, err
 	}
 
-	return &EndpointNode{e.Id(), e.Values(), e.FullPath(), false, []string{}, request, response}, nil
+	return &EndpointNode{e.Id(), e.Values(), e.FullPath(), false, []string{}, b.r.DefaultName(e.Id()), request, response}, nil
 }
 
 // fields — поля части родителя (endpoint или DTO-тип) и черновики этой части.
@@ -232,7 +249,7 @@ func (b *treeBuilder) fields(parentId uuid.UUID, list func() ([]*models.Field, e
 	out := []*FieldNode{}
 	for _, f := range fields {
 		b.r.CreateField(f)
-		node := &FieldNode{Id: f.Id(), Missing: []string{}}
+		node := &FieldNode{Id: f.Id(), Missing: []string{}, DefaultName: b.r.DefaultName(f.Id())}
 		node.Values, err = f.Values()
 		if err != nil {
 			node.Error = err.Error()
@@ -247,7 +264,7 @@ func (b *treeBuilder) fields(parentId uuid.UUID, list func() ([]*models.Field, e
 func (b *treeBuilder) draftFields(out []*FieldNode, parentId uuid.UUID, part models.Part) []*FieldNode {
 	for _, d := range b.r.fieldDrafts.children(parentId) {
 		if d.Values.Part == part {
-			out = append(out, &FieldNode{d.Id, d.Values, true, d.Values.Missing(), ""})
+			out = append(out, &FieldNode{d.Id, d.Values, true, d.Values.Missing(), "", b.r.DefaultName(d.Id)})
 		}
 	}
 
@@ -259,4 +276,13 @@ func sortByName[T any](items []T, name func(T) string) {
 	slices.SortStableFunc(items, func(a, b T) int {
 		return strings.Compare(strcase.ToKebab(name(a)), strcase.ToKebab(name(b)))
 	})
+}
+
+func (r *Repository) newAttributeNode(a *models.Attribute) *AttributeNode {
+	n := &AttributeNode{Id: a.Id(), Values: a.Values(), Missing: []string{}, DefaultName: r.DefaultName(a.Id())}
+	if _, err := a.Column(); err != nil {
+		n.Error = err.Error()
+	}
+
+	return n
 }

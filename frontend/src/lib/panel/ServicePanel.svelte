@@ -4,6 +4,7 @@
   import { reportSaveError, saveForm } from '../actions'
   import type { TreeNode } from '../tree'
   import Field from './Field.svelte'
+  import { hasNameEdit, nameInput } from '../names'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -19,9 +20,9 @@
   <h2>{data.name}</h2>
   <Field
     label="Имя сервиса"
-    value={data.name}
+    value={nameInput(data.default_name, data.name)}
     disabled={fixed}
-    onsave={(v) => saveForm(() => service.update({ id: node.id, name: v as string }))}
+    onsave={(v) => (hasNameEdit(data.default_name, v as string) ? saveForm(() => service.update({ id: node.id, name: v as string })) : Promise.resolve())}
   />
   <p>Шаблон: <strong>{data.template}</strong>{fixed ? ' (фиксированный сервис)' : ''}</p>
   <ul class="flags">

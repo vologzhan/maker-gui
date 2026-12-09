@@ -16,4 +16,5 @@ func add(g *echo.Group, rep *repository.Repository) {
 	g.Add(http.MethodPut, "/:id", http.Handler((&Update{rep}).Handle))
 	g.Add(http.MethodDelete, "/:id", http.Handler((&Delete{rep}).Handle))
 	g.Add(http.MethodPost, "/reload", http.Handler((&Reload{rep}).Handle))
+	g.Add(http.MethodPost, "/:id/migrate", http.Handler((&Migrate{rep}).Handle))
 }

@@ -14,10 +14,6 @@ const (
 	endpointName   = "name"
 	endpointMethod = "method"
 	endpointPath   = "path"
-	endpointDeps   = "deps"
-
-	// defaultDeps — зависимость, которую получает новый endpoint
-	defaultDeps = "rep"
 )
 
 type Endpoint struct {
@@ -75,7 +71,7 @@ func (e *Endpoint) fields(part Part) ([]*Field, error) {
 }
 
 func (e *Endpoint) Update(name, method, path string) error {
-	if err := e.controller.checkEndpointNameFree(name); err != nil {
+	if err := e.controller.CheckEndpointNameFree(name); err != nil {
 		return err
 	}
 
@@ -154,12 +150,11 @@ func (e *Endpoint) Delete() error {
 }
 
 func NewEndpoint(controller *Controller, id uuid.UUID, name, method, path string) (*Endpoint, error) {
-	if err := controller.checkEndpointNameFree(name); err != nil {
+	if err := controller.CheckEndpointNameFree(name); err != nil {
 		return nil, err
 	}
 
 	values := newEndpointValues(name, method, path)
-	values[endpointDeps] = defaultDeps
 
 	node, err := controller.node.CreateChild("endpoint", id, values)
 	if err != nil {
@@ -173,9 +168,9 @@ func NewEndpoint(controller *Controller, id uuid.UUID, name, method, path string
 	return endpoint, endpoint.syncPathFields()
 }
 
-// checkEndpointNameFree — имя endpoint не занято DTO-типом контроллера (одно имя Go-типа).
+// CheckEndpointNameFree — имя endpoint не занято DTO-типом контроллера (одно имя Go-типа).
 // Совпадение с другими endpoint проверяет обработчик: там учитываются общие пакеты типов.
-func (c *Controller) checkEndpointNameFree(name string) error {
+func (c *Controller) CheckEndpointNameFree(name string) error {
 	dto, err := c.FindDto(name)
 	if err != nil {
 		return err

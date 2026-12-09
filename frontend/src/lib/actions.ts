@@ -1,36 +1,29 @@
-import { attribute } from '../api/controller/attribute'
 import { controller } from '../api/controller/controller'
 import { endpoint } from '../api/controller/endpoint'
 import { entity } from '../api/controller/entity'
 import { service } from '../api/controller/service'
 import { HttpError } from '../api/http'
-import type {
-  TreeAttribute,
-  TreeController,
-  TreeEndpoint,
-  TreeService,
-} from '../api/response/tree'
-import { defaultName, endpointNames } from './names'
+import type { TreeController, TreeEndpoint, TreeService } from '../api/response/tree'
 import { controllerUpdate, endpointUpdate } from './panel/requests'
 import { treeStore } from './state.svelte'
-import { flatten, resolveSelection, type NodeKind, type TreeNode } from './tree'
+import { resolveSelection, type NodeKind, type TreeNode } from './tree'
 import { notifyError } from './toasts.svelte'
 
 /** Что создаётся: service — сервис; остальное — элемент внутри anchor. */
-export type CreateKind = 'service' | 'controller' | 'entity' | 'endpoint' | 'attribute'
+export type CreateKind = 'service' | 'controller' | 'entity' | 'endpoint'
 
 export type MenuItem =
   | { label: string; op: 'createService'; template: string }
   | { label: string; op: 'create'; kind: CreateKind; anchor: TreeNode }
   | { label: string; op: 'rename'; node: TreeNode }
   | { label: string; op: 'delete'; node: TreeNode }
+  | { label: string; op: 'migrate'; node: TreeNode }
 
 const CREATE_LABEL: Record<CreateKind, string> = {
   service: 'Создать сервис',
   controller: 'Создать контроллер',
   entity: 'Создать таблицу',
   endpoint: 'Создать endpoint',
-  attribute: 'Создать колонку',
 }
 
 const SECTION_CREATE: Partial<Record<NodeKind, { kind: CreateKind; label: string }>> = {
@@ -44,6 +37,11 @@ function createItem(kind: CreateKind, anchor: TreeNode, label: string = CREATE_L
   return { label, op: 'create', kind, anchor }
 }
 
+/** Сервис, в шаблоне которого есть миграции: только там есть `make migrate-up` (FAQ 27). */
+function hasMigrations(node: TreeNode): boolean {
+  return node.kind === 'service' && (node.data as TreeService | null)?.has_migrations === true
+}
+
 /** Пункты меню узла (FAQ 2, 9, 19): разделы — только «Создать», фиксированный сервис — пусто. Пустого места дерева нет (FAQ 3). */
 export function menuItems(node: TreeNode): MenuItem[] {
   if (node.menu === 'none') return []
@@ -51,7 +49,25 @@ export function menuItems(node: TreeNode): MenuItem[] {
     const create = SECTION_CREATE[node.kind]
     return create ? [createItem(create.kind, node, 'Создать')] : []
   }
-  return [...creationItems(node), { label: 'Переименовать', op: 'rename', node }, { label: 'Удалить', op: 'delete', node }]
+  return [
+    ...creationItems(node),
+    ...(hasMigrations(node) ? [{ label: 'Применить миграции', op: 'migrate' as const, node }] : []),
+    { label: 'Переименовать', op: 'rename', node },
+    { label: 'Удалить', op: 'delete', node },
+  ]
+}
+
+const PANEL_CREATE_LABEL: Partial<Record<CreateKind, string>> = {
+  controller: '+ Контроллер',
+  entity: '+ Таблица',
+  endpoint: '+ Endpoint',
+}
+
+/** Действия правой панели контроллера и раздела (FAQ 11): «+ …» и удаление каждого ребёнка — те же операции, что в меню. */
+export function panelItems(node: TreeNode): MenuItem[] {
+  const kind = node.kind === 'controller' ? 'endpoint' : SECTION_CREATE[node.kind]?.kind
+  const creates: MenuItem[] = kind ? [createItem(kind, node, PANEL_CREATE_LABEL[kind])] : []
+  return [...creates, ...node.children.map((child): MenuItem => ({ label: 'Удалить', op: 'delete', node: child }))]
 }
 
 /** Пункты кнопки «+ Сервис» над деревом: по одному на шаблон, даже если шаблон один (FAQ 3). */
@@ -66,10 +82,6 @@ function creationItems(node: TreeNode): MenuItem[] {
       return sectionItems(node)
     case 'controller':
       return [createItem('endpoint', node)]
-    case 'entity':
-      return [createItem('attribute', node)]
-    case 'attribute':
-      return node.parent ? [createItem('attribute', node.parent)] : []
     default:
       return []
   }
@@ -82,41 +94,6 @@ function sectionItems(node: TreeNode): MenuItem[] {
     if (create) items.push(createItem(create.kind, child, create.label))
   }
   return items
-}
-
-function serviceOf(node: TreeNode): TreeNode {
-  let n = node
-  while (n.kind !== 'service' && n.parent) n = n.parent
-  return n
-}
-
-function serviceData(node: TreeNode): TreeService {
-  return serviceOf(node).data as TreeService
-}
-
-/** Имена, среди которых подбирается имя по умолчанию (FAQ 5). */
-function namesIn(kind: CreateKind, anchor: TreeNode): string[] {
-  switch (kind) {
-    case 'service':
-      return treeStore.roots.map((r) => r.name)
-    case 'controller':
-    case 'entity':
-      return flatten(serviceOf(anchor).children).filter((n) => n.kind === kind).map((n) => n.name)
-    case 'endpoint':
-      return endpointNames(serviceData(anchor), anchor.id)
-    default:
-      return flatten(anchor.children).filter((n) => n.kind === kind).map((n) => n.name)
-  }
-}
-
-function baseName(kind: CreateKind): string {
-  return { service: 'service', controller: 'controller', entity: 'table', endpoint: 'endpoint', attribute: 'column' }[kind]
-}
-
-/** Уже существующие имена в области создания — подбираем свободное (FAQ 5). */
-export function defaultNameFor(kind: CreateKind, anchor: TreeNode): string {
-  const sep = kind === 'service' ? '-' : '_'
-  return defaultName(namesIn(kind, anchor), baseName(kind), sep)
 }
 
 /** Выполняет мутацию, перечитывает дерево, при 409 восстанавливает выбор, выбирает `follow`. */
@@ -141,31 +118,26 @@ async function mutate(op: () => Promise<unknown>, followKey?: string): Promise<v
   }
 }
 
-async function createCall(kind: CreateKind, anchor: TreeNode, name: string, id: string, template?: string): Promise<unknown> {
+/** Создание без имени: бэкенд подбирает имя по умолчанию (FAQ 4). */
+async function createCall(kind: CreateKind, anchor: TreeNode, id: string, template?: string): Promise<unknown> {
   switch (kind) {
     case 'service':
-      return service.create({ id, name, template: template ?? '' })
+      return service.create({ id, name: '', template: template ?? '' })
     case 'controller':
-      return controller.create({ service_id: anchor.id, id, name })
+      return controller.create({ service_id: anchor.id, id, name: '' })
     case 'entity':
-      return entity.create({ service_id: anchor.id, id, name })
+      return entity.create({ service_id: anchor.id, id, name: '' })
     case 'endpoint':
-      return endpoint.create({ controller_id: anchor.id, id, name, method: '', path: '' })
-    case 'attribute':
-      return attribute.create({
-        entity_id: anchor.id, id, name_db: name, type_db: '', default: '', fk_table: '', fk_type: '',
-        nullable: false, primary_key: false,
-      })
+      return endpoint.create({ controller_id: anchor.id, id, name: '', method: '', path: '' })
   }
 }
 
-/** Создание: имя по умолчанию, узел выбирается после перечитывания дерева. */
+/** Создание: узел выбирается после перечитывания дерева. */
 async function create(kind: CreateKind, anchor: TreeNode | null, template?: string): Promise<void> {
   const id = crypto.randomUUID()
   const scope = anchor ?? { ...serviceRoot, children: [] }
-  const name = defaultNameFor(kind, scope)
   if (anchor) treeStore.expandWithAncestors(anchor)
-  await mutate(() => createCall(kind, scope, name, id, template), `${kind}:${id}`)
+  await mutate(() => createCall(kind, scope, id, template), `${kind}:${id}`)
 }
 
 /** Ошибка сохранения формы или дерева: тост; при 409 — перечитать дерево (FAQ 23). */
@@ -193,13 +165,6 @@ function renameCall(node: TreeNode, name: string): Promise<unknown> {
       return controller.update(controllerUpdate(node.data as TreeController, { name }))
     case 'endpoint':
       return endpoint.update(endpointUpdate(node.data as TreeEndpoint, { name }))
-    case 'attribute': {
-      const a = node.data as TreeAttribute
-      return attribute.update({
-        id, name_db: name, type_db: a.type_db, default: a.default, fk_table: a.fk_table,
-        fk_type: a.fk_type, nullable: a.nullable, primary_key: a.primary_key,
-      })
-    }
     default:
       return Promise.resolve()
   }
@@ -217,8 +182,6 @@ function deleteCall(node: TreeNode): Promise<unknown> {
       return service.delete({ id })
     case 'entity':
       return entity.delete({ id })
-    case 'attribute':
-      return attribute.delete({ id })
     case 'controller':
       return controller.delete({ id })
     case 'endpoint':

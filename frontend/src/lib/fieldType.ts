@@ -1,6 +1,3 @@
-/** Скалярные типы полей DTO (FAQ 34). */
-export const SCALAR_TYPES = ['string', 'int', 'int64', 'float64', 'bool', 'uuid', 'time'] as const
-
 /**
  * Варианты источника поля запроса (FAQ 33). Пусто — черновик. path-поля появляются
  * и исчезают вместе с параметрами пути endpoint (FAQ 36): обычному полю path не выбрать,
@@ -13,9 +10,9 @@ export function sourceOptions(isPath: boolean): string[] {
 /** Часть поля: request/response — поля endpoint, dto — поля DTO-типа (FAQ 34). */
 export type FieldPart = 'request' | 'response' | 'dto'
 
-/** Варианты типа: пусто (черновик), скаляры, DTO-типы того же контроллера. */
-export function typeOptions(dtoNames: string[]): string[] {
-  return ['', ...SCALAR_TYPES, ...dtoNames]
+/** Варианты типа: пусто (черновик), скаляры из бэкенда (TreeGet.field_types, FAQ 8), DTO-типы контроллера. */
+export function typeOptions(scalars: string[], dtoNames: string[]): string[] {
+  return ['', ...scalars, ...dtoNames]
 }
 
 export interface FieldLocks {

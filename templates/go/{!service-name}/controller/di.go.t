@@ -2,7 +2,7 @@ package controller
 
 import (
 ⏩	▶controller_name◀ "▶service-name◀/controller/▶controller-name◀"⏪
-	"user-service/repository"
+	"▶service-name◀/repository"
 
 	"github.com/labstack/echo/v4"
 )

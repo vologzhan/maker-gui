@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { MenuItem } from './actions'
+  import { menuPosition } from './menuPosition'
 
   let {
     x,
@@ -15,6 +16,19 @@
     onclose: () => void
   } = $props()
 
+  // размер меню известен после отрисовки: сдвигаем его внутрь окна
+  let menuEl: HTMLDivElement | undefined = $state()
+  let size = $state({ width: 0, height: 0 })
+  const pos = $derived(
+    menuPosition({ x, y }, size, { width: window.innerWidth, height: window.innerHeight }),
+  )
+
+  $effect(() => {
+    if (!menuEl) return
+    void items // меню перемеряется при смене пунктов
+    size = { width: menuEl.offsetWidth, height: menuEl.offsetHeight }
+  })
+
   function onkeydown(event: KeyboardEvent) {
     if (event.key === 'Escape') onclose()
   }
@@ -23,7 +37,7 @@
 <svelte:window onkeydown={onkeydown} />
 
 <div class="backdrop" role="presentation" onpointerdown={onclose} oncontextmenu={(e) => { e.preventDefault(); onclose() }}>
-  <div class="menu" role="menu" tabindex="-1" style:left="{x}px" style:top="{y}px" onpointerdown={(e) => e.stopPropagation()}>
+  <div bind:this={menuEl} class="menu" role="menu" tabindex="-1" style:left="{pos.x}px" style:top="{pos.y}px" onpointerdown={(e) => e.stopPropagation()}>
     {#each items as item, i (i)}
       <button role="menuitem" class:danger={item.op === 'delete'} onclick={() => onpick(item)}>{item.label}</button>
     {/each}

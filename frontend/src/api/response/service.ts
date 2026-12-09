@@ -12,3 +12,6 @@ export type ServiceDelete = {
 export type ServiceReload = {
 }
 
+export type ServiceMigrate = {
+}
+

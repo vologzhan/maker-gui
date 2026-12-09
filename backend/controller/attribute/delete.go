@@ -22,13 +22,16 @@ func (c *Delete) Handle(ctx context.Context, req request.AttributeDelete) (*resp
 		return nil, err
 	}
 
-	if err := attr.Delete(); err != nil {
-		return nil, err
-	}
+	err = c.rep.ChangeTables(attr.Entity().Service(), func() error {
+		if err := attr.Delete(); err != nil {
+			return err
+		}
 
-	c.rep.DeleteAttribute(attr)
+		c.rep.DeleteAttribute(attr)
 
-	if err := attr.Entity().Service().Flush(); err != nil {
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 

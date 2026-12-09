@@ -1,9 +1,12 @@
 package repository
 
 import (
-	"▶service-name◀/entity"
+	"database/sql"
+	"time"
 
 	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/dialect/pgdialect"
+	"github.com/uptrace/bun/driver/pgdriver"
 )
 
 type Config struct {
@@ -35,6 +38,6 @@ func New(c Config) (*Repositories, *bun.DB) {
 
 	return &Repositories{
 		// maker:keep-di-repositories
-⏩		&▶EntityName◀{db},⏪
+⏩		▶EntityName◀: &▶EntityName◀{db},⏪
 	}, db
 }

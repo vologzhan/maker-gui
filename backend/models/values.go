@@ -14,7 +14,7 @@ type DraftValues interface {
 // AttributeValues — значения колонки.
 type AttributeValues struct {
 	NameDb     string
-	TypeDb     string
+	Type       typeconv.ColumnType
 	Default    string
 	FkTable    string
 	FkType     string
@@ -22,8 +22,19 @@ type AttributeValues struct {
 	PrimaryKey bool
 }
 
+const attrType = "type"
+
 func (v AttributeValues) Missing() []string {
-	return missing(map[string]bool{attrTypeDb: v.TypeDb == ""}, attrTypeDb)
+	return missing(map[string]bool{attrType: v.Type.Name == ""}, attrType)
+}
+
+// Check — значения, которые нельзя записать ни в черновик, ни на диск (400).
+func (v AttributeValues) Check() error {
+	if err := v.Type.CheckLength(); err != nil {
+		return badRequest("%s", err.Error())
+	}
+
+	return nil
 }
 
 // EndpointValues — значения endpoint: имя в snake_case, метод в верхнем регистре.
@@ -68,8 +79,10 @@ func missing(empty map[string]bool, order ...string) []string {
 	return out
 }
 
+// Values — значения колонки; тип из файла, который не разобран, пуст (ошибка — Column).
 func (a *Attribute) Values() AttributeValues {
-	return AttributeValues{a.NameDb(), a.TypeDb(), a.Default(), a.FkTable(), a.FkType(), a.Nullable(), a.PrimaryKey()}
+	ct, _ := a.Column()
+	return AttributeValues{a.NameDb(), ct, a.Default(), a.FkTable(), a.FkType(), a.Nullable(), a.PrimaryKey()}
 }
 
 func (e *Endpoint) Values() EndpointValues {

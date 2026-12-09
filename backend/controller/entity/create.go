@@ -19,16 +19,24 @@ func (c *Create) Handle(ctx context.Context, req request.EntityCreate) (*respons
 		return nil, err
 	}
 
-	entity, err := models.NewEntity(service, req.Id, req.Name)
+	err = c.rep.ChangeTables(service, func() error {
+		entity, err := models.NewEntity(service, req.Id, req.Name)
+		if err != nil {
+			return err
+		}
+
+		c.rep.CreateEntity(entity)
+		for _, attr := range entity.MustAttributes() {
+			c.rep.CreateAttribute(attr)
+		}
+
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	c.rep.CreateEntity(entity)
-
-	if err := service.Flush(); err != nil {
-		return nil, err
-	}
+	c.rep.SetDefaultName(req.Id, req.Name == "")
 
 	return &response.EntityCreate{}, nil
 }

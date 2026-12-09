@@ -106,9 +106,8 @@ func TestApi(t *testing.T) {
 	// модели БД
 	entityId := uuid.New().String()
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "product"})
-	a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "id", "type_db": "serial", "primary_key": true})
 
-	code, out := a.do("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "Bad Name", "type_db": "text"})
+	code, out := a.do("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "Bad Name", "type": "text"})
 	assert.Equal(t, http.StatusBadRequest, code)
 	assert.Contains(t, out["message"], "snake_case")
 
@@ -210,10 +209,11 @@ func TestSelfControllers(t *testing.T) {
 		"update": "PUT /api/entity/:id",
 	}, routes(ctls["entity"]))
 	assert.Equal(t, map[string]string{
-		"create": "POST /api/service",
-		"reload": "POST /api/service/reload",
-		"update": "PUT /api/service/:id",
-		"delete": "DELETE /api/service/:id",
+		"create":  "POST /api/service",
+		"reload":  "POST /api/service/reload",
+		"update":  "PUT /api/service/:id",
+		"delete":  "DELETE /api/service/:id",
+		"migrate": "POST /api/service/:id/migrate",
 	}, routes(ctls["service"]))
 	assert.Equal(t, map[string]string{
 		"create": "POST /api/dto/controller/:controller_id",

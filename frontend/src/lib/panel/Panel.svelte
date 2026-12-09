@@ -3,14 +3,15 @@
   import ServicePanel from './ServicePanel.svelte'
   import SectionPanel from './SectionPanel.svelte'
   import EntityForm from './EntityForm.svelte'
-  import AttributeForm from './AttributeForm.svelte'
   import ControllerForm from './ControllerForm.svelte'
   import EndpointForm from './EndpointForm.svelte'
+  import MigrationBanner from './MigrationBanner.svelte'
 </script>
 
 <div class="panel">
   {#if treeStore.selected}
     {@const node = treeStore.selected}
+    <MigrationBanner {node} />
     {#key node.key}
       {#if node.kind === 'service'}
         <ServicePanel {node} />
@@ -18,8 +19,6 @@
         <SectionPanel {node} />
       {:else if node.kind === 'entity'}
         <EntityForm {node} />
-      {:else if node.kind === 'attribute'}
-        <AttributeForm {node} />
       {:else if node.kind === 'controller'}
         <ControllerForm {node} />
       {:else if node.kind === 'endpoint'}

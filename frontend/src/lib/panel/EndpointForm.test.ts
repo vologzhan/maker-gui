@@ -5,17 +5,17 @@ import { buildTree, flatten } from '../tree'
 import EndpointForm from './EndpointForm.svelte'
 
 function endpointNode(service: Partial<TreeService>, ep: Partial<TreeEndpoint> = {}) {
-  const svc: TreeService = {
+  const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: false, has_controllers: true,
     has_fields: true, route_paths: true, shared_types: true, fixed: true, entities: [], controllers: [],
     ...service,
   }
-  const endpoint: TreeEndpoint = {
+  const endpoint: TreeEndpoint = { default_name: false,
     id: 'ep', name: 'list', method: 'Get', path: '', full_path: '/api/item', draft: false, missing: [],
     request: [], response: [], ...ep,
   }
-  svc.controllers = [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint] }]
-  const node = flatten(buildTree({ templates: [], services: [svc] })).find((n) => n.id === 'ep')
+  svc.controllers = [{ default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint] }]
+  const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.id === 'ep')
   if (!node) throw new Error('нет узла endpoint')
   return node
 }
@@ -32,7 +32,7 @@ describe('EndpointForm', () => {
   })
 
   it('поле с неизвестным типом в коде: ошибка видна в строке таблицы (бывший FieldForm.test)', () => {
-    const field = { id: 'f', name: 'items', type: '', array: true, optional: false, source: '', draft: false, missing: [], error: "field 'items': unknown type 'Controller'" }
+    const field = { default_name: false, id: 'f', name: 'items', type: '', array: true, optional: false, source: '', draft: false, missing: [], error: "field 'items': unknown type 'Controller'" }
     const html = render(EndpointForm, { props: { node: endpointNode({}, { response: [field] }) } }).body
     expect(html).toContain('unknown type')
     expect(html).toContain('role="alert"')

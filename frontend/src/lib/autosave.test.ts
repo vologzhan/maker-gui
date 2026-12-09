@@ -19,11 +19,11 @@ describe('autosave', () => {
 
   it('ошибка 400 привязывается к изменённому полю: значение не сохраняется, текст ошибки возвращается', async () => {
     const send = vi.fn(async () => {
-      throw new HttpError('type_db: пусто', 400)
+      throw new HttpError('type: пусто', 400)
     })
     const onOther = vi.fn()
     const out = await autosave('a', 'b', send, onOther)
-    expect(out).toEqual({ saved: 'a', error: 'type_db: пусто' })
+    expect(out).toEqual({ saved: 'a', error: 'type: пусто' })
     expect(onOther).not.toHaveBeenCalled()
   })
 

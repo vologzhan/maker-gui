@@ -31,12 +31,17 @@ func (c *Create) Handle(ctx context.Context, req request.FieldCreate) (*response
 }
 
 // put создаёт или изменяет поле; пока не заполнены обязательные значения, поле —
-// черновик в памяти, иначе изменения пишутся на диск.
+// черновик в памяти, иначе изменения пишутся на диск. Пустое имя — имя по умолчанию.
 func put(rep *repository.Repository, parentId, id uuid.UUID, values models.FieldValues) error {
 	field, err := rep.PutField(parentId, id, values)
-	if err != nil || field == nil {
+	if err == nil && field != nil {
+		err = field.Controller().Service().Flush()
+	}
+	if err != nil {
 		return err
 	}
 
-	return field.Controller().Service().Flush()
+	rep.SetDefaultName(id, values.Name == "")
+
+	return nil
 }

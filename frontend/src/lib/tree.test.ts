@@ -12,21 +12,21 @@ import {
 } from './tree'
 
 function field(id: string, name: string, draft = false): TreeField {
-  return { id, name, type: 'string', array: false, optional: false, source: 'json', draft, missing: draft ? ['type'] : [], error: '' }
+  return { default_name: false, id, name, type: 'string', array: false, optional: false, source: 'json', draft, missing: draft ? ['type'] : [], error: '' }
 }
 
 function attribute(id: string, name: string): TreeAttribute {
-  return {
-    id, name_db: name, type_db: 'text', default: '', fk_table: '', fk_type: '',
+  return { default_name: false,
+    id, name_db: name, type: 'text', length: 0, error: '', default: '', fk_table: '', fk_type: '',
     nullable: false, primary_key: false, draft: false, missing: [],
   }
 }
 
 function endpoint(id: string, name: string, request: TreeField[] = [], response: TreeField[] = []): TreeEndpoint {
-  return { id, name, method: 'Post', path: '/x', full_path: '/api/x/x', draft: false, missing: [], request, response }
+  return { default_name: false, id, name, method: 'Post', path: '/x', full_path: '/api/x/x', draft: false, missing: [], request, response }
 }
 
-const goService: TreeService = {
+const goService: TreeService = { default_name: false, has_migrations: true, migration: null,
   id: 'go-id',
   name: 'shop',
   template: 'go',
@@ -36,11 +36,11 @@ const goService: TreeService = {
   route_paths: false,
   shared_types: false,
   fixed: false,
-  entities: [{ id: 'ent', name: 'product', attributes: [attribute('col', 'title')] }],
+  entities: [{ default_name: false, id: 'ent', name: 'product', attributes: [attribute('col', 'title')] }],
   controllers: [],
 }
 
-const makerService: TreeService = {
+const makerService: TreeService = { default_name: false, has_migrations: false, migration: null,
   id: 'maker-id',
   name: 'maker-gui',
   template: 'maker',
@@ -52,19 +52,19 @@ const makerService: TreeService = {
   fixed: true,
   entities: [],
   controllers: [
-    {
+    { default_name: false,
       id: 'ctl',
       name: 'field',
       path: '/api/field',
       endpoints: [
         endpoint('ep', 'create', [field('f1', 'name'), field('f2', 'kind', true)], [field('r1', 'id')]),
       ],
-      dtos: [{ id: 'dto', name: 'FieldItem', fields: [field('d1', 'value')] }],
+      dtos: [{ default_name: false, id: 'dto', name: 'FieldItem', fields: [field('d1', 'value')] }],
     },
   ],
 }
 
-const data: TreeGet = { templates: ['go', 'maker'], services: [goService, makerService] }
+const data: TreeGet = { templates: ['go', 'maker'], field_types: [], column_types: [], services: [goService, makerService] }
 
 function byPath(roots: TreeNode[], ...path: string[]): TreeNode {
   const hit = flatten(roots).find((n) => n.path.join('/') === path.join('/'))
@@ -73,12 +73,12 @@ function byPath(roots: TreeNode[], ...path: string[]): TreeNode {
 }
 
 describe('buildTree', () => {
-  it('сервис go получает разделы «Контроллеры» и «База данных»', () => {
+  it('сервис go получает разделы «Контроллеры» и «Таблицы»', () => {
     const roots = buildTree(data)
     const go = roots[0]
     expect(go.name).toBe('shop')
     expect(go.children.map((c) => c.kind)).toEqual(['controllers', 'entities'])
-    expect(go.children.map((c) => c.name)).toEqual(['Контроллеры', 'База данных'])
+    expect(go.children.map((c) => c.name)).toEqual(['Контроллеры', 'Таблицы'])
   })
 
   it('сервис maker получает только раздел «Контроллеры»', () => {
@@ -86,10 +86,11 @@ describe('buildTree', () => {
     expect(maker.children.map((c) => c.kind)).toEqual(['controllers'])
   })
 
-  it('таблица содержит колонки под собой', () => {
+  it('колонки не строятся в дереве: таблица — листовой узел (п. 8 TASK)', () => {
     const table = byPath(buildTree(data), 'shop', 'entities', 'product')
     expect(table.kind).toBe('entity')
-    expect(table.children.map((c) => c.name)).toEqual(['title'])
+    expect(table.children).toEqual([])
+    expect(flatten(buildTree(data)).map((n) => n.kind)).not.toContain('attribute')
   })
 
   it('endpoint без детей: поля Request и Response в дереве не показываются (FAQ 2)', () => {
@@ -104,7 +105,7 @@ describe('buildTree', () => {
       ...makerService,
       controllers: [{ ...makerService.controllers[0], endpoints: [draft] }],
     }
-    const ep = byPath(buildTree({ templates: [], services: [svc] }), 'maker-gui', 'controllers', 'field', 'archive')
+    const ep = byPath(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] }), 'maker-gui', 'controllers', 'field', 'archive')
     expect(ep.draft).toBe(true)
     expect(ep.children).toEqual([])
   })
@@ -152,7 +153,7 @@ describe('resolveLegacyPath (FAQ 12)', () => {
   it('endpoint с именем request не меняется; обычные пути без изменений', () => {
     expect(resolveLegacyPath([...svc, 'request'])).toEqual([...svc, 'request'])
     expect(resolveLegacyPath([...svc, 'list'])).toEqual([...svc, 'list'])
-    expect(resolveLegacyPath(['shop', 'entities', 'product', 'title'])).toEqual(['shop', 'entities', 'product', 'title'])
+    expect(resolveLegacyPath(['shop', 'entities', 'product', 'title'])).toEqual(['shop', 'entities', 'product'])
   })
 })
 

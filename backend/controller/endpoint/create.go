@@ -3,10 +3,8 @@ package endpoint
 import (
 	"context"
 	"fmt"
-	"net/http"
 
 	"github.com/google/uuid"
-	"github.com/labstack/echo/v4"
 	"github.com/vologzhan/maker-gui/backend/models"
 	"github.com/vologzhan/maker-gui/backend/repository"
 	"github.com/vologzhan/maker-gui/backend/request"
@@ -34,17 +32,31 @@ func (c *Create) Handle(ctx context.Context, req request.EndpointCreate) (*respo
 
 // put создаёт (controllerId — родитель) или изменяет (uuid.Nil) endpoint: пока
 // не задан метод, endpoint — черновик в памяти, иначе изменения пишутся на диск.
+// Пустое имя — имя по умолчанию.
 func put(rep *repository.Repository, controller *models.Controller, controllerId, id uuid.UUID, values models.EndpointValues) error {
-	if err := checkNameFree(rep, controller, values.Name, id); err != nil {
+	isDefault := values.Name == ""
+	name, err := models.OrDefaultName(values.Name, models.DefaultEndpointName, func(name string) error {
+		if err := checkNameFree(rep, controller, name, id); err != nil {
+			return err
+		}
+		return controller.CheckEndpointNameFree(name)
+	})
+	if err != nil {
 		return err
 	}
+	values.Name = name
 
 	endpoint, err := rep.PutEndpoint(controllerId, id, values)
-	if err != nil || endpoint == nil {
+	if err == nil && endpoint != nil {
+		err = controller.Service().Flush()
+	}
+	if err != nil {
 		return err
 	}
 
-	return controller.Service().Flush()
+	rep.SetDefaultName(id, isDefault)
+
+	return nil
 }
 
 // checkNameFree — имя не занято другим endpoint (в сервисе с общими типами — во
@@ -61,12 +73,12 @@ func checkNameFree(rep *repository.Repository, controller *models.Controller, na
 		if service.SharedTypes() {
 			msg += ": request/response types share one package"
 		}
-		return echo.NewHTTPError(http.StatusConflict, msg)
+		return models.Conflict("%s", msg)
 	}
 
 	for _, d := range rep.EndpointDrafts(controller.Id()) {
 		if d.Id != self && d.Values.Name == name {
-			return echo.NewHTTPError(http.StatusConflict, fmt.Sprintf("endpoint '%s' already exists in controller '%s'", name, controller.Name()))
+			return models.Conflict("endpoint '%s' already exists in controller '%s'", name, controller.Name())
 		}
 	}
 

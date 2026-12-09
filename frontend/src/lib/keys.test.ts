@@ -4,19 +4,19 @@ import { buildTree, flatten, type TreeNode } from './tree'
 import { navigate, visibleNodes } from './keys'
 
 function service(): TreeService {
-  return {
+  return { default_name: false, has_migrations: false, migration: null,
     id: 's', name: 'svc', template: 'maker', has_entities: false, has_controllers: true,
     has_fields: false, route_paths: true, shared_types: true, fixed: true, entities: [],
     controllers: [
-      { id: 'c1', name: 'a', path: '/a', dtos: [], endpoints: [
-        { id: 'e1', name: 'one', method: 'Get', path: '/', full_path: '/a', draft: false, missing: [], request: [], response: [] },
+      { default_name: false, id: 'c1', name: 'a', path: '/a', dtos: [], endpoints: [
+        { default_name: false, id: 'e1', name: 'one', method: 'Get', path: '/', full_path: '/a', draft: false, missing: [], request: [], response: [] },
       ] },
-      { id: 'c2', name: 'b', path: '/b', dtos: [], endpoints: [] },
+      { default_name: false, id: 'c2', name: 'b', path: '/b', dtos: [], endpoints: [] },
     ],
   }
 }
 
-const data: TreeGet = { templates: ['maker'], services: [service()] }
+const data: TreeGet = { templates: ['maker'], field_types: [], column_types: [], services: [service()] }
 
 function find(roots: TreeNode[], name: string): TreeNode {
   const hit = flatten(roots).find((n) => n.name === name)

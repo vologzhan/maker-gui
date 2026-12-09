@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// Имя сервиса — kebab-case (FAQ 5, 37): service, service-1.
+// Имя сервиса — kebab-case (FAQ 5, 37): service, service-1; пустое — имя по умолчанию.
 func TestServiceNameIsKebab(t *testing.T) {
 	for name, ok := range map[string]bool{
 		"service":    true,
@@ -17,7 +17,7 @@ func TestServiceNameIsKebab(t *testing.T) {
 		"-service":   false,
 		"service-":   false,
 		"1service":   false,
-		"":           false,
+		"":           true, // имя по умолчанию (FAQ 4)
 	} {
 		assert.Equal(t, ok, ServiceCreate{Name: name}.Validate() == nil, "create %q", name)
 		assert.Equal(t, ok, ServiceUpdate{Name: name}.Validate() == nil, "update %q", name)
@@ -37,7 +37,7 @@ func TestFieldFormat(t *testing.T) {
 		"ссылка на DTO":        {func(f *FieldCreate) { f.Type = "item_tag" }, true},
 		"часть dto":            {func(f *FieldCreate) { f.Part, f.Source = "dto", "" }, true},
 		"имя не snake":         {func(f *FieldCreate) { f.Name = "CreatedAt" }, false},
-		"пустое имя":           {func(f *FieldCreate) { f.Name = "" }, false},
+		"пустое имя":           {func(f *FieldCreate) { f.Name = "" }, true},
 		"неизвестная часть":    {func(f *FieldCreate) { f.Part = "body" }, false},
 		"тип не snake":         {func(f *FieldCreate) { f.Type = "time.Time" }, false},
 		"неизвестный источник": {func(f *FieldCreate) { f.Source = "header" }, false},
@@ -54,19 +54,19 @@ func TestFieldFormat(t *testing.T) {
 
 // Имя DTO-типа — snake_case.
 func TestDtoNameIsSnake(t *testing.T) {
-	for name, ok := range map[string]bool{"tag": true, "item_tag": true, "Tag": false, "": false} {
+	for name, ok := range map[string]bool{"tag": true, "item_tag": true, "Tag": false, "": true} {
 		assert.Equal(t, ok, DtoCreate{Name: name}.Validate() == nil, "create %q", name)
 		assert.Equal(t, ok, DtoUpdate{Name: name}.Validate() == nil, "update %q", name)
 	}
 }
 
-// Колонка и endpoint: обязательные type_db и method могут быть пустыми (черновик),
+// Колонка и endpoint: обязательные type и method могут быть пустыми (черновик),
 // заполненные — проверяются.
 func TestDraftableFormat(t *testing.T) {
 	assert.NoError(t, AttributeCreate{NameDb: "title"}.Validate())
-	assert.NoError(t, AttributeUpdate{NameDb: "title", TypeDb: "text"}.Validate())
+	assert.NoError(t, AttributeUpdate{NameDb: "title", Type: "text"}.Validate())
 	assert.Error(t, AttributeCreate{NameDb: "Title"}.Validate())
-	assert.Error(t, AttributeUpdate{NameDb: ""}.Validate())
+	assert.NoError(t, AttributeUpdate{NameDb: ""}.Validate())
 
 	assert.NoError(t, EndpointCreate{Name: "archive"}.Validate())
 	assert.NoError(t, EndpointUpdate{Name: "archive", Method: "POST", Path: "/:id"}.Validate())

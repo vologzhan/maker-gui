@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeField, TreeGet } from '../../api/response/tree'
 import { buildTree, flatten } from '../tree'
-import { createFieldBody, dtoRemoveText, endpointDtoNames, fieldRows, hasFieldsOf, newDtoName, newFieldName } from './fieldRows'
+import { createFieldBody, dtoRemoveText, endpointDtoNames, fieldRows, hasFieldsOf } from './fieldRows'
 import { typeOptions } from '../fieldType'
 
-const plain: TreeField = {
+const plain: TreeField = { default_name: false,
   id: 'f1', name: 'title', type: 'string', array: false, optional: false, source: 'body', draft: false, missing: [], error: '',
 }
 const pathField: TreeField = { ...plain, id: 'p1', name: 'id', type: 'uuid', source: 'path' }
@@ -31,35 +31,23 @@ describe('fieldRows', () => {
   })
 })
 
-describe('newFieldName', () => {
-  it('имя field_1, если field занят в этой части', () => {
-    expect(newFieldName([{ ...plain, name: 'field' }])).toBe('field_1')
-  })
-
-  it('имя field, если в этой части свободно, даже если в другой части занято', () => {
-    const response = [{ ...plain, name: 'title' }]
-    expect(newFieldName(response)).toBe('field')
-  })
-})
-
 describe('createFieldBody', () => {
   it('тело создания: родитель, часть, пустые тип и источник', () => {
-    expect(createFieldBody('ep', 'request', [{ ...plain, name: 'field' }], 'new')).toEqual({
-      parent_id: 'ep', id: 'new', part: 'request', name: 'field_1', type: '', array: false, optional: false, source: '',
+    expect(createFieldBody('ep', 'request', 'new')).toEqual({
+      parent_id: 'ep', id: 'new', part: 'request', name: '', type: '', array: false, optional: false, source: '',
     })
   })
 })
 
 describe('endpointDtoNames', () => {
   const data: TreeGet = {
-    templates: [],
-    services: [{
+    templates: [], field_types: [], column_types: [], services: [{ default_name: false, has_migrations: false, migration: null,
       id: 'svc', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
       has_fields: true, route_paths: true, shared_types: true, fixed: true, entities: [],
-      controllers: [{
+      controllers: [{ default_name: false,
         id: 'ctl', name: 'item', path: '/api/item',
-        dtos: [{ id: 'd1', name: 'ItemDto', fields: [] }],
-        endpoints: [{ id: 'ep', name: 'list', method: 'Get', path: '', full_path: '', draft: false, missing: [], request: [], response: [] }],
+        dtos: [{ default_name: false, id: 'd1', name: 'ItemDto', fields: [] }],
+        endpoints: [{ default_name: false, id: 'ep', name: 'list', method: 'Get', path: '', full_path: '', draft: false, missing: [], request: [], response: [] }],
       }],
     }],
   }
@@ -67,7 +55,7 @@ describe('endpointDtoNames', () => {
   it('варианты типа содержат DTO-типы контроллера из его данных', () => {
     const ep = flatten(buildTree(data)).find((n) => n.kind === 'endpoint')
     if (!ep) throw new Error('нет endpoint')
-    expect(typeOptions(endpointDtoNames(ep))).toContain('ItemDto')
+    expect(typeOptions(['int'], endpointDtoNames(ep))).toContain('ItemDto')
   })
 
   it('hasFieldsOf: у сервиса maker поля есть', () => {
@@ -82,11 +70,6 @@ describe('DTO-тип: строки, имя и текст удаления', () =
     const [row] = fieldRows([plain], 'dto')
     expect(row.locks.hasSource).toBe(false)
     expect(row.removable).toBe(true)
-  })
-
-  it('имя нового типа dto_1, если dto занят среди типов контроллера', () => {
-    expect(newDtoName([{ id: 'd', name: 'dto', fields: [] }])).toBe('dto_1')
-    expect(newDtoName([])).toBe('dto')
   })
 
   it('текст удаления типа содержит счётчик полей (FAQ 7)', () => {

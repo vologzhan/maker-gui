@@ -19,7 +19,7 @@
     if (event.key === 'Enter') {
       event.preventDefault()
       const name = (event.currentTarget as HTMLInputElement).value.trim()
-      if (name === '' || name === value) oncancel()
+      if (name === value) oncancel()
       else onsubmit(name)
     } else if (event.key === 'Escape') {
       event.preventDefault()

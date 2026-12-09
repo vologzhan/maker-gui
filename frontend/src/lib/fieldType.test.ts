@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { fieldLocks, SCALAR_TYPES, sourceOptions, typeOptions } from './fieldType'
+import { fieldLocks, sourceOptions, typeOptions } from './fieldType'
+
+// скаляры приходят с бэкенда (TreeGet.field_types), FAQ 8
+const SCALARS = ['int', 'datetime', 'uuid', 'string', 'float', 'json', 'bool']
 
 describe('typeOptions', () => {
   it('пусто, скаляры и DTO-типы переданного контроллера', () => {
-    expect(typeOptions(['AlphaDto'])).toEqual(['', ...SCALAR_TYPES, 'AlphaDto'])
+    expect(typeOptions(SCALARS, ['AlphaDto'])).toEqual(['', ...SCALARS, 'AlphaDto'])
   })
 })
 

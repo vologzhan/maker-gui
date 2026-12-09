@@ -3,6 +3,7 @@
   import InlineRename from './InlineRename.svelte'
   import type { TreeService } from '../api/response/tree'
   import type { TreeNode } from './tree'
+  import { migrationOf } from './migration'
 
   let {
     node,
@@ -59,6 +60,7 @@
     <button class="label" onclick={() => onselect(node)}>
       <span class="name" class:draft={node.draft}>{node.name}</span>
       {#if template}<span class="badge">{template}</span>{/if}
+      {#if node.kind === 'service' && migrationOf(node)}<span class="draft-mark" title="Есть незафиксированная миграция">миграция</span>{/if}
       {#if node.draft}<span class="draft-mark" title="Черновик: не заполнено {node.missing.join(', ')}">черновик</span>{/if}
     </button>
   {/if}

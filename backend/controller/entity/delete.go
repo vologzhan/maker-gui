@@ -18,13 +18,16 @@ func (c *Delete) Handle(ctx context.Context, req request.EntityDelete) (*respons
 		return nil, err
 	}
 
-	if err := entity.Delete(); err != nil {
-		return nil, err
-	}
+	err = c.rep.ChangeTables(entity.Service(), func() error {
+		if err := entity.Delete(); err != nil {
+			return err
+		}
 
-	c.rep.DeleteEntity(entity)
+		c.rep.DeleteEntity(entity)
 
-	if err := entity.Service().Flush(); err != nil {
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 

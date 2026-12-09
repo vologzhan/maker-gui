@@ -6,6 +6,8 @@
   import TreeNodeRow from './TreeNode.svelte'
   import ContextMenu from './ContextMenu.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
+  import { hasNameEdit } from './names'
+  import { applyMigration } from './migration'
 
   type Menu = { x: number; y: number; items: MenuItem[] }
   type Confirm = { node: TreeNode; count: number }
@@ -39,6 +41,7 @@
     if (item.op === 'rename') startRename(item.node)
     else if (item.op === 'delete') askDelete(item.node)
     else if (item.op === 'create' || item.op === 'createService') void runCreate(item)
+    else if (item.op === 'migrate') void applyMigration(item.node, true)
   }
 
   function openMenu(node: TreeNode, event: MouseEvent) {
@@ -76,6 +79,7 @@
 
   function commitRename(node: TreeNode, name: string) {
     renamingKey = null
+    if (!hasNameEdit(node.data?.default_name ?? false, name)) return
     void renameNode(node, name)
   }
 

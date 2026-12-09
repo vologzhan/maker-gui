@@ -18,13 +18,14 @@ func (c *Update) Handle(ctx context.Context, req request.EntityUpdate) (*respons
 		return nil, err
 	}
 
-	if err := entity.Update(req.Name); err != nil {
+	err = c.rep.ChangeTables(entity.Service(), func() error {
+		return entity.Update(req.Name)
+	})
+	if err != nil {
 		return nil, err
 	}
 
-	if err := entity.Service().Flush(); err != nil {
-		return nil, err
-	}
+	c.rep.SetDefaultName(req.Id, req.Name == "")
 
 	return &response.EntityUpdate{}, nil
 }

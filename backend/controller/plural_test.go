@@ -22,7 +22,6 @@ func TestExistingPluralBlockKept(t *testing.T) {
 	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop"})
 	entityId := uuid.New().String()
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "product"})
-	a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "id", "type_db": "serial", "primary_key": true})
 
 	modelsFile := findFileWith(t, dir, "type Product struct")
 
@@ -41,7 +40,7 @@ func TestExistingPluralBlockKept(t *testing.T) {
 	b := newAPI(t, dir)
 	sid := services(b)[0]["id"].(string)
 	entity := entitiesOf(b, sid)[0]
-	b.ok("POST", "/api/attribute/entity/"+entity["id"].(string), map[string]any{"id": uuid.New().String(), "name_db": "title", "type_db": "text"})
+	b.ok("POST", "/api/attribute/entity/"+entity["id"].(string), map[string]any{"id": uuid.New().String(), "name_db": "title", "type": "text"})
 
 	got := readFile(t, modelsFile)
 	assert.Contains(t, got, plural, "блок Plural не изменён")

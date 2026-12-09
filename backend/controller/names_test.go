@@ -71,24 +71,24 @@ func TestAttributeNameTaken(t *testing.T) {
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "product"})
 	attrPath := "/api/attribute/entity/" + entityId
 
-	a.ok("POST", attrPath, map[string]any{"id": uuid.New().String(), "name_db": "aaa", "type_db": "text"})
-	code, _ := a.do("POST", attrPath, map[string]any{"id": uuid.New().String(), "name_db": "aaa", "type_db": "text"})
+	a.ok("POST", attrPath, map[string]any{"id": uuid.New().String(), "name_db": "aaa", "type": "text"})
+	code, _ := a.do("POST", attrPath, map[string]any{"id": uuid.New().String(), "name_db": "aaa", "type": "text"})
 	assert.Equal(t, http.StatusConflict, code, "колонка с таким именем есть")
 
 	draftId := uuid.New().String()
 	a.ok("POST", attrPath, map[string]any{"id": draftId, "name_db": "bbb"})
-	code, _ = a.do("POST", attrPath, map[string]any{"id": uuid.New().String(), "name_db": "bbb", "type_db": "text"})
+	code, _ = a.do("POST", attrPath, map[string]any{"id": uuid.New().String(), "name_db": "bbb", "type": "text"})
 	assert.Equal(t, http.StatusConflict, code, "черновик с таким именем есть")
-	code, _ = a.do("PUT", "/api/attribute/"+draftId, map[string]any{"name_db": "aaa", "type_db": "text"})
+	code, _ = a.do("PUT", "/api/attribute/"+draftId, map[string]any{"name_db": "aaa", "type": "text"})
 	assert.Equal(t, http.StatusConflict, code, "черновик не становится колонкой с занятым именем")
 
-	a.ok("PUT", "/api/attribute/"+draftId, map[string]any{"name_db": "bbb", "type_db": "text"})
+	a.ok("PUT", "/api/attribute/"+draftId, map[string]any{"name_db": "bbb", "type": "text"})
 	attrs := list(entitiesOf(a, serviceId)[0]["attributes"])
-	require.Len(t, attrs, 2)
-	code, _ = a.do("PUT", "/api/attribute/"+attrs[1]["id"].(string), map[string]any{"name_db": "aaa", "type_db": "text"})
+	require.Len(t, attrs, 3)
+	code, _ = a.do("PUT", "/api/attribute/"+attrs[2]["id"].(string), map[string]any{"name_db": "aaa", "type": "text"})
 	assert.Equal(t, http.StatusConflict, code, "переименование в занятое имя")
 	a.ok("POST", attrPath, map[string]any{"id": uuid.New().String(), "name_db": "ccc"})
-	code, _ = a.do("PUT", "/api/attribute/"+attrs[1]["id"].(string), map[string]any{"name_db": "ccc", "type_db": "text"})
+	code, _ = a.do("PUT", "/api/attribute/"+attrs[2]["id"].(string), map[string]any{"name_db": "ccc", "type": "text"})
 	assert.Equal(t, http.StatusConflict, code, "переименование в имя черновика")
-	assert.Equal(t, []any{"aaa", "bbb", "ccc"}, names(list(entitiesOf(a, serviceId)[0]["attributes"]), "name_db"))
+	assert.Equal(t, []any{"id", "aaa", "bbb", "ccc"}, names(list(entitiesOf(a, serviceId)[0]["attributes"]), "name_db"))
 }

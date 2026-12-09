@@ -7,6 +7,7 @@
   import FieldTable from './FieldTable.svelte'
   import { endpointDtoNames, hasFieldsOf } from './fieldRows'
   import { endpointUpdate, httpMethod } from './requests'
+  import { hasNameEdit, nameInput } from '../names'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -21,9 +22,9 @@
   <h2>Endpoint</h2>
   <Field
     label="Имя"
-    value={d.name}
+    value={nameInput(d.default_name, d.name)}
     missing={node.missing.includes('name')}
-    onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { name: v as string })))}
+    onsave={(v) => (hasNameEdit(d.default_name, v as string) ? saveForm(() => endpoint.update(endpointUpdate(d, { name: v as string }))) : Promise.resolve())}
   />
   <Field
     label="Метод"
