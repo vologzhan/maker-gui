@@ -21,14 +21,15 @@ export type MenuItem =
 
 const CREATE_LABEL: Record<CreateKind, string> = {
   service: 'Создать сервис',
-  controller: 'Создать контроллер',
+  controller: 'Создать группу контроллеров',
   entity: 'Создать таблицу',
   endpoint: 'Создать endpoint',
 }
 
-const SECTION_CREATE: Partial<Record<NodeKind, { kind: CreateKind; label: string }>> = {
-  controllers: { kind: 'controller', label: 'Создать контроллер' },
-  entities: { kind: 'entity', label: 'Создать таблицу' },
+/** Разделы и их «Создать»: label — пункт внутри раздела; menuLabel — пункт меню самого раздела (FAQ 11, TASK 16). */
+const SECTION_CREATE: Partial<Record<NodeKind, { kind: CreateKind; label: string; menuLabel: string }>> = {
+  controllers: { kind: 'controller', label: CREATE_LABEL.controller, menuLabel: CREATE_LABEL.controller },
+  entities: { kind: 'entity', label: CREATE_LABEL.entity, menuLabel: 'Создать' },
 }
 
 export type CreateItem = Extract<MenuItem, { op: 'create' | 'createService' }>
@@ -47,7 +48,7 @@ export function menuItems(node: TreeNode): MenuItem[] {
   if (node.menu === 'none') return []
   if (node.menu === 'section') {
     const create = SECTION_CREATE[node.kind]
-    return create ? [createItem(create.kind, node, 'Создать')] : []
+    return create ? [createItem(create.kind, node, create.menuLabel)] : []
   }
   return [
     ...creationItems(node),
@@ -58,7 +59,7 @@ export function menuItems(node: TreeNode): MenuItem[] {
 }
 
 const PANEL_CREATE_LABEL: Partial<Record<CreateKind, string>> = {
-  controller: '+ Контроллер',
+  controller: '+ Группа контроллеров',
   entity: '+ Таблица',
   endpoint: '+ Endpoint',
 }
@@ -128,7 +129,7 @@ async function createCall(kind: CreateKind, anchor: TreeNode, id: string, templa
     case 'entity':
       return entity.create({ service_id: anchor.id, id, name: '' })
     case 'endpoint':
-      return endpoint.create({ controller_id: anchor.id, id, name: '', method: '', path: '' })
+      return endpoint.create({ controller_id: anchor.id, id, name: '', method: 'GET', path: '' })
   }
 }
 

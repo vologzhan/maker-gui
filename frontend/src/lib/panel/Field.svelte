@@ -67,7 +67,7 @@
   {:else if kind === 'select'}
     <select {disabled} aria-label={label} value={local} onchange={(e) => commit(e.currentTarget.value, 'change')}>
       {#each options as option (option)}
-        <option value={option}>{option || '—'}</option>
+        <option value={option}>{option}</option>
       {/each}
     </select>
   {:else}

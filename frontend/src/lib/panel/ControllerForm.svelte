@@ -2,12 +2,12 @@
   import type { TreeController } from '../../api/response/tree'
   import { controller } from '../../api/controller/controller'
   import { dto } from '../../api/controller/dto'
-  import { deleteNode, reportSaveError, saveForm } from '../actions'
-  import ConfirmDialog from '../ConfirmDialog.svelte'
+  import { reportSaveError, saveForm } from '../actions'
   import type { TreeNode } from '../tree'
-  import ChildList from './ChildList.svelte'
+  import EndpointList from './EndpointList.svelte'
   import DtoBlock from './DtoBlock.svelte'
   import Field from './Field.svelte'
+  import PanelHeader from './PanelHeader.svelte'
   import { dtoNamesOfController, hasFieldsOf } from './fieldRows'
   import { controllerUpdate } from './requests'
   import { hasNameEdit, nameInput } from '../names'
@@ -17,7 +17,6 @@
   const d = $derived(node.data as TreeController)
   const withFields = $derived(hasFieldsOf(node))
   const dtoNames = $derived(dtoNamesOfController(d))
-  let confirm = $state(false)
 
   async function addDto() {
     try {
@@ -27,18 +26,10 @@
     }
   }
 
-  async function remove() {
-    confirm = false
-    try {
-      await deleteNode(node)
-    } catch (error) {
-      reportSaveError(error)
-    }
-  }
 </script>
 
 <div>
-  <h2>Контроллер</h2>
+  <PanelHeader {node} heading="Группа контроллеров" />
   <Field
     label="Имя"
     value={nameInput(d.default_name, d.name)}
@@ -51,7 +42,7 @@
     onsave={(v) => saveForm(() => controller.update(controllerUpdate(d, { path: v as string })))}
   />
   <h3>Endpoint</h3>
-  <ChildList {node} />
+  <EndpointList group={node} />
   {#if withFields}
     <h3>Типы DTO</h3>
     {#each d.dtos as t (t.id)}
@@ -60,18 +51,7 @@
     {#if d.dtos.length === 0}<p class="hint">Типов пока нет.</p>{/if}
     <button onclick={addDto}>+ Тип</button>
   {/if}
-  <button onclick={() => (confirm = true)}>Удалить контроллер</button>
 </div>
-
-{#if confirm}
-  <ConfirmDialog
-    title={`Удалить контроллер «${d.name}»?`}
-    text="Контроллер и его endpoint будут удалены."
-    confirmLabel="Удалить"
-    onconfirm={remove}
-    oncancel={() => (confirm = false)}
-  />
-{/if}
 
 <style>
   .hint {

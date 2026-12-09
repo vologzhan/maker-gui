@@ -32,10 +32,19 @@ describe('fieldRows', () => {
 })
 
 describe('createFieldBody', () => {
-  it('тело создания: родитель, часть, пустые тип и источник', () => {
-    expect(createFieldBody('ep', 'request', 'new')).toEqual({
-      parent_id: 'ep', id: 'new', part: 'request', name: '', type: '', array: false, optional: false, source: '',
+  it('новое поле request у GET-endpoint: источник query, тип — переданный (TASK 3, 12)', () => {
+    expect(createFieldBody('ep', 'request', 'new', 'int', 'GET')).toEqual({
+      parent_id: 'ep', id: 'new', part: 'request', name: '', type: 'int', array: false, optional: false, source: 'query',
     })
+  })
+
+  it('новое поле request у POST-endpoint: источник body', () => {
+    expect(createFieldBody('ep', 'request', 'new', 'int', 'POST').source).toBe('body')
+  })
+
+  it('поля response и dto создаются без источника', () => {
+    expect(createFieldBody('ep', 'response', 'new', 'int', 'GET').source).toBe('')
+    expect(createFieldBody('dto', 'dto', 'new', 'int', 'GET').source).toBe('')
   })
 })
 

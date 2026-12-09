@@ -86,6 +86,18 @@ describe('serviceMenuItems (кнопка «+ Сервис», FAQ 3)', () => {
 })
 
 describe('menuItems', () => {
+  it('раздел групп контроллеров: пункт «Создать группу контроллеров» (TASK 16)', () => {
+    const section = flatten(buildTree(data)).find((n) => n.kind === 'controllers')
+    if (!section) throw new Error('нет раздела контроллеров')
+    expect(menuItems(section)).toEqual([expect.objectContaining({ label: 'Создать группу контроллеров', kind: 'controller' })])
+  })
+
+  it('раздел групп контроллеров: кнопка «+ Группа контроллеров» (TASK 15)', () => {
+    const section = flatten(buildTree(data)).find((n) => n.kind === 'controllers')
+    if (!section) throw new Error('нет раздела контроллеров')
+    expect(panelItems(section)[0]).toEqual(expect.objectContaining({ label: '+ Группа контроллеров', kind: 'controller' }))
+  })
+
   it('endpoint — только «Переименовать» и «Удалить» (FAQ 9)', () => {
     const ep = find(buildTree(data), 'create')
     expect(menuItems(ep).map((i) => i.op)).toEqual(['rename', 'delete'])

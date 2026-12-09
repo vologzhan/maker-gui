@@ -21,6 +21,22 @@ function endpointNode(service: Partial<TreeService>, ep: Partial<TreeEndpoint> =
 }
 
 describe('EndpointForm', () => {
+  it('строка маршрута: метод, серый префикс группы и путь endpoint по порядку (TASK 8, 9)', () => {
+    const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
+    const method = html.indexOf('<select')
+    const prefix = html.indexOf('value="/api/item"')
+    const path = html.indexOf('aria-label="Путь"')
+    expect(method).toBeGreaterThan(-1)
+    expect(prefix).toBeGreaterThan(method)
+    expect(path).toBeGreaterThan(prefix)
+    expect(html.slice(prefix - 200, prefix)).toContain('disabled')
+  })
+
+  it('кнопка «Удалить endpoint» сразу после заголовка (TASK 10, 11)', () => {
+    const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
+    expect(html).toMatch(/<h2>Endpoint<\/h2>(?:\s*<[^>]+>)*\s*Удалить endpoint/)
+  })
+
   it('у endpoint сервиса maker две таблицы полей: Request и Response', () => {
     const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
     expect(html.match(/<table/g)?.length).toBe(2)

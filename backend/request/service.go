@@ -23,3 +23,18 @@ type ServiceReload struct {
 type ServiceMigrate struct {
 	Id uuid.UUID `param:"id"`
 }
+
+type ServiceContainers struct {
+	Id uuid.UUID `param:"id"`
+}
+
+type ServiceComposeUp struct {
+	Id uuid.UUID `param:"id"`
+}
+
+// dto
+type ServiceContainer struct {
+	Name  string `json:"name"`
+	State string `json:"state"`
+	Ports string `json:"ports"`
+}

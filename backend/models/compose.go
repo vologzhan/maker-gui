@@ -1,0 +1,90 @@
+package models
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+const (
+	composeFile = "docker-compose.yaml"
+	// composeUpTimeout — `up -d` может скачивать образы (FAQ 12)
+	composeUpTimeout = 5 * time.Minute
+	composePsTimeout = 30 * time.Second
+	// composePsFormat — строка на контейнер: имя, состояние, порты (FAQ 12)
+	composePsFormat = "{{.Name}}\t{{.State}}\t{{.Ports}}"
+)
+
+// Container — контейнер из `docker compose ps`.
+type Container struct {
+	Name  string
+	State string
+	Ports string
+}
+
+// Функции ниже работают с папкой сервиса на диске и не трогают дерево:
+// их вызывают после http.Unlock.
+
+// HasCompose — есть ли docker-compose.yaml в папке сервиса.
+func HasCompose(dir string) bool {
+	info, err := os.Stat(filepath.Join(dir, composeFile))
+	return err == nil && !info.IsDir()
+}
+
+// ComposeContainers — запущенные контейнеры сервиса (`docker compose ps`). Ошибка — 422 с выводом.
+func ComposeContainers(ctx context.Context, dir string) ([]Container, error) {
+	out, err := compose(ctx, dir, composePsTimeout, "ps", "--format", composePsFormat)
+	if err != nil {
+		return nil, err
+	}
+	return ParseComposePs(out), nil
+}
+
+// ComposeUp — `docker compose up -d` в папке сервиса. Нет docker-compose.yaml или ошибка — 422.
+func ComposeUp(ctx context.Context, dir string) error {
+	if !HasCompose(dir) {
+		return unprocessable("в папке сервиса нет %s", composeFile)
+	}
+	_, err := compose(ctx, dir, composeUpTimeout, "up", "-d")
+	return err
+}
+
+// ParseComposePs разбирает вывод `docker compose ps --format composePsFormat`.
+func ParseComposePs(out string) []Container {
+	containers := []Container{}
+	for line := range strings.Lines(out) {
+		line = strings.TrimRight(line, "\r\n")
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		parts := strings.SplitN(line, "\t", 3)
+		parts = append(parts, "", "")
+		containers = append(containers, Container{Name: parts[0], State: parts[1], Ports: parts[2]})
+	}
+	return containers
+}
+
+// compose запускает `docker compose args...` в dir и возвращает stdout: предупреждения
+// docker в stderr не должны попасть в разбор. Ошибка — 422 с выводом команды (stderr, затем stdout).
+func compose(ctx context.Context, dir string, timeout time.Duration, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	var stdout, stderr bytes.Buffer
+	cmd := exec.CommandContext(ctx, "docker", append([]string{"compose"}, args...)...)
+	cmd.Dir = dir
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(stderr.String() + "\n" + stdout.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		return "", unprocessable("%s", msg)
+	}
+	return stdout.String(), nil
+}

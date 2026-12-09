@@ -1,6 +1,6 @@
 import type { FieldCreate } from '../../api/request/field'
 import type { TreeController, TreeField, TreeService } from '../../api/response/tree'
-import { fieldLocks, type FieldLocks, type FieldPart } from '../fieldType'
+import { defaultSource, fieldLocks, type FieldLocks, type FieldPart } from '../fieldType'
 import type { TreeNode } from '../tree'
 
 /** Часть, которой принадлежит таблица: request/response endpoint или поля DTO-типа. */
@@ -21,9 +21,10 @@ export function fieldRows(fields: TreeField[], part: TablePart): FieldRow[] {
   })
 }
 
-/** Тело создания: тип и источник пусты, поле — черновик до выбора (FAQ 11). */
-export function createFieldBody(parentId: string, part: TablePart, id: string): FieldCreate {
-  return { parent_id: parentId, id, part, name: '', type: '', array: false, optional: false, source: '' }
+/** Тело создания: тип — переданный (по умолчанию первый в списке), источник request — по методу endpoint (TASK 3). */
+export function createFieldBody(parentId: string, part: TablePart, id: string, type: string, method: string): FieldCreate {
+  const source = part === 'request' ? defaultSource(method) : ''
+  return { parent_id: parentId, id, part, name: '', type, array: false, optional: false, source }
 }
 
 /** Имена DTO-типов контроллера (из данных контроллера, не из узлов дерева). */
@@ -48,7 +49,7 @@ export function hasFieldsOf(node: TreeNode): boolean {
   return service ? (service.data as TreeService).has_fields : false
 }
 
-function ancestor(node: TreeNode, kind: TreeNode['kind']): TreeNode | null {
+export function ancestor(node: TreeNode, kind: TreeNode['kind']): TreeNode | null {
   let n: TreeNode | null = node
   while (n && n.kind !== kind) n = n.parent
   return n

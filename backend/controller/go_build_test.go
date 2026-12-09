@@ -104,3 +104,30 @@ func TestGoDtoAfterReload(t *testing.T) {
 	assert.Equal(t, "tag", dtos[0]["name"])
 	assert.Equal(t, []any{"title"}, names(list(dtos[0]["fields"]), "name"))
 }
+
+// Маршруты контроллера регистрируются через http.Add в New, локальной func add нет (FAQ 3);
+// после перечитывания шаблон читает свой вывод и маршруты на месте.
+func TestGoEndpointsRegisteredByHttpAdd(t *testing.T) {
+	dir := t.TempDir()
+	a := newAPI(t, dir)
+
+	serviceId := uuid.New().String()
+	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop", "template": "go"})
+	ctlId := uuid.New().String()
+	a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "product"})
+	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": uuid.New().String(), "name": "get", "method": "GET", "path": "/:id"})
+	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": uuid.New().String(), "name": "archive", "method": "POST", "path": "/archive"})
+
+	diFile := filepath.Join(dir, "shop/controller/product/di.go")
+	di := readFile(t, diFile)
+	assert.Contains(t, di, "http.Add(", "маршруты через http.Add")
+	assert.NotContains(t, di, "func add", "локальной func add нет")
+	assert.Contains(t, di, `http.MethodGet, "/:id", (&Get{`, "endpoint GET на месте")
+	assert.Contains(t, di, `http.MethodPost, "/archive", (&Archive{`, "endpoint POST на месте")
+
+	a.ok("POST", "/api/service/reload", nil)
+	di = readFile(t, diFile)
+	assert.Contains(t, di, `http.MethodGet, "/:id"`, "после reload метод и путь прежние")
+	assert.Contains(t, di, `http.MethodPost, "/archive"`, "после reload метод и путь прежние")
+	goServiceBuild(t, filepath.Join(dir, "shop"))
+}

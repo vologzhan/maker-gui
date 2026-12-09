@@ -12,10 +12,10 @@ export function columnRows(attributes: TreeAttribute[]): ColumnRow[] {
   return attributes.map((attribute) => ({ attribute, showLength: attribute.type === 'string' }))
 }
 
-/** Тело создания: тип пуст, колонка — черновик до выбора типа (FAQ 13). */
-export function createColumnBody(entityId: string, id: string): AttributeCreate {
+/** Тело создания: тип — переданный (по умолчанию первый в списке, TASK 12). */
+export function createColumnBody(entityId: string, id: string, type: string): AttributeCreate {
   return {
-    entity_id: entityId, id, name_db: '', type: '', length: 0, default: '', fk_table: '', fk_type: '',
+    entity_id: entityId, id, name_db: '', type, length: 0, default: '', fk_table: '', fk_type: '',
     nullable: false, primary_key: false,
   }
 }

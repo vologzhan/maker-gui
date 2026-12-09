@@ -18,6 +18,17 @@ type validator interface {
 // дерево движка maker общее для всех запросов и не потокобезопасно
 var mu sync.Mutex
 
+type unlockKey struct{}
+
+// Unlock досрочно отпускает общий мьютекс, под которым Handler выполняет handler.
+// После Unlock handler не должен трогать дерево движка и модели: их уже может менять
+// параллельный запрос. Повторный вызов и вызов вне Handler ничего не делают.
+func Unlock(ctx context.Context) {
+	if release, ok := ctx.Value(unlockKey{}).(func()); ok {
+		release()
+	}
+}
+
 func Handler[Req, Res any](h HandlerFunc[Req, Res]) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		var req Req
@@ -31,9 +42,7 @@ func Handler[Req, Res any](h HandlerFunc[Req, Res]) echo.HandlerFunc {
 			}
 		}
 
-		mu.Lock()
-		res, err := h(c.Request().Context(), req)
-		mu.Unlock()
+		res, err := callLocked(c.Request().Context(), h, req)
 
 		if err != nil {
 			var httpErr *echo.HTTPError
@@ -50,4 +59,12 @@ func Handler[Req, Res any](h HandlerFunc[Req, Res]) echo.HandlerFunc {
 
 		return c.JSON(http.StatusOK, res)
 	}
+}
+
+// callLocked выполняет h под общим мьютексом; h может отпустить его раньше через Unlock
+func callLocked[Req, Res any](ctx context.Context, h HandlerFunc[Req, Res], req Req) (Res, error) {
+	mu.Lock()
+	release := sync.OnceFunc(mu.Unlock)
+	defer release()
+	return h(context.WithValue(ctx, unlockKey{}, release), req)
 }

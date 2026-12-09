@@ -6,6 +6,7 @@
   import TreeNodeRow from './TreeNode.svelte'
   import ContextMenu from './ContextMenu.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
+  import { removeDialog } from './removeDialog'
   import { hasNameEdit } from './names'
   import { applyMigration } from './migration'
 
@@ -127,11 +128,11 @@
 {/if}
 
 {#if confirm}
-  {@const target = confirm.node}
+  {@const dlg = removeDialog(confirm.node, confirm.count)}
   <ConfirmDialog
-    title={`Удалить «${target.name}»?`}
-    text={confirm.count > 0 ? `Вместе с ним будет удалено элементов: ${confirm.count}.` : 'Элемент будет удалён.'}
-    requireName={target.kind === 'service' ? target.name : null}
+    title={dlg.title}
+    text={dlg.text}
+    requireName={dlg.requireName}
     confirmLabel="Удалить"
     onconfirm={commitDelete}
     oncancel={() => (confirm = null)}

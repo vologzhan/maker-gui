@@ -15,6 +15,7 @@
     parentId,
     fields,
     dtoNames,
+    method = '',
   }: {
     part: TablePart
     /** Id endpoint (настоящего или черновика): родитель создаваемых полей. */
@@ -22,6 +23,8 @@
     fields: TreeField[]
     /** Имена DTO-типов контроллера для списка типов. */
     dtoNames: string[]
+    /** Метод endpoint (для request): от него зависит источник нового поля (TASK 3). */
+    method?: string
   } = $props()
 
   const rows = $derived(fieldRows(fields, part))
@@ -36,7 +39,7 @@
 
   async function add() {
     try {
-      await saveForm(() => field.create(createFieldBody(parentId, part, crypto.randomUUID())))
+      await saveForm(() => field.create(createFieldBody(parentId, part, crypto.randomUUID(), types[0] ?? '', method)))
     } catch (error) {
       reportSaveError(error)
     }

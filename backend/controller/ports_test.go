@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Порты нового сервиса: максимум из .env/.env.example всех сервисов в папке + 1 (FAQ 5, 26).
+// Порты нового сервиса: наименьшие свободные от дефолта из .env/.env.example всех сервисов в папке (FAQ 2).
 func TestNewServicePortsFollowExisting(t *testing.T) {
 	dir := t.TempDir()
 	a := newAPI(t, dir)
@@ -30,8 +30,8 @@ func TestNewServicePortsFollowExisting(t *testing.T) {
 
 	for _, f := range []string{".env", ".env.example"} {
 		b := readFile(t, filepath.Join(dir, "shop", f))
-		assert.Contains(t, b, "POSTGRES_PORT=5434\n", f)
-		assert.Contains(t, b, "HTTP_PORT=8082\n", f)
+		assert.Contains(t, b, "POSTGRES_PORT=5432\n", f)
+		assert.Contains(t, b, "HTTP_PORT=8080\n", f)
 	}
 }
 

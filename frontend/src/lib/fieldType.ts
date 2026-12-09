@@ -1,18 +1,23 @@
 /**
- * Варианты источника поля запроса (FAQ 33). Пусто — черновик. path-поля появляются
+ * Варианты источника поля запроса (FAQ 33). path-поля появляются
  * и исчезают вместе с параметрами пути endpoint (FAQ 36): обычному полю path не выбрать,
  * у path-поля источник не меняется.
  */
 export function sourceOptions(isPath: boolean): string[] {
-  return isPath ? ['path'] : ['', 'query', 'body']
+  return isPath ? ['path'] : ['query', 'body']
+}
+
+/** Источник нового поля request по методу endpoint: GET — query, остальные — body (TASK 3). */
+export function defaultSource(method: string): string {
+  return method.toUpperCase() === 'GET' ? 'query' : 'body'
 }
 
 /** Часть поля: request/response — поля endpoint, dto — поля DTO-типа (FAQ 34). */
 export type FieldPart = 'request' | 'response' | 'dto'
 
-/** Варианты типа: пусто (черновик), скаляры из бэкенда (TreeGet.field_types, FAQ 8), DTO-типы контроллера. */
+/** Варианты типа: скаляры из бэкенда (TreeGet.field_types, FAQ 8), DTO-типы контроллера. Первый — по умолчанию (TASK 12). */
 export function typeOptions(scalars: string[], dtoNames: string[]): string[] {
-  return ['', ...scalars, ...dtoNames]
+  return [...scalars, ...dtoNames]
 }
 
 export interface FieldLocks {

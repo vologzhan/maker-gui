@@ -18,7 +18,6 @@
   } = $props()
 
   const rows = $derived(columnRows(attributes))
-  const types = $derived(['', ...treeStore.columnTypes])
 
   let confirm = $state<TreeAttribute | null>(null)
 
@@ -28,7 +27,7 @@
 
   async function add() {
     try {
-      await saveForm(() => attribute.create(createColumnBody(entityId, crypto.randomUUID())))
+      await saveForm(() => attribute.create(createColumnBody(entityId, crypto.randomUUID(), treeStore.columnTypes[0] ?? '')))
     } catch (error) {
       reportSaveError(error)
     }
@@ -74,7 +73,7 @@
             {#if a.error}<span class="error" role="alert">Тип в файле не распознан: {a.error}</span>{/if}
           </td>
           <td>
-            <Field hideLabel label="Тип" kind="select" options={types} value={a.type} missing={a.missing.includes('type')} onsave={(v) => save(a, { type: v as string })} />
+            <Field hideLabel label="Тип" kind="select" options={treeStore.columnTypes} value={a.type} missing={a.missing.includes('type')} onsave={(v) => save(a, { type: v as string })} />
           </td>
           <td>
             {#if row.showLength}

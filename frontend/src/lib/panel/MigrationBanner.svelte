@@ -20,8 +20,14 @@
         <button class="link" onclick={() => (open = !open)}>{open ? 'Скрыть SQL' : 'Показать SQL'}</button>
       </div>
       {#if open}
-        <pre>{migration.up}</pre>
-        <pre>{migration.down}</pre>
+        <div class="sql">
+          <span class="label">UP</span>
+          <pre>{migration.up}</pre>
+        </div>
+        <div class="sql">
+          <span class="label">DOWN</span>
+          <pre>{migration.down}</pre>
+        </div>
       {/if}
     {/if}
     {#if error}
@@ -44,10 +50,21 @@
     gap: 8px;
     align-items: center;
   }
+  .sql + .sql {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed #e0b860;
+  }
+  .label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: #8a6d1f;
+  }
   pre {
     white-space: pre-wrap;
     font-size: 12px;
-    margin: 6px 0 0;
+    margin: 2px 0 0;
   }
   .error {
     color: #a33;

@@ -41,10 +41,15 @@ describe('ControllerForm: типы DTO', () => {
 describe('ControllerForm: endpoint и удаление (FAQ 11)', () => {
   const ep = { default_name: false, id: 'ep', name: 'list', method: 'Get', path: '/list', full_path: '/api/item/list', draft: false, missing: [], request: [], response: [] }
 
-  it('список endpoint, «+ Endpoint» и «Удалить контроллер»', () => {
+  it('список endpoint, «+ Endpoint» и «Удалить группу контроллеров»', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true, 'maker', [ep]) } }).body
     expect(html).toContain('list')
     expect(html).toContain('+ Endpoint')
-    expect(html).toContain('Удалить контроллер')
+    expect(html).toContain('Удалить группу контроллеров')
+  })
+
+  it('заголовок вкладки — «Группа контроллеров», кнопка удаления сразу под ним (TASK 13, 14)', () => {
+    const html = render(ControllerForm, { props: { node: controllerNode(true) } }).body
+    expect(html).toMatch(/<h2>Группа контроллеров<\/h2>(?:\s*<[^>]+>)*\s*Удалить группу контроллеров/)
   })
 })

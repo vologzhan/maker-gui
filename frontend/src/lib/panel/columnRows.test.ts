@@ -17,8 +17,8 @@ describe('columnRows', () => {
 })
 
 describe('createColumnBody', () => {
-  it('новая колонка — черновик с пустым именем: имя подбирает бэкенд (FAQ 4)', () => {
-    const body = createColumnBody('ent', 'new-id')
-    expect(body).toMatchObject({ entity_id: 'ent', id: 'new-id', name_db: '', type: '', length: 0 })
+  it('новая колонка — с переданным типом и пустым именем: имя подбирает бэкенд (FAQ 4, TASK 12)', () => {
+    const body = createColumnBody('ent', 'new-id', 'int')
+    expect(body).toMatchObject({ entity_id: 'ent', id: 'new-id', name_db: '', type: 'int', length: 0 })
   })
 })

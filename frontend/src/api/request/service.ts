@@ -22,3 +22,18 @@ export type ServiceMigrate = {
   id: Uuid
 }
 
+export type ServiceContainers = {
+  id: Uuid
+}
+
+export type ServiceComposeUp = {
+  id: Uuid
+}
+
+// dto
+export type ServiceContainer = {
+  name: string
+  state: string
+  ports: string
+}
+

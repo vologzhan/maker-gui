@@ -15,3 +15,18 @@ export type ServiceReload = {
 export type ServiceMigrate = {
 }
 
+export type ServiceContainers = {
+  has_compose: boolean
+  containers: ServiceContainer[]
+}
+
+export type ServiceComposeUp = {
+}
+
+// dto
+export type ServiceContainer = {
+  name: string
+  state: string
+  ports: string
+}
+

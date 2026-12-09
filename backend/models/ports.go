@@ -21,24 +21,41 @@ var servicePorts = []portKey{
 	{value: "http_port", key: "HTTP_PORT", def: 8080},
 }
 
-// NextPort — порт нового сервиса: максимум значения key среди строк KEY=VALUE плюс 1; таких строк нет — def (FAQ 5, 26).
-func NextPort(lines []string, key string, def int) int {
-	maxPort := -1
+// NextPort — наименьший свободный порт не меньше def: занятые — значения любого порт-ключа servicePorts в строках KEY=VALUE; значения вне 1–65535 и нечисловые не учитываются (FAQ 2).
+func NextPort(lines []string, def int) int {
+	taken := takenPorts(lines)
+	p := def
+	for taken[p] {
+		p++
+	}
+	return p
+}
+
+// takenPorts — порты, занятые значениями порт-ключей в строках KEY=VALUE.
+func takenPorts(lines []string) map[int]bool {
+	taken := map[int]bool{}
 	for _, line := range lines {
 		k, v, ok := strings.Cut(strings.TrimSpace(line), "=")
-		if !ok || strings.TrimSpace(k) != key {
+		if !ok || !isPortKey(strings.TrimSpace(k)) {
 			continue
 		}
 		p, err := strconv.Atoi(strings.TrimSpace(v))
-		if err != nil {
+		if err != nil || p < 1 || p > 65535 {
 			continue
 		}
-		maxPort = max(maxPort, p)
+		taken[p] = true
 	}
-	if maxPort < 0 {
-		return def
+	return taken
+}
+
+// isPortKey — ключ .env, который хранит порт сервиса.
+func isPortKey(key string) bool {
+	for _, pk := range servicePorts {
+		if pk.key == key {
+			return true
+		}
 	}
-	return maxPort + 1
+	return false
 }
 
 // envLines — строки .env и .env.example всех папок в dir (папки сервисов набора).
@@ -83,7 +100,7 @@ func servicePortValues(root *Root) (map[string]string, error) {
 
 	for _, p := range servicePorts {
 		if ns.Values[p.value] {
-			values[p.value] = strconv.Itoa(NextPort(lines, p.key, p.def))
+			values[p.value] = strconv.Itoa(NextPort(lines, p.def))
 		}
 	}
 

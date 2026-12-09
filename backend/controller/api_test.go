@@ -209,11 +209,13 @@ func TestSelfControllers(t *testing.T) {
 		"update": "PUT /api/entity/:id",
 	}, routes(ctls["entity"]))
 	assert.Equal(t, map[string]string{
-		"create":  "POST /api/service",
-		"reload":  "POST /api/service/reload",
-		"update":  "PUT /api/service/:id",
-		"delete":  "DELETE /api/service/:id",
-		"migrate": "POST /api/service/:id/migrate",
+		"create":     "POST /api/service",
+		"reload":     "POST /api/service/reload",
+		"update":     "PUT /api/service/:id",
+		"delete":     "DELETE /api/service/:id",
+		"migrate":    "POST /api/service/:id/migrate",
+		"containers": "GET /api/service/:id/containers",
+		"compose_up": "POST /api/service/:id/compose-up",
 	}, routes(ctls["service"]))
 	assert.Equal(t, map[string]string{
 		"create": "POST /api/dto/controller/:controller_id",

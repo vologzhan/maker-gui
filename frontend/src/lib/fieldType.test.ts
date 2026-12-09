@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { fieldLocks, sourceOptions, typeOptions } from './fieldType'
+import { defaultSource, fieldLocks, sourceOptions, typeOptions } from './fieldType'
 
 // скаляры приходят с бэкенда (TreeGet.field_types), FAQ 8
 const SCALARS = ['int', 'datetime', 'uuid', 'string', 'float', 'json', 'bool']
 
 describe('typeOptions', () => {
   it('пусто, скаляры и DTO-типы переданного контроллера', () => {
-    expect(typeOptions(SCALARS, ['AlphaDto'])).toEqual(['', ...SCALARS, 'AlphaDto'])
+    expect(typeOptions(SCALARS, ['AlphaDto'])).toEqual([...SCALARS, 'AlphaDto'])
   })
 })
 
@@ -26,10 +26,18 @@ describe('fieldLocks', () => {
 
 describe('sourceOptions', () => {
   it('у обычного поля нет path: path-поля создаются только из пути endpoint (FAQ 36)', () => {
-    expect(sourceOptions(false)).toEqual(['', 'query', 'body'])
+    expect(sourceOptions(false)).toEqual(['query', 'body'])
   })
 
   it('у path-поля единственный вариант — path', () => {
     expect(sourceOptions(true)).toEqual(['path'])
+  })
+})
+
+describe('defaultSource', () => {
+  it('GET кладёт поле в query, остальные методы — в body (TASK 3)', () => {
+    expect(defaultSource('GET')).toBe('query')
+    expect(defaultSource('POST')).toBe('body')
+    expect(defaultSource('DELETE')).toBe('body')
   })
 })
