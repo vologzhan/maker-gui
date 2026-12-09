@@ -180,8 +180,11 @@ func (b *treeBuilder) controller(c *models.Controller) (*ControllerNode, error) 
 		node.Endpoints = append(node.Endpoints, endpoint)
 	}
 	for _, d := range b.r.endpointDrafts.children(c.Id()) {
+		b.alive[d.Id] = true
 		node.Endpoints = append(node.Endpoints, &EndpointNode{
-			d.Id, d.Values, c.Path() + d.Values.Path, true, d.Values.Missing(), []*FieldNode{}, []*FieldNode{},
+			d.Id, d.Values, c.Path() + d.Values.Path, true, d.Values.Missing(),
+			b.draftFields([]*FieldNode{}, d.Id, models.PartRequest),
+			b.draftFields([]*FieldNode{}, d.Id, models.PartResponse),
 		})
 	}
 
@@ -236,13 +239,19 @@ func (b *treeBuilder) fields(parentId uuid.UUID, list func() ([]*models.Field, e
 		}
 		out = append(out, node)
 	}
+
+	return b.draftFields(out, parentId, part), nil
+}
+
+// draftFields дописывает к out черновики полей части родителя в порядке создания.
+func (b *treeBuilder) draftFields(out []*FieldNode, parentId uuid.UUID, part models.Part) []*FieldNode {
 	for _, d := range b.r.fieldDrafts.children(parentId) {
 		if d.Values.Part == part {
 			out = append(out, &FieldNode{d.Id, d.Values, true, d.Values.Missing(), ""})
 		}
 	}
 
-	return out, nil
+	return out
 }
 
 // sortByName — по имени в kebab-case, как имена в файловой системе.

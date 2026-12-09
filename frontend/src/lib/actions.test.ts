@@ -21,7 +21,7 @@ vi.mock('../api/controller/controller', () => ({
 }))
 
 import { buildTree, flatten, type TreeNode } from './tree'
-import { menuItems, renameNode, runCreate } from './actions'
+import { menuItems, renameNode, runCreate, serviceMenuItems } from './actions'
 import { endpoint } from '../api/controller/endpoint'
 
 const goService: TreeService = {
@@ -41,7 +41,7 @@ const makerService: TreeService = {
   id: 'mk', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
   has_fields: true, route_paths: true, shared_types: true, fixed: true, entities: [],
   controllers: [{
-    id: 'ctl', name: 'field', path: '/api/field', dtos: [],
+    id: 'ctl', name: 'field', path: '/api/field', dtos: [{ id: 'dto', name: 'FieldItem', fields: [] }],
     endpoints: [{
       id: 'ep', name: 'create', method: 'Post', path: '/create', full_path: '/api/field/create',
       draft: false, missing: [], request: [], response: [],
@@ -66,52 +66,48 @@ beforeEach(() => {
   mocks.epUpdate.mockResolvedValue({})
 })
 
+describe('serviceMenuItems (кнопка «+ Сервис», FAQ 3)', () => {
+  it('один шаблон — всё равно один пункт создания сервиса', () => {
+    expect(serviceMenuItems(['go'])).toEqual([{ label: 'Создать сервис: go', op: 'createService', template: 'go' }])
+  })
+
+  it('по пункту на каждый шаблон', () => {
+    expect(serviceMenuItems(['go', 'other']).map((i) => i.op)).toEqual(['createService', 'createService'])
+  })
+
+  it('без шаблонов пунктов нет', () => {
+    expect(serviceMenuItems([])).toEqual([])
+  })
+})
+
 describe('menuItems', () => {
-  it('раздел Request — только «Создать»', () => {
-    const roots = buildTree(data)
-    const request = find(roots, 'create').children[0]
-    expect(request.kind).toBe('request')
-    const items = menuItems(request, [])
-    expect(items).toHaveLength(1)
-    expect(items[0]).toMatchObject({ op: 'create', kind: 'field', label: 'Создать' })
+  it('endpoint — только «Переименовать» и «Удалить» (FAQ 9)', () => {
+    const ep = find(buildTree(data), 'create')
+    expect(menuItems(ep).map((i) => i.op)).toEqual(['rename', 'delete'])
+  })
+
+  it('контроллер — пункт «Создать» только endpoint (FAQ 9)', () => {
+    const ctl = find(buildTree(data), 'field')
+    const creates = menuItems(ctl).filter((i) => i.op === 'create')
+    expect(creates).toEqual([expect.objectContaining({ kind: 'endpoint' })])
   })
 
   it('фиксированный сервис maker — меню пустое', () => {
     const maker = buildTree(data)[1]
-    expect(menuItems(maker, ['go'])).toEqual([])
+    expect(menuItems(maker)).toEqual([])
   })
 
-  it('пустое место дерева — создание сервиса по каждому шаблону', () => {
-    expect(menuItems(null, ['go', 'other'])).toEqual([
-      { label: 'Создать сервис: go', op: 'createService', template: 'go' },
-      { label: 'Создать сервис: other', op: 'createService', template: 'other' },
-    ])
-  })
-
-  it('path-поле запроса — только «Создать»: имя и удаление следуют за путём endpoint', () => {
-    const field = (id: string, name: string, source: string) => ({
-      id, name, type: 'uuid', array: false, optional: false, source, draft: false, missing: [], error: '',
-    })
-    const ctl = makerService.controllers[0]
-    const svc: TreeService = {
-      ...makerService,
-      controllers: [{ ...ctl, endpoints: [{ ...ctl.endpoints[0], request: [field('p', 'id', 'path'), field('b', 'name', 'body')] }] }],
-    }
-    const roots = buildTree({ templates: [], services: [svc] })
-    expect(menuItems(find(roots, 'id'), []).map((i) => i.op)).toEqual(['create'])
-    expect(menuItems(find(roots, 'name'), []).map((i) => i.op)).toEqual(['create', 'rename', 'delete'])
-  })
 
   it('таблица — создать колонку, переименовать, удалить', () => {
     const table = find(buildTree(data), 'product')
-    expect(menuItems(table, []).map((i) => i.op)).toEqual(['create', 'rename', 'delete'])
+    expect(menuItems(table).map((i) => i.op)).toEqual(['create', 'rename', 'delete'])
   })
 })
 
 describe('runItem create', () => {
   it('создание колонки при занятом column шлёт attribute.create с column_1', async () => {
     const table = find(buildTree(data), 'product')
-    const item = menuItems(table, []).find((i) => i.op === 'create')
+    const item = menuItems(table).find((i) => i.op === 'create')
     if (!item) throw new Error('нет пункта создания')
 
     await runCreate(item)

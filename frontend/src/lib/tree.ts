@@ -1,15 +1,13 @@
 import type {
   TreeAttribute,
   TreeController,
-  TreeDto,
   TreeEndpoint,
   TreeEntity,
-  TreeField,
   TreeGet,
   TreeService,
 } from '../api/response/tree'
 
-/** Вид узла. Разделы и Request/Response — виртуальные (нет в данных, только группировка). */
+/** Вид узла. Разделы «Контроллеры» и «База данных» — виртуальные (нет в данных, только группировка). */
 export type NodeKind =
   | 'service'
   | 'entities'
@@ -18,11 +16,6 @@ export type NodeKind =
   | 'controllers'
   | 'controller'
   | 'endpoint'
-  | 'request'
-  | 'response'
-  | 'dtos'
-  | 'dto'
-  | 'field'
 
 /** Какое меню показывать: сервис, раздел (только «Создать»), элемент, нет меню (сервис maker). */
 export type MenuKind = 'service' | 'section' | 'item' | 'none'
@@ -33,8 +26,6 @@ export type NodeData =
   | TreeAttribute
   | TreeController
   | TreeEndpoint
-  | TreeDto
-  | TreeField
   | null
 
 export interface TreeNode {
@@ -55,13 +46,7 @@ export interface TreeNode {
   data: NodeData
 }
 
-const VIRTUAL: ReadonlySet<NodeKind> = new Set<NodeKind>([
-  'entities',
-  'controllers',
-  'dtos',
-  'request',
-  'response',
-])
+const VIRTUAL: ReadonlySet<NodeKind> = new Set<NodeKind>(['entities', 'controllers'])
 
 export function isVirtual(kind: NodeKind): boolean {
   return VIRTUAL.has(kind)
@@ -105,7 +90,7 @@ function buildService(s: TreeService): TreeNode {
   const root = makeNode('service', s.id, s.name, null, s.fixed ? 'none' : 'service', s)
   if (s.has_controllers) {
     const section = makeNode('controllers', s.id, 'Контроллеры', root, 'section', null)
-    for (const c of s.controllers) buildController(s, c, section)
+    for (const c of s.controllers) buildController(c, section)
   }
   if (s.has_entities) {
     const section = makeNode('entities', s.id, 'База данных', root, 'section', null)
@@ -121,30 +106,14 @@ function buildEntity(e: TreeEntity, parent: TreeNode): void {
   }
 }
 
-function buildController(s: TreeService, c: TreeController, parent: TreeNode): void {
+// поля endpoint и DTO-типы настраиваются в панели, в дереве их нет (FAQ 2, 4)
+function buildController(c: TreeController, parent: TreeNode): void {
   const node = makeNode('controller', c.id, c.name, parent, 'item', c)
-  for (const ep of c.endpoints) buildEndpoint(s, ep, node)
-  if (s.has_fields) {
-    const section = makeNode('dtos', c.id, 'Типы DTO', node, 'section', null)
-    for (const d of c.dtos) {
-      const dto = makeNode('dto', d.id, d.name, section, 'item', d)
-      for (const f of d.fields) buildField(f, dto)
-    }
-  }
+  for (const ep of c.endpoints) buildEndpoint(ep, node)
 }
 
-function buildEndpoint(s: TreeService, ep: TreeEndpoint, parent: TreeNode): void {
-  const node = makeNode('endpoint', ep.id, ep.name, parent, 'item', ep, { draft: ep.draft, missing: ep.missing })
-  // поле под черновиком endpoint бэкенд не создаёт: сначала нужен метод
-  if (!s.has_fields || ep.draft) return
-  const request = makeNode('request', ep.id, 'Request', node, 'section', null)
-  for (const f of ep.request) buildField(f, request)
-  const response = makeNode('response', ep.id, 'Response', node, 'section', null)
-  for (const f of ep.response) buildField(f, response)
-}
-
-function buildField(f: TreeField, parent: TreeNode): void {
-  makeNode('field', f.id, f.name, parent, 'item', f, { draft: f.draft, missing: f.missing })
+function buildEndpoint(ep: TreeEndpoint, parent: TreeNode): void {
+  makeNode('endpoint', ep.id, ep.name, parent, 'item', ep, { draft: ep.draft, missing: ep.missing })
 }
 
 /** Все узлы дерева в порядке обхода (сверху вниз). */
@@ -180,6 +149,18 @@ export function resolveSelection(roots: TreeNode[], prev: { key: string | null; 
 /** Сколько элементов удалится вместе с узлом (без виртуальных разделов) — для диалога (FAQ 7). */
 export function countRemoved(node: TreeNode): number {
   return node.children.reduce((sum, c) => sum + (isVirtual(c.kind) ? 0 : 1) + countRemoved(c), 0)
+}
+
+/**
+ * Путь из хэша или сохранённый путь может вести в бывший узел поля или DTO-типа (FAQ 12):
+ * `[сервис, controllers, контроллер, dtos, …]` — к контроллеру, `[сервис, controllers, контроллер, endpoint, request|response, …]` — к endpoint.
+ * Разбор по позиции сегмента: endpoint может называться `request`.
+ */
+export function resolveLegacyPath(path: string[]): string[] {
+  if (path[1] !== 'controllers') return path
+  if (path.length >= 5 && path[3] === 'dtos') return path.slice(0, 3)
+  if (path.length >= 5 && (path[4] === 'request' || path[4] === 'response')) return path.slice(0, 4)
+  return path
 }
 
 /** Путь в хэш URL: сегменты закодированы и разделены `/`. */

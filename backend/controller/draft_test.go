@@ -79,6 +79,40 @@ func TestEndpointDraft(t *testing.T) {
 	assert.Len(t, list(controllerNode(a, ctlId)["endpoints"]), 1)
 }
 
+// Поля под черновиком endpoint: черновики в дереве, на диск — вместе с endpoint (FAQ 8).
+func TestFieldUnderEndpointDraftApi(t *testing.T) {
+	dir := t.TempDir()
+	a := newMakerAPI(t, dir)
+
+	serviceId := uuid.New().String()
+	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop", "template": "maker"})
+	ctlId := uuid.New().String()
+	a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "item"})
+	epId := uuid.New().String()
+	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": epId, "name": "get", "path": "/:id"})
+
+	fieldId := uuid.New().String()
+	a.ok("POST", "/api/field/parent/"+epId, map[string]any{"id": fieldId, "part": "request", "name": "title", "type": "string", "source": "body"})
+	code, _ := a.do("POST", "/api/field/parent/"+epId, map[string]any{"id": uuid.New().String(), "part": "request", "name": "id", "type": "string", "source": "query"})
+	assert.Equal(t, http.StatusConflict, code, "имя занято параметром path")
+
+	ep := list(controllerNode(a, ctlId)["endpoints"])[0]
+	request := list(ep["request"])
+	require.Len(t, request, 1)
+	assert.Equal(t, fieldId, request[0]["id"])
+	assert.Equal(t, true, request[0]["draft"])
+	reqFile := filepath.Join(dir, "shop/backend/request/item.go")
+	assert.NotContains(t, readFile(t, reqFile), "Title")
+
+	a.ok("PUT", "/api/endpoint/"+epId, map[string]any{"name": "get", "method": "GET", "path": "/:id"})
+	assert.Regexp(t, "Title +string +`json:\"title\"`", readFile(t, reqFile))
+	request = list(list(controllerNode(a, ctlId)["endpoints"])[0]["request"])
+	require.Len(t, request, 2)
+	assert.Equal(t, "id", request[0]["name"])
+	assert.Equal(t, fieldId, request[1]["id"])
+	assert.Equal(t, false, request[1]["draft"])
+}
+
 // Колонка без type_db — черновик; с type_db — пишется в модель.
 func TestAttributeDraftApi(t *testing.T) {
 	dir := t.TempDir()

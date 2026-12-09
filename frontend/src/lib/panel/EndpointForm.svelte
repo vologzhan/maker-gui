@@ -4,6 +4,8 @@
   import { saveForm } from '../actions'
   import type { TreeNode } from '../tree'
   import Field from './Field.svelte'
+  import FieldTable from './FieldTable.svelte'
+  import { endpointDtoNames, hasFieldsOf } from './fieldRows'
   import { endpointUpdate, httpMethod } from './requests'
 
   let { node }: { node: TreeNode } = $props()
@@ -11,6 +13,8 @@
   const METHODS = ['', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
   const d = $derived(node.data as TreeEndpoint)
+  const withFields = $derived(hasFieldsOf(node))
+  const dtoNames = $derived(endpointDtoNames(node))
 </script>
 
 <div>
@@ -34,4 +38,10 @@
     value={d.path}
     onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v as string })))}
   />
+  {#if withFields}
+    <h3>Request</h3>
+    <FieldTable part="request" parentId={d.id} fields={d.request} {dtoNames} />
+    <h3>Response</h3>
+    <FieldTable part="response" parentId={d.id} fields={d.response} {dtoNames} />
+  {/if}
 </div>

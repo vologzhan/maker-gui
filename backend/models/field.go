@@ -159,14 +159,58 @@ func (f *Field) siblings() *[]*Field {
 // NewEndpointField создаёт поле request или response. Path-поля создаются только
 // из параметров path endpoint.
 func NewEndpointField(e *Endpoint, part Part, id uuid.UUID, name string, t typeconv.FieldType, source string) (*Field, error) {
-	if part != PartRequest && part != PartResponse {
-		return nil, badRequest("part: '%s' must be request or response", part)
-	}
-	if part == PartRequest && source == typeconv.SourcePath {
-		return nil, badRequest("path fields follow the endpoint path: add ':%s' to it", strcase.ToSnake(name))
+	if err := checkEndpointPart(part, name, source); err != nil {
+		return nil, err
 	}
 
 	return newEndpointField(e, part, id, name, t, source)
+}
+
+// checkEndpointPart — поле endpoint лежит в request или response; path-поля руками не создаются.
+func checkEndpointPart(part Part, name, source string) error {
+	if part != PartRequest && part != PartResponse {
+		return badRequest("part: '%s' must be request or response", part)
+	}
+	if part == PartRequest && source == typeconv.SourcePath {
+		return badRequest("path fields follow the endpoint path: add ':%s' to it", strcase.ToSnake(name))
+	}
+
+	return nil
+}
+
+// CheckEndpointDraftField проверяет поле черновика endpoint (узла endpoint ещё нет)
+// так же, как поле настоящего: часть, поля у шаблона, тип, источник, имя не занято
+// параметром path. Незаполненные тип и источник допустимы — поле останется черновиком.
+func CheckEndpointDraftField(c *Controller, path string, v FieldValues) error {
+	if err := checkEndpointPart(v.Part, v.Name, v.Source); err != nil {
+		return err
+	}
+	if !c.Service().HasFields() {
+		return badRequest("template of service '%s' has no DTO fields", c.Service().Name())
+	}
+	if v.Type.Name != "" {
+		if err := checkFieldType(c, v.Type.Name); err != nil {
+			return err
+		}
+	}
+	if v.Part != PartRequest {
+		return nil
+	}
+	if v.Source != "" {
+		if _, err := sourceTag(v.Source); err != nil {
+			return err
+		}
+	}
+	if slices.Contains(typeconv.PathParams(path), strcase.ToSnake(v.Name)) {
+		return FieldNameTaken(v.Name)
+	}
+
+	return nil
+}
+
+// FieldNameTaken — имя поля уже занято в своей части.
+func FieldNameTaken(name string) error {
+	return conflict("field '%s' already exists", strcase.ToSnake(name))
 }
 
 func newEndpointField(e *Endpoint, part Part, id uuid.UUID, name string, t typeconv.FieldType, source string) (*Field, error) {
@@ -218,7 +262,7 @@ func createField(field *Field, parent *maker.Node, siblings *[]*Field, id uuid.U
 func checkFieldNameFree(siblings []*Field, name string, self *Field) error {
 	for _, f := range siblings {
 		if f != self && f.Name() == strcase.ToSnake(name) {
-			return conflict("field '%s' already exists", strcase.ToSnake(name))
+			return FieldNameTaken(name)
 		}
 	}
 
@@ -226,28 +270,49 @@ func checkFieldNameFree(siblings []*Field, name string, self *Field) error {
 }
 
 func fieldValues(c *Controller, part Part, name string, t typeconv.FieldType, source string) (map[string]string, error) {
-	if !typeconv.IsScalar(t.Name) {
-		dto, err := c.FindDto(t.Name)
-		if err != nil {
-			return nil, err
-		}
-		if dto == nil {
-			return nil, badRequest("type: '%s' is neither a scalar %v nor a DTO type of controller '%s'", t.Name, typeconv.Scalars, c.Name())
-		}
+	if err := checkFieldType(c, t.Name); err != nil {
+		return nil, err
 	}
 
 	values := typeValues(c.Name(), t)
 	values[fieldName] = name
 
 	if part == PartRequest {
-		tag, err := typeconv.SourceTag(source)
+		tag, err := sourceTag(source)
 		if err != nil {
-			return nil, badRequest("source: '%s' must be one of path, query, body", source)
+			return nil, err
 		}
 		values[fieldTag] = tag
 	}
 
 	return values, nil
+}
+
+// checkFieldType — тип поля: скаляр или DTO-тип контроллера.
+func checkFieldType(c *Controller, name string) error {
+	if typeconv.IsScalar(name) {
+		return nil
+	}
+
+	dto, err := c.FindDto(name)
+	if err != nil {
+		return err
+	}
+	if dto == nil {
+		return badRequest("type: '%s' is neither a scalar %v nor a DTO type of controller '%s'", name, typeconv.Scalars, c.Name())
+	}
+
+	return nil
+}
+
+// sourceTag — тег Go источника поля request; неизвестный источник — 400.
+func sourceTag(source string) (string, error) {
+	tag, err := typeconv.SourceTag(source)
+	if err != nil {
+		return "", badRequest("source: '%s' must be one of path, query, body", source)
+	}
+
+	return tag, nil
 }
 
 func typeValues(controller string, t typeconv.FieldType) map[string]string {

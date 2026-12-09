@@ -66,6 +66,21 @@ describe('TreeStore.reload', () => {
   })
 })
 
+describe('TreeStore.onHashChange', () => {
+  it('хэш на бывший узел поля ведёт к его endpoint (FAQ 12)', async () => {
+    vi.stubGlobal('location', { hash: '#maker-gui/controllers/field/create/request/name' })
+    const store = new TreeStore()
+    get.mockResolvedValueOnce(response(service('c1', 'e1')))
+    await store.reload()
+
+    store.onHashChange()
+
+    expect(store.selected?.kind).toBe('endpoint')
+    expect(store.selected?.name).toBe('create')
+    vi.unstubAllGlobals()
+  })
+})
+
 describe('TreeStore.toggle', () => {
   it('раскрытие переключается и держится по пути узла', async () => {
     const store = new TreeStore()

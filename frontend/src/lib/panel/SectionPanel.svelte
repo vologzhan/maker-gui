@@ -6,7 +6,7 @@
   let { node }: { node: TreeNode } = $props()
 
   const creates = $derived(
-    menuItems(node, []).filter((item): item is CreateItem => item.op === 'create'),
+    menuItems(node).filter((item): item is CreateItem => item.op === 'create'),
   )
 </script>
 

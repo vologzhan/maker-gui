@@ -1,7 +1,7 @@
 <script lang="ts">
   import { treeStore } from './state.svelte'
   import { navigate, visibleNodes, type NavKey } from './keys'
-  import { menuItems, renameNode, deleteNode, runCreate, type MenuItem } from './actions'
+  import { menuItems, renameNode, deleteNode, runCreate, serviceMenuItems, type MenuItem } from './actions'
   import { countRemoved, type TreeNode } from './tree'
   import TreeNodeRow from './TreeNode.svelte'
   import ContextMenu from './ContextMenu.svelte'
@@ -41,9 +41,16 @@
     else if (item.op === 'create' || item.op === 'createService') void runCreate(item)
   }
 
-  function openMenu(node: TreeNode | null, event: MouseEvent) {
-    const items = menuItems(node, treeStore.templates)
+  function openMenu(node: TreeNode, event: MouseEvent) {
+    const items = menuItems(node)
     menu = items.length > 0 ? { x: event.clientX, y: event.clientY, items } : null
+  }
+
+  /** «+ Сервис»: список шаблонов под кнопкой, даже если шаблон один (FAQ 3). */
+  function openServiceMenu(event: MouseEvent) {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+    const items = serviceMenuItems(treeStore.templates)
+    menu = items.length > 0 ? { x: rect.left, y: rect.bottom, items } : null
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -57,7 +64,7 @@
     }
     const selected = treeStore.selected
     if (!selected) return
-    const items = menuItems(selected, treeStore.templates)
+    const items = menuItems(selected)
     if (event.key === 'F2' && items.some((i) => i.op === 'rename')) {
       event.preventDefault()
       startRename(selected)
@@ -80,15 +87,16 @@
   }
 </script>
 
+<div class="tree-wrap">
+<div class="toolbar">
+  <button onclick={openServiceMenu}>+ Сервис</button>
+</div>
 <div
   class="tree"
   role="tree"
   tabindex="0"
   {onkeydown}
-  oncontextmenu={(e) => {
-    e.preventDefault()
-    openMenu(null, e)
-  }}
+  oncontextmenu={(e) => e.preventDefault()}
 >
   {#each visible as node (node.key)}
     <TreeNodeRow
@@ -108,6 +116,7 @@
     />
   {/each}
 </div>
+</div>
 
 {#if menu}
   <ContextMenu x={menu.x} y={menu.y} items={menu.items} onpick={pick} onclose={() => (menu = null)} />
@@ -126,6 +135,9 @@
 {/if}
 
 <style>
+  .toolbar {
+    padding: 8px 8px 0;
+  }
   .tree {
     padding: 8px 4px;
     outline: none;

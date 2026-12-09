@@ -6,8 +6,6 @@
   import AttributeForm from './AttributeForm.svelte'
   import ControllerForm from './ControllerForm.svelte'
   import EndpointForm from './EndpointForm.svelte'
-  import DtoForm from './DtoForm.svelte'
-  import FieldForm from './FieldForm.svelte'
 </script>
 
 <div class="panel">
@@ -16,7 +14,7 @@
     {#key node.key}
       {#if node.kind === 'service'}
         <ServicePanel {node} />
-      {:else if node.kind === 'entities' || node.kind === 'controllers' || node.kind === 'dtos' || node.kind === 'request' || node.kind === 'response'}
+      {:else if node.kind === 'entities' || node.kind === 'controllers'}
         <SectionPanel {node} />
       {:else if node.kind === 'entity'}
         <EntityForm {node} />
@@ -26,10 +24,6 @@
         <ControllerForm {node} />
       {:else if node.kind === 'endpoint'}
         <EndpointForm {node} />
-      {:else if node.kind === 'dto'}
-        <DtoForm {node} />
-      {:else if node.kind === 'field'}
-        <FieldForm {node} />
       {/if}
     {/key}
   {:else}

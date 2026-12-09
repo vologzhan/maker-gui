@@ -1,5 +1,3 @@
-import type { TreeNode } from './tree'
-
 /** Скалярные типы полей DTO (FAQ 34). */
 export const SCALAR_TYPES = ['string', 'int', 'int64', 'float64', 'bool', 'uuid', 'time'] as const
 
@@ -12,30 +10,12 @@ export function sourceOptions(isPath: boolean): string[] {
   return isPath ? ['path'] : ['', 'query', 'body']
 }
 
-/** Поле запроса с источником path (синхронизируется с путём endpoint). */
-export function isPathField(node: TreeNode): boolean {
-  return node.kind === 'field' && partOf(node) === 'request' && (node.data as { source?: string } | null)?.source === 'path'
-}
-
+/** Часть поля: request/response — поля endpoint, dto — поля DTO-типа (FAQ 34). */
 export type FieldPart = 'request' | 'response' | 'dto'
 
 /** Варианты типа: пусто (черновик), скаляры, DTO-типы того же контроллера. */
 export function typeOptions(dtoNames: string[]): string[] {
   return ['', ...SCALAR_TYPES, ...dtoNames]
-}
-
-/** Имена DTO-типов контроллера, которому принадлежит узел (FAQ 34: ссылки только внутри контроллера). */
-export function dtoNamesOf(node: TreeNode): string[] {
-  let n: TreeNode | null = node
-  while (n && n.kind !== 'controller') n = n.parent
-  if (!n) return []
-  const section = n.children.find((c) => c.kind === 'dtos')
-  return section ? section.children.map((c) => c.name) : []
-}
-
-/** Часть поля: request/response — раздел endpoint, dto — внутри DTO-типа. */
-export function partOf(node: TreeNode): FieldPart {
-  return node.parent?.kind === 'dto' ? 'dto' : node.parent?.kind === 'response' ? 'response' : 'request'
 }
 
 export interface FieldLocks {

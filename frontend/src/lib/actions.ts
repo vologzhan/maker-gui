@@ -1,27 +1,23 @@
 import { attribute } from '../api/controller/attribute'
 import { controller } from '../api/controller/controller'
-import { dto } from '../api/controller/dto'
 import { endpoint } from '../api/controller/endpoint'
 import { entity } from '../api/controller/entity'
-import { field } from '../api/controller/field'
 import { service } from '../api/controller/service'
 import { HttpError } from '../api/http'
 import type {
   TreeAttribute,
   TreeController,
   TreeEndpoint,
-  TreeField,
   TreeService,
 } from '../api/response/tree'
 import { defaultName, endpointNames } from './names'
 import { controllerUpdate, endpointUpdate } from './panel/requests'
 import { treeStore } from './state.svelte'
-import { isPathField } from './fieldType'
 import { flatten, resolveSelection, type NodeKind, type TreeNode } from './tree'
 import { notifyError } from './toasts.svelte'
 
 /** Что создаётся: service — сервис; остальное — элемент внутри anchor. */
-export type CreateKind = 'service' | 'controller' | 'entity' | 'endpoint' | 'dto' | 'attribute' | 'field'
+export type CreateKind = 'service' | 'controller' | 'entity' | 'endpoint' | 'attribute'
 
 export type MenuItem =
   | { label: string; op: 'createService'; template: string }
@@ -34,17 +30,12 @@ const CREATE_LABEL: Record<CreateKind, string> = {
   controller: 'Создать контроллер',
   entity: 'Создать таблицу',
   endpoint: 'Создать endpoint',
-  dto: 'Создать DTO-тип',
   attribute: 'Создать колонку',
-  field: 'Создать поле',
 }
 
 const SECTION_CREATE: Partial<Record<NodeKind, { kind: CreateKind; label: string }>> = {
   controllers: { kind: 'controller', label: 'Создать контроллер' },
   entities: { kind: 'entity', label: 'Создать таблицу' },
-  dtos: { kind: 'dto', label: 'Создать DTO-тип' },
-  request: { kind: 'field', label: 'Создать поле запроса' },
-  response: { kind: 'field', label: 'Создать поле ответа' },
 }
 
 export type CreateItem = Extract<MenuItem, { op: 'create' | 'createService' }>
@@ -53,37 +44,32 @@ function createItem(kind: CreateKind, anchor: TreeNode, label: string = CREATE_L
   return { label, op: 'create', kind, anchor }
 }
 
-/** Пункты меню (FAQ 2, 18, 19): разделы и Request/Response — только «Создать», фиксированный сервис — пусто. */
-export function menuItems(node: TreeNode | null, templates: string[]): MenuItem[] {
-  if (node === null) {
-    return templates.map((template) => ({ label: `Создать сервис: ${template}`, op: 'createService', template }))
-  }
+/** Пункты меню узла (FAQ 2, 9, 19): разделы — только «Создать», фиксированный сервис — пусто. Пустого места дерева нет (FAQ 3). */
+export function menuItems(node: TreeNode): MenuItem[] {
   if (node.menu === 'none') return []
   if (node.menu === 'section') {
     const create = SECTION_CREATE[node.kind]
     return create ? [createItem(create.kind, node, 'Создать')] : []
   }
-  // path-поле переименовывается и удаляется только изменением пути endpoint (FAQ 36)
-  if (isPathField(node)) return creationItems(node)
   return [...creationItems(node), { label: 'Переименовать', op: 'rename', node }, { label: 'Удалить', op: 'delete', node }]
 }
 
-/** Создание внутри узла: разделы — дочерние, элементы — свой контейнер; колонка и поле создаются рядом с собой. */
+/** Пункты кнопки «+ Сервис» над деревом: по одному на шаблон, даже если шаблон один (FAQ 3). */
+export function serviceMenuItems(templates: string[]): MenuItem[] {
+  return templates.map((template) => ({ label: `Создать сервис: ${template}`, op: 'createService', template }))
+}
+
+/** Создание внутри узла: разделы — дочерние, элементы — свой контейнер; колонка создаётся рядом с собой. */
 function creationItems(node: TreeNode): MenuItem[] {
   switch (node.kind) {
     case 'service':
-    case 'endpoint':
       return sectionItems(node)
     case 'controller':
-      return [createItem('endpoint', node), ...sectionItems(node)]
+      return [createItem('endpoint', node)]
     case 'entity':
       return [createItem('attribute', node)]
-    case 'dto':
-      return [createItem('field', node)]
     case 'attribute':
       return node.parent ? [createItem('attribute', node.parent)] : []
-    case 'field':
-      return node.parent ? [createItem('field', node.parent)] : []
     default:
       return []
   }
@@ -124,7 +110,7 @@ function namesIn(kind: CreateKind, anchor: TreeNode): string[] {
 }
 
 function baseName(kind: CreateKind): string {
-  return { service: 'service', controller: 'controller', entity: 'table', endpoint: 'endpoint', dto: 'dto', attribute: 'column', field: 'field' }[kind]
+  return { service: 'service', controller: 'controller', entity: 'table', endpoint: 'endpoint', attribute: 'column' }[kind]
 }
 
 /** Уже существующие имена в области создания — подбираем свободное (FAQ 5). */
@@ -165,17 +151,11 @@ async function createCall(kind: CreateKind, anchor: TreeNode, name: string, id: 
       return entity.create({ service_id: anchor.id, id, name })
     case 'endpoint':
       return endpoint.create({ controller_id: anchor.id, id, name, method: '', path: '' })
-    case 'dto':
-      return dto.create({ controller_id: anchor.id, id, name })
     case 'attribute':
       return attribute.create({
         entity_id: anchor.id, id, name_db: name, type_db: '', default: '', fk_table: '', fk_type: '',
         nullable: false, primary_key: false,
       })
-    case 'field': {
-      const part = anchor.kind === 'request' || anchor.kind === 'response' ? anchor.kind : 'dto'
-      return field.create({ parent_id: anchor.id, id, part, name, type: '', array: false, optional: false, source: '' })
-    }
   }
 }
 
@@ -213,18 +193,12 @@ function renameCall(node: TreeNode, name: string): Promise<unknown> {
       return controller.update(controllerUpdate(node.data as TreeController, { name }))
     case 'endpoint':
       return endpoint.update(endpointUpdate(node.data as TreeEndpoint, { name }))
-    case 'dto':
-      return dto.update({ id, name })
     case 'attribute': {
       const a = node.data as TreeAttribute
       return attribute.update({
         id, name_db: name, type_db: a.type_db, default: a.default, fk_table: a.fk_table,
         fk_type: a.fk_type, nullable: a.nullable, primary_key: a.primary_key,
       })
-    }
-    case 'field': {
-      const f = node.data as TreeField
-      return field.update({ id, name, type: f.type, array: f.array, optional: f.optional, source: f.source })
     }
     default:
       return Promise.resolve()
@@ -249,10 +223,6 @@ function deleteCall(node: TreeNode): Promise<unknown> {
       return controller.delete({ id })
     case 'endpoint':
       return endpoint.delete({ id })
-    case 'dto':
-      return dto.delete({ id })
-    case 'field':
-      return field.delete({ id })
     default:
       return Promise.resolve()
   }

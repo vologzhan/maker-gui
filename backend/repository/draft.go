@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
+	"github.com/vologzhan/maker-common/strcase"
 	"github.com/vologzhan/maker-gui/backend/models"
 )
 
@@ -164,7 +165,30 @@ func (r *Repository) PutEndpoint(parentId, id uuid.UUID, v models.EndpointValues
 	r.endpointDrafts.remove(id)
 	r.CreateEndpoint(e)
 
-	return e, r.resyncFields(e)
+	if err := r.resyncFields(e); err != nil {
+		return nil, err
+	}
+	r.promoteFieldDrafts(e)
+
+	return e, nil
+}
+
+// promoteFieldDrafts делает готовые черновики полей нового endpoint настоящими
+// полями. Поле, которое создать не удалось (имя совпало с path-полем, DTO-тип
+// удалён), остаётся черновиком: ошибку покажет следующее сохранение поля, а
+// endpoint создаётся всё равно (решение планировщика 2).
+func (r *Repository) promoteFieldDrafts(e *models.Endpoint) {
+	for _, d := range r.fieldDrafts.children(e.Id()) {
+		if len(d.Values.Missing()) > 0 {
+			continue
+		}
+		f, err := models.NewEndpointField(e, d.Values.Part, d.Id, d.Values.Name, d.Values.Type, d.Values.Source)
+		if err != nil {
+			continue
+		}
+		r.fieldDrafts.remove(d.Id)
+		r.CreateField(f)
+	}
 }
 
 // PutField — как PutAttribute, родитель — endpoint (part request/response) или
@@ -187,6 +211,10 @@ func (r *Repository) PutField(parentId, id uuid.UUID, v models.FieldValues) (*mo
 		return nil, err
 	}
 
+	if endpoint := r.endpointDrafts.find(parentId); endpoint != nil {
+		return nil, r.putEndpointDraftField(endpoint, id, v)
+	}
+
 	create, err := r.fieldCreator(parentId, v.Part)
 	if err != nil {
 		return nil, err
@@ -205,6 +233,28 @@ func (r *Repository) PutField(parentId, id uuid.UUID, v models.FieldValues) (*mo
 	r.CreateField(f)
 
 	return f, nil
+}
+
+// putEndpointDraftField сохраняет поле черновика endpoint. Оно остаётся черновиком,
+// даже когда всё заполнено: настоящим его делает только превращение endpoint
+// (promoteFieldDrafts), до этого у поля нет узла-родителя (FAQ 8).
+func (r *Repository) putEndpointDraftField(endpoint *Draft[models.EndpointValues], id uuid.UUID, v models.FieldValues) error {
+	controller, err := r.Controller(endpoint.ParentId)
+	if err != nil {
+		return err
+	}
+	if err := models.CheckEndpointDraftField(controller, endpoint.Values.Path, v); err != nil {
+		return err
+	}
+	for _, d := range r.fieldDrafts.children(endpoint.Id) {
+		if d.Id != id && d.Values.Part == v.Part && strcase.ToSnake(d.Values.Name) == strcase.ToSnake(v.Name) {
+			return models.FieldNameTaken(v.Name)
+		}
+	}
+
+	r.fieldDrafts.save(id, endpoint.Id, v)
+
+	return nil
 }
 
 // fieldCreator — функция создания поля у родителя; ошибка, если родителя нет

@@ -12,6 +12,7 @@
     options = [],
     missing = false,
     disabled = false,
+    hideLabel = false,
     onsave,
   }: {
     label: string
@@ -20,6 +21,8 @@
     options?: string[]
     missing?: boolean
     disabled?: boolean
+    /** Ячейка таблицы: подпись не выводится, label остаётся aria-label. */
+    hideLabel?: boolean
     onsave: (value: Value) => Promise<unknown>
   } = $props()
 
@@ -47,19 +50,22 @@
 </script>
 
 <label class="field" class:missing class:invalid={error !== null}>
-  <span class="title">
-    {label}
-    {#if missing}<span class="required">не заполнено</span>{/if}
-  </span>
+  {#if !hideLabel}
+    <span class="title">
+      {label}
+      {#if missing}<span class="required">не заполнено</span>{/if}
+    </span>
+  {/if}
   {#if kind === 'checkbox'}
     <input
       type="checkbox"
+      aria-label={label}
       checked={local as boolean}
       {disabled}
       onchange={(e) => commit(e.currentTarget.checked, 'change')}
     />
   {:else if kind === 'select'}
-    <select {disabled} value={local} onchange={(e) => commit(e.currentTarget.value, 'change')}>
+    <select {disabled} aria-label={label} value={local} onchange={(e) => commit(e.currentTarget.value, 'change')}>
       {#each options as option (option)}
         <option value={option}>{option || '—'}</option>
       {/each}
@@ -67,6 +73,7 @@
   {:else}
     <input
       type="text"
+      aria-label={label}
       value={local}
       {disabled}
       oninput={(e) => (local = e.currentTarget.value)}

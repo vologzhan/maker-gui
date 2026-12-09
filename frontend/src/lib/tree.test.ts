@@ -6,6 +6,7 @@ import {
   flatten,
   hashFromPath,
   pathFromHash,
+  resolveLegacyPath,
   resolveSelection,
   type TreeNode,
 } from './tree'
@@ -91,17 +92,13 @@ describe('buildTree', () => {
     expect(table.children.map((c) => c.name)).toEqual(['title'])
   })
 
-  it('endpoint с полями получает Request и Response, поля — под ними', () => {
+  it('endpoint без детей: поля Request и Response в дереве не показываются (FAQ 2)', () => {
     const ep = byPath(buildTree(data), 'maker-gui', 'controllers', 'field', 'create')
-    expect(ep.children.map((c) => c.kind)).toEqual(['request', 'response'])
-    const request = ep.children[0]
-    expect(request.children.map((c) => c.name)).toEqual(['name', 'kind'])
-    expect(request.children[1].draft).toBe(true)
-    expect(request.children[1].missing).toEqual(['type'])
-    expect(ep.children[1].children.map((c) => c.name)).toEqual(['id'])
+    expect(ep.kind).toBe('endpoint')
+    expect(ep.children).toEqual([])
   })
 
-  it('у черновика endpoint нет Request и Response: поле под черновиком не создать', () => {
+  it('у черновика endpoint тоже нет детей', () => {
     const draft: TreeEndpoint = { ...endpoint('ep-draft', 'archive'), draft: true, missing: ['method'] }
     const svc: TreeService = {
       ...makerService,
@@ -112,12 +109,10 @@ describe('buildTree', () => {
     expect(ep.children).toEqual([])
   })
 
-  it('под контроллером раздел «Типы DTO» с полями типа', () => {
+  it('под контроллером нет раздела «Типы DTO» (FAQ 4): только endpoint', () => {
     const ctl = byPath(buildTree(data), 'maker-gui', 'controllers', 'field')
-    expect(ctl.children.map((c) => c.kind)).toEqual(['endpoint', 'dtos'])
-    const dtoSection = byPath(buildTree(data), 'maker-gui', 'controllers', 'field', 'dtos')
-    expect(dtoSection.children[0].name).toBe('FieldItem')
-    expect(dtoSection.children[0].children[0].name).toBe('value')
+    expect(ctl.children.map((c) => c.kind)).toEqual(['endpoint'])
+    expect(flatten(buildTree(data)).some((n) => n.name === 'FieldItem' || n.name === 'Типы DTO')).toBe(false)
   })
 
   it('меню: фиксированный сервис без меню, сервис — меню сервиса, разделы — раздел, элементы — элемент', () => {
@@ -128,20 +123,36 @@ describe('buildTree', () => {
     expect(byPath(roots, 'shop', 'entities', 'product').menu).toBe('item')
   })
 
-  it('ключ узла — тип и id; у раздела и Request — id родителя', () => {
-    const roots = buildTree(data)
-    const ep = byPath(roots, 'maker-gui', 'controllers', 'field', 'create')
+  it('ключ узла — тип и id', () => {
+    const ep = byPath(buildTree(data), 'maker-gui', 'controllers', 'field', 'create')
     expect(ep.key).toBe('endpoint:ep')
-    expect(ep.children[0].key).toBe('request:ep')
-    expect(byPath(roots, 'maker-gui', 'controllers', 'field', 'dtos').key).toBe('dtos:ctl')
   })
 })
 
 describe('countRemoved', () => {
-  it('считает потомков без виртуальных разделов', () => {
+  it('считает только узлы дерева: у контроллера — endpoint (FAQ 17)', () => {
     const ctl = byPath(buildTree(data), 'maker-gui', 'controllers', 'field')
-    // endpoint, 2 поля request, 1 поле response, DTO-тип, его поле
-    expect(countRemoved(ctl)).toBe(6)
+    expect(countRemoved(ctl)).toBe(1)
+  })
+})
+
+describe('resolveLegacyPath (FAQ 12)', () => {
+  const svc = ['maker-gui', 'controllers', 'item']
+
+  it('путь поля endpoint — к endpoint', () => {
+    expect(resolveLegacyPath([...svc, 'list', 'request', 'title'])).toEqual([...svc, 'list'])
+    expect(resolveLegacyPath([...svc, 'list', 'response'])).toEqual([...svc, 'list'])
+  })
+
+  it('путь DTO-типа и его поля — к контроллеру', () => {
+    expect(resolveLegacyPath([...svc, 'dtos', 'tag'])).toEqual(svc)
+    expect(resolveLegacyPath([...svc, 'dtos', 'tag', 'value'])).toEqual(svc)
+  })
+
+  it('endpoint с именем request не меняется; обычные пути без изменений', () => {
+    expect(resolveLegacyPath([...svc, 'request'])).toEqual([...svc, 'request'])
+    expect(resolveLegacyPath([...svc, 'list'])).toEqual([...svc, 'list'])
+    expect(resolveLegacyPath(['shop', 'entities', 'product', 'title'])).toEqual(['shop', 'entities', 'product', 'title'])
   })
 })
 

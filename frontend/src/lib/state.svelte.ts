@@ -4,6 +4,7 @@ import {
   flatten,
   hashFromPath,
   pathFromHash,
+  resolveLegacyPath,
   resolveSelection,
   samePath,
   type TreeNode,
@@ -41,14 +42,14 @@ export class TreeStore {
   expanded = $state<Record<string, boolean>>(readExpanded())
 
   /** Путь последнего выбранного узла: нужен, если выбор сбросился, а дерево перечитывается. */
-  private lastPath: string[] = pathFromHash(currentHash())
+  private lastPath: string[] = resolveLegacyPath(pathFromHash(currentHash()))
 
   /** Перечитывает дерево и восстанавливает выбор (FAQ 23, 24). */
   async reload(): Promise<void> {
     const data = await treeApi.get({})
     this.roots = buildTree(data)
     this.templates = data.templates
-    const prev = { key: this.selected?.key ?? null, path: this.selected?.path ?? this.lastPath }
+    const prev = { key: this.selected?.key ?? null, path: this.selected?.path ?? resolveLegacyPath(this.lastPath) }
     this.selected = resolveSelection(this.roots, prev)
     if (this.selected) this.lastPath = this.selected.path
   }
@@ -62,7 +63,7 @@ export class TreeStore {
 
   /** Выбор по хэшу URL (кнопка «назад», ручная правка адреса). */
   onHashChange(): void {
-    const path = pathFromHash(currentHash())
+    const path = resolveLegacyPath(pathFromHash(currentHash()))
     if (samePath(path, this.selected?.path ?? [])) return
     const node = flatten(this.roots).find((n) => samePath(n.path, path)) ?? null
     this.select(node)
