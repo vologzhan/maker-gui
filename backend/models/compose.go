@@ -35,9 +35,9 @@ func HasCompose(dir string) bool {
 	return err == nil && !info.IsDir()
 }
 
-// ComposeContainers — запущенные контейнеры сервиса (`docker compose ps`). Ошибка — 422 с выводом.
+// ComposeContainers — все контейнеры сервиса, и остановленные тоже (`docker compose ps --all`, FAQ 16). Ошибка — 422 с выводом.
 func ComposeContainers(ctx context.Context, dir string) ([]Container, error) {
-	out, err := compose(ctx, dir, composePsTimeout, "ps", "--format", composePsFormat)
+	out, err := compose(ctx, dir, composePsTimeout, "ps", "--all", "--format", composePsFormat)
 	if err != nil {
 		return nil, err
 	}

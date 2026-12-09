@@ -56,7 +56,7 @@
         {/each}
       </ul>
     {:else if status}
-      <p class="hint">Контейнеры не запущены</p>
+      <p class="hint">Контейнеров нет</p>
     {/if}
     <div class="row">
       <button onclick={up} disabled={busy}>docker compose up -d</button>

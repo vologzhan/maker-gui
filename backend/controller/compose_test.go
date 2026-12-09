@@ -38,19 +38,19 @@ func newComposeService(t *testing.T, withCompose bool) (*api, string) {
 }
 
 func TestContainersListsComposePs(t *testing.T) {
-	calls := fakeDocker(t, "printf 'shop-db-1\\trunning\\t0.0.0.0:5433->5432/tcp\\nshop-app-1\\texited\\t\\n'")
+	calls := fakeDocker(t, "printf 'shop-db-1\\tUp 5 seconds\\t0.0.0.0:5433->5432/tcp\\nshop-app-1\\tExited (1) 2 minutes ago\\t\\n'")
 	a, sid := newComposeService(t, true)
 
 	out := a.ok("GET", "/api/service/"+sid+"/containers", nil)
 	assert.Equal(t, true, out["has_compose"])
 	assert.Equal(t, []any{
-		map[string]any{"name": "shop-db-1", "state": "running", "ports": "0.0.0.0:5433->5432/tcp"},
-		map[string]any{"name": "shop-app-1", "state": "exited", "ports": ""},
+		map[string]any{"name": "shop-db-1", "status": "Up 5 seconds", "ports": "0.0.0.0:5433->5432/tcp"},
+		map[string]any{"name": "shop-app-1", "status": "Exited (1) 2 minutes ago", "ports": ""},
 	}, out["containers"])
 
 	log, err := os.ReadFile(calls)
 	require.NoError(t, err)
-	assert.Contains(t, string(log), "compose ps --format")
+	assert.Contains(t, string(log), "compose ps --all --format {{.Name}}\t{{.Status}}\t{{.Ports}}", "все контейнеры со статусом (FAQ 16, 16.1)")
 }
 
 func TestContainersWithoutComposeSkipsDocker(t *testing.T) {
