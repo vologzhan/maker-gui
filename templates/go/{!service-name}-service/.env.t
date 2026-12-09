@@ -4,3 +4,4 @@ POSTGRES_USER=▶service-name◀-service
 POSTGRES_PASSWORD=▶service-name◀-service
 POSTGRES_DATABASE=▶service-name◀-service
 MIGRATIONS_DIR=./migrations
+HTTP_PORT=8080

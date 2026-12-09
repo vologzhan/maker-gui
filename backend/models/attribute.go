@@ -35,6 +35,10 @@ func (a *Attribute) PrimaryKey() bool { return a.node.ValueBool(attrPk) }
 func (a *Attribute) Entity() *Entity  { return a.entity }
 
 func (a *Attribute) Delete() error {
+	if err := a.entity.service.writable(); err != nil {
+		return err
+	}
+
 	err := a.node.Delete()
 	if err != nil {
 		return err
@@ -46,10 +50,18 @@ func (a *Attribute) Delete() error {
 }
 
 func (a *Attribute) Update(nameDb, typeDb, def, fkTable, fkType string, nullable, pk bool) error {
+	if err := a.entity.service.writable(); err != nil {
+		return err
+	}
+
 	return a.node.SetValues(newAttributeValues(nameDb, typeDb, def, fkTable, fkType, nullable, pk))
 }
 
 func NewAttribute(entity *Entity, id uuid.UUID, nameDb, typeDb, def, fkTable, fkType string, nullable, pk bool) (*Attribute, error) {
+	if err := entity.service.writable(); err != nil {
+		return nil, err
+	}
+
 	node, err := entity.node.CreateChild("attribute", id, newAttributeValues(nameDb, typeDb, def, fkTable, fkType, nullable, pk))
 	if err != nil {
 		return nil, err

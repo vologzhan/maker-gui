@@ -1,15 +1,41 @@
 package models
 
-import "github.com/vologzhan/maker"
+import (
+	"github.com/vologzhan/maker"
+	"github.com/vologzhan/maker-common/strcase"
+	"github.com/vologzhan/maker/template"
+)
+
+// TemplateSet — набор шаблонов и дерево исходников, прочитанное по нему.
+type TemplateSet struct {
+	Name     string
+	Template *template.Namespace
+	Node     *maker.Node
+	// Only — имя единственного сервиса набора; пусто — все сервисы в папке исходников
+	Only string
+	// SharedTypes — типы request/response всех контроллеров лежат в общих пакетах
+	// без префикса контроллера: имена endpoint должны быть уникальны в сервисе
+	SharedTypes bool
+	// ReadOnly — набор только для просмотра: сервисы в нём не изменяются
+	ReadOnly bool
+	// SrcDir — папка исходников, нужна, чтобы перечитать их
+	SrcDir string
+}
 
 type Root struct {
-	node     *maker.Node
+	set      TemplateSet
 	services []*Service
+	// onReload вызывается после того, как исходники перечитаны
+	onReload func()
 }
+
+func (r *Root) Name() string                  { return r.set.Name }
+func (r *Root) Template() *template.Namespace { return r.set.Template }
+func (r *Root) ReadOnly() bool                { return r.set.ReadOnly }
 
 func (r *Root) Services() ([]*Service, error) {
 	if r.services == nil {
-		nodes, err := r.node.Children("service")
+		nodes, err := r.set.Node.Children("service")
 		if err != nil {
 			return nil, err
 		}
@@ -17,13 +43,38 @@ func (r *Root) Services() ([]*Service, error) {
 		r.services = make([]*Service, 0, len(nodes))
 
 		for _, node := range nodes {
-			_ = newService(node, r, nil)
+			name := node.ValueString(serviceName)
+			if r.set.Only != "" && strcase.ToKebab(name) != strcase.ToKebab(r.set.Only) {
+				continue
+			}
+
+			_ = newService(node, r, nil, nil)
 		}
 	}
 
 	return r.services, nil
 }
 
-func NewRoot(node *maker.Node) *Root {
-	return &Root{node, nil}
+// Reload перечитывает исходники: прежние модели набора больше не действительны.
+func (r *Root) Reload() error {
+	node, err := maker.New(r.set.Template, r.set.SrcDir)
+	if err != nil {
+		return err
+	}
+
+	r.set.Node = node
+	r.services = nil
+
+	if r.onReload != nil {
+		r.onReload()
+	}
+
+	return nil
+}
+
+// OnReload задаёт функцию, вызываемую после того, как исходники перечитаны.
+func (r *Root) OnReload(f func()) { r.onReload = f }
+
+func NewRoot(set TemplateSet) *Root {
+	return &Root{set: set}
 }

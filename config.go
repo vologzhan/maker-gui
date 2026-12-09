@@ -15,3 +15,13 @@ func getSourceDir() (string, error) {
 
 	return filepath.Dir(filePath), nil
 }
+
+// defaultSelfDir — исходники maker-gui в папке maker-gui рядом с бинарником.
+func defaultSelfDir() (string, error) {
+	srcDir, err := getSourceDir()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(srcDir, "maker-gui"), nil
+}

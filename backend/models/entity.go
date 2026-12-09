@@ -48,6 +48,10 @@ func (e *Entity) MustAttributes() []*Attribute {
 }
 
 func (e *Entity) Delete() error {
+	if err := e.service.writable(); err != nil {
+		return err
+	}
+
 	err := e.node.Delete()
 	if err != nil {
 		return err
@@ -59,10 +63,18 @@ func (e *Entity) Delete() error {
 }
 
 func (e *Entity) Update(nameDb, namePlural string) error {
+	if err := e.service.writable(); err != nil {
+		return err
+	}
+
 	return e.node.SetValues(newEntityValues(nameDb, namePlural))
 }
 
 func NewEntity(service *Service, id uuid.UUID, nameDb, namePlural string) (*Entity, error) {
+	if err := service.writable(); err != nil {
+		return nil, err
+	}
+
 	node, err := service.node.CreateChild("entity", id, newEntityValues(nameDb, namePlural))
 	if err != nil {
 		return nil, err

@@ -13,6 +13,15 @@ type ServiceList struct {
 type Service struct {
 	Id   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
+	// Template — набор шаблонов, по которому прочитан сервис
+	Template    string `json:"template"`
+	Entities    bool   `json:"entities"`
+	Controllers bool   `json:"controllers"`
+	// RoutePaths — пути endpoint задаются отдельно от имён
+	RoutePaths bool `json:"route_paths"`
+	// SharedTypes — имена endpoint должны быть уникальны во всём сервисе
+	SharedTypes bool `json:"shared_types"`
+	ReadOnly    bool `json:"read_only"`
 }
 
 func NewServiceList(services []*models.Service) *ServiceList {
@@ -28,5 +37,11 @@ func newService(service *models.Service) Service {
 	return Service{
 		service.Id(),
 		strcase.ToKebab(service.Name()),
+		service.Root().Name(),
+		service.HasEntities(),
+		service.HasControllers(),
+		service.HasRoutePaths(),
+		service.SharedTypes(),
+		service.ReadOnly(),
 	}
 }

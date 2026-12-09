@@ -31,3 +31,7 @@ func Postgres() postgres.Config {
 func MigrationsDir() string {
 	return viper.GetString("MIGRATIONS_DIR")
 }
+
+func HttpPort() string {
+	return viper.GetString("HTTP_PORT")
+}

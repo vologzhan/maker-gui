@@ -14,7 +14,10 @@ type Create struct {
 }
 
 func (c *Create) Handle(ctx context.Context, req request.ServiceCreate) (*response.Success, error) {
-	root := c.rep.Root()
+	root, err := c.rep.Root(req.Template)
+	if err != nil {
+		return nil, err
+	}
 
 	service, err := models.NewService(root, req.Id, req.Name)
 	if err != nil {

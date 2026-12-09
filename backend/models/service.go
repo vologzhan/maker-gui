@@ -1,23 +1,70 @@
 package models
 
 import (
+	"errors"
+
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker"
+	"github.com/vologzhan/maker-common/strcase"
+	"github.com/vologzhan/maker/source"
 )
 
 const serviceName = "name"
 
 type Service struct {
-	node     *maker.Node
-	root     *Root
-	entities []*Entity
+	node        *maker.Node
+	root        *Root
+	entities    []*Entity
+	controllers []*Controller
 }
 
 func (s *Service) Id() uuid.UUID { return s.node.Id() }
 func (s *Service) Name() string  { return s.node.ValueString(serviceName) }
-func (s *Service) Flush() error  { return s.node.Flush() }
+
+// Flush записывает изменения. Если файл изменился вне maker-gui, ничего не
+// записывается, а исходники набора перечитываются.
+func (s *Service) Flush() error {
+	err := s.node.Flush()
+
+	var changed *source.ErrChangedOnDisk
+	if errors.As(err, &changed) {
+		if reloadErr := s.root.Reload(); reloadErr != nil {
+			return errors.Join(err, reloadErr)
+		}
+		return &ChangedOnDiskError{err}
+	}
+
+	return err
+}
+
+func (s *Service) Root() *Root { return s.root }
+
+// HasEntities — в шаблоне сервиса есть модели БД.
+func (s *Service) HasEntities() bool { return s.node.HasNamespace("entity") }
+
+// HasControllers — в шаблоне сервиса есть контроллеры.
+func (s *Service) HasControllers() bool { return s.node.HasNamespace("controller") }
+
+// HasRoutePaths — пути endpoint хранятся в коде отдельно от имён.
+func (s *Service) HasRoutePaths() bool {
+	ns := s.root.set.Template
+	for _, name := range []string{"service", "controller", "endpoint"} {
+		if ns = ns.Children[name]; ns == nil {
+			return false
+		}
+	}
+
+	return ns.Values[endpointPath]
+}
+
+// SharedTypes — имена endpoint должны быть уникальны во всём сервисе.
+func (s *Service) SharedTypes() bool { return s.root.set.SharedTypes }
 
 func (s *Service) Entities() ([]*Entity, error) {
+	if !s.HasEntities() {
+		return []*Entity{}, nil
+	}
+
 	if s.entities == nil {
 		nodes, err := s.node.Children("entity")
 		if err != nil {
@@ -34,24 +81,95 @@ func (s *Service) Entities() ([]*Entity, error) {
 	return s.entities, nil
 }
 
+func (s *Service) Controllers() ([]*Controller, error) {
+	if !s.HasControllers() {
+		return []*Controller{}, nil
+	}
+
+	if s.controllers == nil {
+		nodes, err := s.node.Children("controller")
+		if err != nil {
+			return nil, err
+		}
+
+		s.controllers = make([]*Controller, 0, len(nodes))
+
+		for _, node := range nodes {
+			_ = newController(node, s, nil)
+		}
+	}
+
+	return s.controllers, nil
+}
+
 func NewService(root *Root, id uuid.UUID, name string) (*Service, error) {
-	node, err := root.node.CreateChild("service", id, map[string]string{
+	if root.set.ReadOnly {
+		return nil, &ReadOnlyError{root.set.Name}
+	}
+
+	node, err := root.set.Node.CreateChild("service", id, map[string]string{
 		serviceName: name,
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	return newService(node, root, []*Entity{}), nil
+	return newService(node, root, []*Entity{}, []*Controller{}), nil
 }
 
-func newService(node *maker.Node, root *Root, entities []*Entity) *Service {
+func newService(node *maker.Node, root *Root, entities []*Entity, controllers []*Controller) *Service {
 	service := &Service{
 		node,
 		root,
 		entities,
+		controllers,
 	}
 	root.services = append(root.services, service)
 
 	return service
+}
+
+// FindController ищет контроллер по имени без учёта регистра записи (snake/kebab).
+func (s *Service) FindController(name string) (*Controller, error) {
+	controllers, err := s.Controllers()
+	if err != nil {
+		return nil, err
+	}
+
+	for _, c := range controllers {
+		if strcase.ToSnake(c.Name()) == strcase.ToSnake(name) {
+			return c, nil
+		}
+	}
+
+	return nil, nil
+}
+
+// FindEndpoint ищет endpoint по имени там, где имена должны быть уникальны:
+// во всём сервисе, если типы request/response лежат в общих пакетах без
+// префикса контроллера (SharedTypes), иначе — в контроллере in.
+func (s *Service) FindEndpoint(in *Controller, name string) (*Endpoint, error) {
+	controllers := []*Controller{in}
+	if s.SharedTypes() {
+		var err error
+		controllers, err = s.Controllers()
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	for _, c := range controllers {
+		endpoints, err := c.Endpoints()
+		if err != nil {
+			return nil, err
+		}
+
+		for _, e := range endpoints {
+			if strcase.ToSnake(e.Name()) == strcase.ToSnake(name) {
+				return e, nil
+			}
+		}
+	}
+
+	return nil, nil
 }

@@ -24,6 +24,19 @@ Run the binary:
 
 Open in a browser: http://localhost:1551
 
+The port can be changed with the `PORT` environment variable: `PORT=8080 ./maker_app`
+
+### Template sets
+
+- `templates/go` — services in the projects folder (`<name>-service`).
+- `templates/maker` — maker-gui itself: its `backend/controller`, `backend/request` and `backend/response`
+  are shown in the UI as the `maker-gui` service. The sources are looked up in `MAKER_GUI_DIR`
+  (by default the current folder in dev mode and `maker-gui` next to the binary otherwise).
+  They are read-only unless maker-gui is started with `MAKER_SELF_EDIT=1`.
+
+maker-gui refuses to overwrite a file that was changed on disk after it had been read: the change is not
+written and the sources are reloaded. After editing code in an editor press «↻ Перечитать».
+
 # Run dev
 
 Projects will be searched in path `../`

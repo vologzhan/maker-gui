@@ -2,14 +2,16 @@ package main
 
 import (
 	"embed"
-	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 	"github.com/vologzhan/maker"
 	"github.com/vologzhan/maker-gui/backend/controller"
+	"github.com/vologzhan/maker-gui/backend/models"
 	"github.com/vologzhan/maker/template"
 )
 
@@ -18,6 +20,11 @@ var frontendFs embed.FS
 
 //go:embed all:templates/*
 var templateFs embed.FS
+
+const (
+	templateDirGo    = "templates/go"
+	templateDirMaker = "templates/maker"
+)
 
 func main() {
 	server := newServer()
@@ -29,9 +36,12 @@ func main() {
 
 	newFrontend(server)
 
-	port := 1551
+	port := "1551"
+	if p := os.Getenv("PORT"); p != "" {
+		port = p
+	}
 
-	err = server.Start(fmt.Sprintf(":%d", port))
+	err = server.Start(":" + port)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -43,14 +53,69 @@ func newBackend(server *echo.Echo) error {
 		return err
 	}
 
-	mak, err := newMaker(srcDir)
+	goSet, err := newTemplateSet("go", templateDirGo, srcDir)
 	if err != nil {
 		return err
 	}
+	goSet.SharedTypes = true
 
-	controller.New(server, mak)
+	sets := []models.TemplateSet{goSet}
+
+	// сам maker-gui: его контроллеры читаются по шаблонам templates/maker
+	selfDir, ok := getSelfDir()
+	if ok {
+		makerSet, err := newTemplateSet("maker", templateDirMaker, filepath.Dir(selfDir))
+		if err != nil {
+			return err
+		}
+		makerSet.Only = filepath.Base(selfDir)
+		makerSet.ReadOnly = os.Getenv("MAKER_SELF_EDIT") == ""
+
+		sets = append(sets, makerSet)
+	} else {
+		log.Printf("maker-gui sources not found: set MAKER_GUI_DIR to view them")
+	}
+
+	controller.New(server, sets...)
 
 	return nil
+}
+
+func newTemplateSet(name, templateDir, srcDir string) (models.TemplateSet, error) {
+	tpl, err := template.New(templateFs, templateDir)
+	if err != nil {
+		return models.TemplateSet{}, err
+	}
+
+	mak, err := maker.New(tpl, srcDir)
+	if err != nil {
+		return models.TemplateSet{}, err
+	}
+
+	return models.TemplateSet{Name: name, Template: tpl, Node: mak, SrcDir: srcDir}, nil
+}
+
+// getSelfDir — папка исходников maker-gui: MAKER_GUI_DIR или папка по умолчанию,
+// если в ней есть backend/controller.
+func getSelfDir() (string, bool) {
+	dir := os.Getenv("MAKER_GUI_DIR")
+	if dir == "" {
+		var err error
+		if dir, err = defaultSelfDir(); err != nil {
+			return "", false
+		}
+	}
+
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return "", false
+	}
+
+	if info, err := os.Stat(filepath.Join(dir, "backend", "controller")); err != nil || !info.IsDir() {
+		return "", false
+	}
+
+	return dir, true
 }
 
 func newFrontend(server *echo.Echo) {
@@ -60,20 +125,6 @@ func newFrontend(server *echo.Echo) {
 	server.GET("/*", func(ctx echo.Context) error {
 		return fileServer(ctx)
 	})
-}
-
-func newMaker(srcDir string) (*maker.Node, error) {
-	tpl, err := template.New(templateFs, "templates/go")
-	if err != nil {
-		return nil, err
-	}
-
-	node, err := maker.New(tpl, srcDir)
-	if err != nil {
-		return nil, err
-	}
-
-	return node, nil
 }
 
 func newServer() *echo.Echo {
