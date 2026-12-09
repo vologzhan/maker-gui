@@ -3,6 +3,7 @@ package attribute
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/vologzhan/maker-gui/backend/models"
 	"github.com/vologzhan/maker-gui/backend/repository"
 	"github.com/vologzhan/maker-gui/backend/request"
@@ -10,29 +11,34 @@ import (
 )
 
 type Create struct {
-	repository *repository.Repository
+	rep *repository.Repository
 }
 
-func (c *Create) Handle(ctx context.Context, req request.AttributeCreate) (*response.Success, error) {
-	entity, err := c.repository.Entity(req.EntityId)
-	if err != nil {
+func (c *Create) Handle(ctx context.Context, req request.AttributeCreate) (*response.AttributeCreate, error) {
+	values := models.AttributeValues{
+		NameDb:     req.NameDb,
+		TypeDb:     req.TypeDb,
+		Default:    req.Default,
+		FkTable:    req.FkTable,
+		FkType:     req.FkType,
+		Nullable:   req.Nullable,
+		PrimaryKey: req.PrimaryKey,
+	}
+
+	if err := put(c.rep, req.EntityId, req.Id, values); err != nil {
 		return nil, err
 	}
 
-	attr, err := models.NewAttribute(entity, req.Id, req.NameDb, req.TypeDb, req.Default, req.FkTable, req.FkType, req.Nullable, req.PrimaryKey)
-	if err != nil {
-		return nil, err
+	return &response.AttributeCreate{}, nil
+}
+
+// put создаёт или изменяет колонку; пока не заполнены обязательные значения,
+// колонка — черновик в памяти, иначе изменения пишутся на диск.
+func put(rep *repository.Repository, entityId, id uuid.UUID, values models.AttributeValues) error {
+	attr, err := rep.PutAttribute(entityId, id, values)
+	if err != nil || attr == nil {
+		return err
 	}
 
-	c.repository.CreateAttribute(attr)
-
-	service := entity.Service()
-
-	// todo sql
-
-	if err := service.Flush(); err != nil {
-		return nil, err
-	}
-
-	return response.NewSuccess(), nil
+	return attr.Entity().Service().Flush()
 }

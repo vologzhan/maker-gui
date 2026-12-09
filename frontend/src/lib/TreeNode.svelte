@@ -1,0 +1,119 @@
+<script lang="ts">
+  import { icons } from './icons'
+  import InlineRename from './InlineRename.svelte'
+  import type { TreeService } from '../api/response/tree'
+  import type { TreeNode } from './tree'
+
+  let {
+    node,
+    depth,
+    expanded,
+    selected,
+    renaming,
+    onselect,
+    ontoggle,
+    oncontext,
+    onrename,
+    oncancelrename,
+  }: {
+    node: TreeNode
+    depth: number
+    expanded: boolean
+    selected: boolean
+    renaming: boolean
+    onselect: (node: TreeNode) => void
+    ontoggle: (node: TreeNode) => void
+    oncontext: (node: TreeNode, event: MouseEvent) => void
+    onrename: (node: TreeNode, name: string) => void
+    oncancelrename: () => void
+  } = $props()
+
+  const template = $derived(node.kind === 'service' ? (node.data as TreeService).template : null)
+  const hasChildren = $derived(node.children.length > 0)
+</script>
+
+<div
+  class="row"
+  class:selected
+  style:padding-left="{depth * 14 + 4}px"
+  role="treeitem"
+  tabindex="-1"
+  aria-selected={selected}
+  aria-expanded={hasChildren ? expanded : undefined}
+  oncontextmenu={(e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    oncontext(node, e)
+  }}
+>
+  {#if hasChildren}
+    <button class="chevron" class:open={expanded} aria-label={expanded ? 'Свернуть' : 'Раскрыть'} onclick={() => ontoggle(node)}>
+      <svg viewBox="0 0 16 16" width="12" height="12"><path d={icons.chevron} fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+    </button>
+  {:else}
+    <span class="chevron-gap"></span>
+  {/if}
+  {#if renaming}
+    <InlineRename value={node.name} onsubmit={(name) => onrename(node, name)} oncancel={oncancelrename} />
+  {:else}
+    <button class="label" onclick={() => onselect(node)}>
+      <span class="name" class:draft={node.draft}>{node.name}</span>
+      {#if template}<span class="badge">{template}</span>{/if}
+      {#if node.draft}<span class="draft-mark" title="Черновик: не заполнено {node.missing.join(', ')}">черновик</span>{/if}
+    </button>
+  {/if}
+</div>
+
+<style>
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 24px;
+    white-space: nowrap;
+  }
+  .row.selected {
+    background: var(--selected, #dbe7ff);
+  }
+  .chevron,
+  .chevron-gap {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border: none;
+    background: none;
+    padding: 0;
+  }
+  .chevron svg {
+    transition: transform 0.1s;
+  }
+  .chevron.open svg {
+    transform: rotate(90deg);
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    background: none;
+    padding: 2px 4px;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+  }
+  .draft {
+    font-style: italic;
+    opacity: 0.7;
+  }
+  .badge {
+    font-size: 11px;
+    padding: 0 5px;
+    border-radius: 3px;
+    background: var(--badge, #eee);
+  }
+  .draft-mark {
+    font-size: 11px;
+    color: var(--warn, #b26a00);
+  }
+</style>

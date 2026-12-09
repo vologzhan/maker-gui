@@ -3,33 +3,31 @@ package attribute
 import (
 	"context"
 
+	"github.com/google/uuid"
+	"github.com/vologzhan/maker-gui/backend/models"
 	"github.com/vologzhan/maker-gui/backend/repository"
 	"github.com/vologzhan/maker-gui/backend/request"
 	"github.com/vologzhan/maker-gui/backend/response"
 )
 
 type Update struct {
-	repository *repository.Repository
+	rep *repository.Repository
 }
 
-func (c *Update) Handle(ctx context.Context, req request.AttributeUpdate) (*response.Success, error) {
-	attr, err := c.repository.Attribute(req.Id)
-	if err != nil {
+func (c *Update) Handle(ctx context.Context, req request.AttributeUpdate) (*response.AttributeUpdate, error) {
+	values := models.AttributeValues{
+		NameDb:     req.NameDb,
+		TypeDb:     req.TypeDb,
+		Default:    req.Default,
+		FkTable:    req.FkTable,
+		FkType:     req.FkType,
+		Nullable:   req.Nullable,
+		PrimaryKey: req.PrimaryKey,
+	}
+
+	if err := put(c.rep, uuid.Nil, req.Id, values); err != nil {
 		return nil, err
 	}
 
-	err = attr.Update(req.NameDb, req.TypeDb, req.Default, req.FkTable, req.FkType, req.Nullable, req.PrimaryKey)
-	if err != nil {
-		return nil, err
-	}
-
-	service := attr.Entity().Service()
-
-	// todo sql
-
-	if err := service.Flush(); err != nil {
-		return nil, err
-	}
-
-	return response.NewSuccess(), nil
+	return &response.AttributeUpdate{}, nil
 }

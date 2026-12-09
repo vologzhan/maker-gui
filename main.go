@@ -69,7 +69,6 @@ func newBackend(server *echo.Echo) error {
 			return err
 		}
 		makerSet.Only = filepath.Base(selfDir)
-		makerSet.ReadOnly = os.Getenv("MAKER_SELF_EDIT") == ""
 
 		sets = append(sets, makerSet)
 	} else {

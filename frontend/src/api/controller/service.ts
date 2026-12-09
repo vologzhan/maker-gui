@@ -1,0 +1,10 @@
+import { call } from '../http'
+import type * as request from '../request/service'
+import type * as response from '../response/service'
+
+export const service = {
+  create: (req: request.ServiceCreate) => call<response.ServiceCreate>('Post', '/api/service' + '', req),
+  update: (req: request.ServiceUpdate) => call<response.ServiceUpdate>('Put', '/api/service' + '/:id', req),
+  delete: (req: request.ServiceDelete) => call<response.ServiceDelete>('Delete', '/api/service' + '/:id', req),
+  reload: (req: request.ServiceReload) => call<response.ServiceReload>('Post', '/api/service' + '/reload', req),
+}

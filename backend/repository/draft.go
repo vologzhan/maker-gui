@@ -1,0 +1,282 @@
+package repository
+
+import (
+	"fmt"
+	"net/http"
+	"slices"
+
+	"github.com/google/uuid"
+	"github.com/labstack/echo/v4"
+	"github.com/vologzhan/maker-gui/backend/models"
+)
+
+// Draft — сущность, у которой не заполнены обязательные поля: живёт только
+// в памяти (FAQ 13, 28), хранит id, id родителя и последние значения.
+type Draft[V models.DraftValues] struct {
+	Id       uuid.UUID
+	ParentId uuid.UUID
+	Values   V
+}
+
+// drafts — черновики одного вида в порядке создания.
+type drafts[V models.DraftValues] struct {
+	items []*Draft[V]
+}
+
+func (d *drafts[V]) find(id uuid.UUID) *Draft[V] {
+	for _, item := range d.items {
+		if item.Id == id {
+			return item
+		}
+	}
+	return nil
+}
+
+func (d *drafts[V]) save(id, parentId uuid.UUID, values V) {
+	if item := d.find(id); item != nil {
+		item.Values = values
+		return
+	}
+	d.items = append(d.items, &Draft[V]{id, parentId, values})
+}
+
+func (d *drafts[V]) remove(id uuid.UUID) bool {
+	n := len(d.items)
+	d.items = slices.DeleteFunc(d.items, func(item *Draft[V]) bool { return item.Id == id })
+	return len(d.items) != n
+}
+
+// children — черновики родителя в порядке создания.
+func (d *drafts[V]) children(parentId uuid.UUID) []*Draft[V] {
+	var out []*Draft[V]
+	for _, item := range d.items {
+		if item.ParentId == parentId {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+// keepParents отбрасывает черновики, чей родитель исчез.
+func (d *drafts[V]) keepParents(alive map[uuid.UUID]bool) {
+	d.items = slices.DeleteFunc(d.items, func(item *Draft[V]) bool { return !alive[item.ParentId] })
+}
+
+func (r *Repository) AttributeDraft(id uuid.UUID) *Draft[models.AttributeValues] {
+	return r.attrDrafts.find(id)
+}
+
+func (r *Repository) EndpointDraft(id uuid.UUID) *Draft[models.EndpointValues] {
+	return r.endpointDrafts.find(id)
+}
+
+func (r *Repository) FieldDraft(id uuid.UUID) *Draft[models.FieldValues] {
+	return r.fieldDrafts.find(id)
+}
+
+// DeleteDraft удаляет черновик любого вида; false — черновика с таким id нет.
+func (r *Repository) DeleteDraft(id uuid.UUID) bool {
+	return r.attrDrafts.remove(id) || r.endpointDrafts.remove(id) || r.fieldDrafts.remove(id)
+}
+
+// requiredError — у настоящего узла нельзя очистить обязательные поля.
+func requiredError(missing []string) error {
+	return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("%v: required", missing))
+}
+
+// PutAttribute создаёт (parentId — id таблицы) или изменяет (parentId == uuid.Nil)
+// колонку. Пока не заполнены обязательные поля, колонка — черновик и результат nil;
+// когда заполнены — создаётся колонка с тем же id (записать на диск — Flush сервиса).
+func (r *Repository) PutAttribute(parentId, id uuid.UUID, v models.AttributeValues) (*models.Attribute, error) {
+	if attr, ok := r.attributes[id]; ok {
+		if m := v.Missing(); len(m) > 0 {
+			return nil, requiredError(m)
+		}
+		if err := r.checkAttributeNameFree(attr.Entity(), id, v.NameDb); err != nil {
+			return nil, err
+		}
+		return attr, attr.Update(v.NameDb, v.TypeDb, v.Default, v.FkTable, v.FkType, v.Nullable, v.PrimaryKey)
+	}
+
+	parentId, err := draftParent(r.attrDrafts.find(id), parentId)
+	if err != nil {
+		return nil, err
+	}
+	entity, err := r.Entity(parentId)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := r.checkAttributeNameFree(entity, id, v.NameDb); err != nil {
+		return nil, err
+	}
+
+	if len(v.Missing()) > 0 {
+		r.attrDrafts.save(id, parentId, v)
+		return nil, nil
+	}
+
+	attr, err := models.NewAttribute(entity, id, v.NameDb, v.TypeDb, v.Default, v.FkTable, v.FkType, v.Nullable, v.PrimaryKey)
+	if err != nil {
+		return nil, err
+	}
+	r.attrDrafts.remove(id)
+	r.CreateAttribute(attr)
+
+	return attr, nil
+}
+
+// PutEndpoint — как PutAttribute, родитель — контроллер.
+func (r *Repository) PutEndpoint(parentId, id uuid.UUID, v models.EndpointValues) (*models.Endpoint, error) {
+	if e, ok := r.endpoints[id]; ok {
+		if m := v.Missing(); len(m) > 0 {
+			return nil, requiredError(m)
+		}
+		if err := e.Update(v.Name, v.Method, v.Path); err != nil {
+			return nil, err
+		}
+		// path-поля могли появиться или исчезнуть
+		return e, r.resyncFields(e)
+	}
+
+	draft := r.endpointDrafts.find(id)
+	if draft != nil {
+		v.Path = models.FollowEndpointPath(draft.Values.Name, draft.Values.Path, v.Name, v.Path)
+	}
+	parentId, err := draftParent(draft, parentId)
+	if err != nil {
+		return nil, err
+	}
+	controller, err := r.Controller(parentId)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(v.Missing()) > 0 {
+		r.endpointDrafts.save(id, parentId, v)
+		return nil, nil
+	}
+
+	e, err := models.NewEndpoint(controller, id, v.Name, v.Method, v.Path)
+	if err != nil {
+		return nil, err
+	}
+	r.endpointDrafts.remove(id)
+	r.CreateEndpoint(e)
+
+	return e, r.resyncFields(e)
+}
+
+// PutField — как PutAttribute, родитель — endpoint (part request/response) или
+// DTO-тип (part dto). При изменении часть берётся из существующего поля.
+func (r *Repository) PutField(parentId, id uuid.UUID, v models.FieldValues) (*models.Field, error) {
+	if f, ok := r.fields[id]; ok {
+		v.Part = f.Part()
+		if m := v.Missing(); len(m) > 0 {
+			return nil, requiredError(m)
+		}
+		return f, f.Update(v.Name, v.Type, v.Source)
+	}
+
+	draft := r.fieldDrafts.find(id)
+	if draft != nil {
+		v.Part = draft.Values.Part
+	}
+	parentId, err := draftParent(draft, parentId)
+	if err != nil {
+		return nil, err
+	}
+
+	create, err := r.fieldCreator(parentId, v.Part)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(v.Missing()) > 0 {
+		r.fieldDrafts.save(id, parentId, v)
+		return nil, nil
+	}
+
+	f, err := create(id, v)
+	if err != nil {
+		return nil, err
+	}
+	r.fieldDrafts.remove(id)
+	r.CreateField(f)
+
+	return f, nil
+}
+
+// fieldCreator — функция создания поля у родителя; ошибка, если родителя нет
+// или часть ему не подходит.
+func (r *Repository) fieldCreator(parentId uuid.UUID, part models.Part) (func(uuid.UUID, models.FieldValues) (*models.Field, error), error) {
+	if part == models.PartDto {
+		dto, err := r.Dto(parentId)
+		if err != nil {
+			return nil, err
+		}
+		return func(id uuid.UUID, v models.FieldValues) (*models.Field, error) {
+			return models.NewDtoField(dto, id, v.Name, v.Type)
+		}, nil
+	}
+
+	e, err := r.Endpoint(parentId)
+	if err != nil {
+		return nil, err
+	}
+	return func(id uuid.UUID, v models.FieldValues) (*models.Field, error) {
+		return models.NewEndpointField(e, v.Part, id, v.Name, v.Type, v.Source)
+	}, nil
+}
+
+// draftParent — родитель черновика: при изменении — из черновика, при создании — из запроса.
+func draftParent[V models.DraftValues](draft *Draft[V], parentId uuid.UUID) (uuid.UUID, error) {
+	if draft != nil {
+		return draft.ParentId, nil
+	}
+	if parentId == uuid.Nil {
+		return uuid.Nil, echo.NewHTTPError(http.StatusNotFound, "node not found")
+	}
+	return parentId, nil
+}
+
+// resyncFields заново регистрирует поля endpoint: синхронизация с path
+// создаёт и удаляет path-поля.
+func (r *Repository) resyncFields(e *models.Endpoint) error {
+	for id, f := range r.fields {
+		if f.Endpoint() == e {
+			delete(r.fields, id)
+		}
+	}
+
+	for _, list := range []func() ([]*models.Field, error){e.Request, e.Response} {
+		fields, err := list()
+		if err != nil {
+			return err
+		}
+		for _, f := range fields {
+			r.CreateField(f)
+		}
+	}
+
+	return nil
+}
+
+// EndpointDrafts — черновики endpoint контроллера в порядке создания.
+func (r *Repository) EndpointDrafts(controllerId uuid.UUID) []*Draft[models.EndpointValues] {
+	return r.endpointDrafts.children(controllerId)
+}
+
+// checkAttributeNameFree — имя колонки не занято колонкой или другим черновиком таблицы.
+func (r *Repository) checkAttributeNameFree(entity *models.Entity, id uuid.UUID, nameDb string) error {
+	if err := entity.CheckAttributeNameFree(nameDb, id); err != nil {
+		return err
+	}
+	for _, d := range r.attrDrafts.children(entity.Id()) {
+		if d.Id != id && d.Values.NameDb == nameDb {
+			return models.AttributeNameTaken(nameDb, entity.Name())
+		}
+	}
+
+	return nil
+}

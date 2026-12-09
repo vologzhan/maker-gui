@@ -1,92 +1,137 @@
 <script lang="ts">
-  import Tree from './Tree.svelte'
-  import PathName from './PathName.svelte'
-  import type { FileEntry } from './render'
+  import { treeStore } from './state.svelte'
+  import { navigate, visibleNodes, type NavKey } from './keys'
+  import { menuItems, renameNode, deleteNode, runCreate, type MenuItem } from './actions'
+  import { countRemoved, type TreeNode } from './tree'
+  import TreeNodeRow from './TreeNode.svelte'
+  import ContextMenu from './ContextMenu.svelte'
+  import ConfirmDialog from './ConfirmDialog.svelte'
 
-  let {
-    items,
-    selected,
-    onselect,
-    depth = 0,
-  }: {
-    items: FileEntry[]
-    selected: string | null
-    onselect: (path: string) => void
-    depth?: number
-  } = $props()
+  type Menu = { x: number; y: number; items: MenuItem[] }
+  type Confirm = { node: TreeNode; count: number }
 
-  // свёрнутые директории; по умолчанию всё раскрыто
-  let collapsed = $state<Record<string, boolean>>({})
+  let menu = $state<Menu | null>(null)
+  let renamingKey = $state<string | null>(null)
+  let confirm = $state<Confirm | null>(null)
+
+  const isExpanded = (n: TreeNode) => treeStore.isExpanded(n)
+  const visible = $derived(visibleNodes(treeStore.roots, isExpanded))
+
+  const depthOf = (n: TreeNode) => n.path.length - 1
+
+  function apply(key: NavKey) {
+    const action = navigate(treeStore.roots, treeStore.selected, key, isExpanded)
+    if (!action) return
+    if (action.type === 'select') treeStore.select(action.node)
+    else treeStore.toggle(action.node)
+  }
+
+  function askDelete(node: TreeNode) {
+    confirm = { node, count: countRemoved(node) }
+  }
+
+  function startRename(node: TreeNode) {
+    renamingKey = node.key
+  }
+
+  function pick(item: MenuItem) {
+    menu = null
+    if (item.op === 'rename') startRename(item.node)
+    else if (item.op === 'delete') askDelete(item.node)
+    else if (item.op === 'create' || item.op === 'createService') void runCreate(item)
+  }
+
+  function openMenu(node: TreeNode | null, event: MouseEvent) {
+    const items = menuItems(node, treeStore.templates)
+    menu = items.length > 0 ? { x: event.clientX, y: event.clientY, items } : null
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    // пока идёт переименование, клавиши относятся к полю ввода
+    if (renamingKey !== null) return
+    const keys: string[] = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
+    if (keys.includes(event.key)) {
+      event.preventDefault()
+      apply(event.key as NavKey)
+      return
+    }
+    const selected = treeStore.selected
+    if (!selected) return
+    const items = menuItems(selected, treeStore.templates)
+    if (event.key === 'F2' && items.some((i) => i.op === 'rename')) {
+      event.preventDefault()
+      startRename(selected)
+    } else if (event.key === 'Delete' && items.some((i) => i.op === 'delete')) {
+      event.preventDefault()
+      askDelete(selected)
+    }
+  }
+
+  function commitRename(node: TreeNode, name: string) {
+    renamingKey = null
+    void renameNode(node, name)
+  }
+
+  function commitDelete() {
+    if (!confirm) return
+    const node = confirm.node
+    confirm = null
+    void deleteNode(node)
+  }
 </script>
 
-<ul class="tree">
-  {#each items as item (item.path)}
-    <li>
-      {#if item.isDir}
-        <button
-          class="row dir"
-          style:padding-left="{depth * 14 + 8}px"
-          onclick={() => (collapsed[item.path] = !collapsed[item.path])}
-          title={item.path}
-        >
-          <span class="chevron" class:closed={collapsed[item.path]}>▾</span>
-          <PathName name={item.name} />
-        </button>
-        {#if !collapsed[item.path] && item.children.length}
-          <Tree items={item.children} {selected} {onselect} depth={depth + 1} />
-        {/if}
-      {:else}
-        <button
-          class="row file"
-          class:active={selected === item.path}
-          style:padding-left="{depth * 14 + 22}px"
-          onclick={() => onselect(item.path)}
-          title={item.path}
-        >
-          <PathName name={item.name} />
-        </button>
-      {/if}
-    </li>
+<div
+  class="tree"
+  role="tree"
+  tabindex="0"
+  {onkeydown}
+  oncontextmenu={(e) => {
+    e.preventDefault()
+    openMenu(null, e)
+  }}
+>
+  {#each visible as node (node.key)}
+    <TreeNodeRow
+      {node}
+      depth={depthOf(node)}
+      expanded={treeStore.isExpanded(node)}
+      selected={treeStore.selected?.key === node.key}
+      renaming={renamingKey === node.key}
+      onselect={(n) => treeStore.select(n)}
+      ontoggle={(n) => treeStore.toggle(n)}
+      oncontext={(n, e) => {
+        treeStore.select(n)
+        openMenu(n, e)
+      }}
+      onrename={commitRename}
+      oncancelrename={() => (renamingKey = null)}
+    />
   {/each}
-</ul>
+</div>
+
+{#if menu}
+  <ContextMenu x={menu.x} y={menu.y} items={menu.items} onpick={pick} onclose={() => (menu = null)} />
+{/if}
+
+{#if confirm}
+  {@const target = confirm.node}
+  <ConfirmDialog
+    title={`Удалить «${target.name}»?`}
+    text={confirm.count > 0 ? `Вместе с ним будет удалено элементов: ${confirm.count}.` : 'Элемент будет удалён.'}
+    requireName={target.kind === 'service' ? target.name : null}
+    confirmLabel="Удалить"
+    onconfirm={commitDelete}
+    oncancel={() => (confirm = null)}
+  />
+{/if}
 
 <style>
   .tree {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+    padding: 8px 4px;
+    outline: none;
+    font-size: 14px;
   }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    width: 100%;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    padding-top: 3px;
-    padding-bottom: 3px;
-    padding-right: 8px;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .row:hover {
-    background: var(--bg-hover);
-  }
-  .row.active {
-    background: var(--bg-active);
-  }
-  .dir {
-    color: var(--fg-muted);
-  }
-  .chevron {
-    display: inline-block;
-    width: 10px;
-    transition: transform 0.1s;
-  }
-  .chevron.closed {
-    transform: rotate(-90deg);
+  .tree:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--accent, #4a7bd0);
   }
 </style>

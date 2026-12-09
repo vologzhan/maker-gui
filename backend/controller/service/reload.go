@@ -12,10 +12,10 @@ type Reload struct {
 	rep *repository.Repository
 }
 
-func (c *Reload) Handle(ctx context.Context, req request.ServiceReload) (*response.Success, error) {
+func (c *Reload) Handle(ctx context.Context, req request.ServiceReload) (*response.ServiceReload, error) {
 	if err := c.rep.Reload(); err != nil {
 		return nil, err
 	}
 
-	return response.NewSuccess(), nil
+	return &response.ServiceReload{}, nil
 }

@@ -1,0 +1,116 @@
+<script lang="ts">
+  import { untrack } from 'svelte'
+  import { adoptIncoming, autosave, commitPolicy, type FieldKind } from '../autosave'
+  import { reportSaveError } from '../actions'
+
+  type Value = string | boolean
+
+  let {
+    label,
+    kind = 'text',
+    value,
+    options = [],
+    missing = false,
+    disabled = false,
+    onsave,
+  }: {
+    label: string
+    kind?: FieldKind
+    value: Value
+    options?: string[]
+    missing?: boolean
+    disabled?: boolean
+    onsave: (value: Value) => Promise<unknown>
+  } = $props()
+
+  let local = $state<Value>(untrack(() => value))
+  let saved = $state<Value>(untrack(() => value))
+  let error = $state<string | null>(null)
+
+  // Значение пришло извне (перечитано дерево, в том числе после 409) — см. adoptIncoming.
+  $effect(() => {
+    const adopted = adoptIncoming(untrack(() => saved), value)
+    if (adopted) {
+      local = adopted.value
+      saved = adopted.value
+      error = null
+    }
+  })
+
+  async function commit(next: Value, event: 'blur' | 'change') {
+    if (commitPolicy(kind) !== event) return
+    local = next
+    const outcome = await autosave(saved, next, onsave, reportSaveError)
+    saved = outcome.saved
+    error = outcome.error
+  }
+</script>
+
+<label class="field" class:missing class:invalid={error !== null}>
+  <span class="title">
+    {label}
+    {#if missing}<span class="required">не заполнено</span>{/if}
+  </span>
+  {#if kind === 'checkbox'}
+    <input
+      type="checkbox"
+      checked={local as boolean}
+      {disabled}
+      onchange={(e) => commit(e.currentTarget.checked, 'change')}
+    />
+  {:else if kind === 'select'}
+    <select {disabled} value={local} onchange={(e) => commit(e.currentTarget.value, 'change')}>
+      {#each options as option (option)}
+        <option value={option}>{option || '—'}</option>
+      {/each}
+    </select>
+  {:else}
+    <input
+      type="text"
+      value={local}
+      {disabled}
+      oninput={(e) => (local = e.currentTarget.value)}
+      onblur={(e) => commit(e.currentTarget.value, 'blur')}
+      onkeydown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+      }}
+    />
+  {/if}
+  {#if error}<span class="error">{error}</span>{/if}
+</label>
+
+<style>
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+  .title {
+    color: #4a5263;
+  }
+  .required {
+    margin-left: 6px;
+    font-size: 11px;
+    color: var(--warn, #b26a00);
+  }
+  input[type='text'],
+  select {
+    font: inherit;
+    padding: 4px 6px;
+    max-width: 360px;
+  }
+  .missing input[type='text'],
+  .missing select {
+    background: #fff4e0;
+    border-color: var(--warn, #b26a00);
+  }
+  .invalid input[type='text'] {
+    border-color: #a12020;
+    background: #fdecec;
+  }
+  .error {
+    color: #a12020;
+  }
+</style>

@@ -9,29 +9,24 @@ import (
 )
 
 type Delete struct {
-	repository *repository.Repository
+	rep *repository.Repository
 }
 
-func (c *Delete) Handle(ctx context.Context, req request.EntityDelete) (*response.Success, error) {
-	entity, err := c.repository.Entity(req.Id)
+func (c *Delete) Handle(ctx context.Context, req request.EntityDelete) (*response.EntityDelete, error) {
+	entity, err := c.rep.Entity(req.Id)
 	if err != nil {
 		return nil, err
 	}
 
-	err = entity.Delete()
-	if err != nil {
+	if err := entity.Delete(); err != nil {
 		return nil, err
 	}
 
-	c.repository.DeleteEntity(entity)
+	c.rep.DeleteEntity(entity)
 
-	service := entity.Service()
-
-	// todo sql
-
-	if err := service.Flush(); err != nil {
+	if err := entity.Service().Flush(); err != nil {
 		return nil, err
 	}
 
-	return response.NewSuccess(), nil
+	return &response.EntityDelete{}, nil
 }

@@ -12,7 +12,7 @@ type Update struct {
 	rep *repository.Repository
 }
 
-func (c *Update) Handle(ctx context.Context, req request.ControllerUpdate) (*response.Success, error) {
+func (c *Update) Handle(ctx context.Context, req request.ControllerUpdate) (*response.ControllerUpdate, error) {
 	controller, err := c.rep.Controller(req.Id)
 	if err != nil {
 		return nil, err
@@ -24,7 +24,7 @@ func (c *Update) Handle(ctx context.Context, req request.ControllerUpdate) (*res
 		return nil, err
 	}
 
-	if err := controller.Update(req.Name); err != nil {
+	if err := controller.Update(req.Name, req.Path); err != nil {
 		return nil, err
 	}
 
@@ -32,5 +32,5 @@ func (c *Update) Handle(ctx context.Context, req request.ControllerUpdate) (*res
 		return nil, err
 	}
 
-	return response.NewSuccess(), nil
+	return &response.ControllerUpdate{}, nil
 }

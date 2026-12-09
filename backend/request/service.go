@@ -3,15 +3,18 @@ package request
 import "github.com/google/uuid"
 
 type ServiceCreate struct {
-	// Template — набор шаблонов; пусто — основной
-	Template string    `json:"template"`
 	Id       uuid.UUID `json:"id"`
 	Name     string    `json:"name"`
+	Template string    `json:"template"`
 }
 
-func (r ServiceCreate) Validate() error { return validateName("name", r.Name) }
+type ServiceUpdate struct {
+	Id   uuid.UUID `param:"id"`
+	Name string    `json:"name"`
+}
 
-type ServiceList struct {
+type ServiceDelete struct {
+	Id uuid.UUID `param:"id"`
 }
 
 type ServiceReload struct {

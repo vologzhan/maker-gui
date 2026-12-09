@@ -7,7 +7,11 @@ Read about the [template syntax](https://github.com/vologzhan/maker)
 
 ## 2. Build `maker_app` binary file
 
+`frontend/dist` is not stored in git: build the frontend first, then the binary (it embeds `frontend/dist`).
+
 ```sh
+make npm-install
+make build-front
 make build
 ```
 
@@ -29,10 +33,10 @@ The port can be changed with the `PORT` environment variable: `PORT=8080 ./maker
 ### Template sets
 
 - `templates/go` — services in the projects folder (`<name>-service`).
-- `templates/maker` — maker-gui itself: its `backend/controller`, `backend/request` and `backend/response`
-  are shown in the UI as the `maker-gui` service. The sources are looked up in `MAKER_GUI_DIR`
+- `templates/maker` — maker-gui itself: its `backend/controller`, `backend/request`, `backend/response`
+  and the API client in `frontend/src/api` are shown in the UI as the `maker-gui` service.
+  This service can't be created, renamed or deleted. The sources are looked up in `MAKER_GUI_DIR`
   (by default the current folder in dev mode and `maker-gui` next to the binary otherwise).
-  They are read-only unless maker-gui is started with `MAKER_SELF_EDIT=1`.
 
 maker-gui refuses to overwrite a file that was changed on disk after it had been read: the change is not
 written and the sources are reloaded. After editing code in an editor press «↻ Перечитать».
@@ -41,8 +45,26 @@ written and the sources are reloaded. After editing code in an editor press «�
 
 Projects will be searched in path `../`
 
-Clone this repository to directory with your projects and run:
+Clone this repository to directory with your projects and run the backend (port 1551):
 
 ```sh
 make run-dev
 ```
+
+and the frontend dev server (Vite, proxies `/api` to the backend) in another terminal:
+
+```sh
+make npm-install   # once
+make run-front
+```
+
+Frontend checks: `npm run check` and `npm test` in `frontend/`. The built frontend (`frontend/dist`) is not
+committed: only `frontend/dist/.gitkeep` is kept so that the backend compiles without a build.
+
+## Changing maker-gui's own API
+
+Controllers, endpoints and DTO of maker-gui are created with maker itself (through the running maker-gui:
+the UI or its API), not by hand. maker writes the Go handler stub, `backend/request|response/<controller>.go`,
+the route in `backend/controller/<controller>/di.go` and the TypeScript client
+`frontend/src/api/{controller,request,response}/<controller>.ts`. Only handler bodies and the format
+checks in `backend/request/validate.go` are written by hand. Restart `make run-dev` to pick up new routes.

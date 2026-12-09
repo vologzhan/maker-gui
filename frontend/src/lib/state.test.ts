@@ -1,0 +1,82 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { TreeGet, TreeService } from '../api/response/tree'
+
+const get = vi.hoisted(() => vi.fn())
+vi.mock('../api/controller/tree', () => ({ tree: { get } }))
+
+import { TreeStore } from './state.svelte'
+
+function service(ctlId: string, epId: string): TreeService {
+  return {
+    id: 'svc',
+    name: 'maker-gui',
+    template: 'maker',
+    has_entities: false,
+    has_controllers: true,
+    has_fields: false,
+    route_paths: true,
+    shared_types: true,
+    fixed: true,
+    entities: [],
+    controllers: [
+      {
+        id: ctlId,
+        name: 'field',
+        path: '/api/field',
+        dtos: [],
+        endpoints: [{ id: epId, name: 'create', method: 'Post', path: '/', full_path: '/api/field', draft: false, missing: [], request: [], response: [] }],
+      },
+    ],
+  }
+}
+
+function response(s: TreeService): TreeGet {
+  return { templates: ['maker'], services: [s] }
+}
+
+afterEach(() => {
+  get.mockReset()
+})
+
+describe('TreeStore.reload', () => {
+  it('после смены id выбор восстанавливается по пути из имён', async () => {
+    const store = new TreeStore()
+    get.mockResolvedValueOnce(response(service('c1', 'e1')))
+    await store.reload()
+    store.selected = store.roots[0].children[0].children[0].children[0]
+    expect(store.selected.name).toBe('create')
+
+    get.mockResolvedValueOnce(response(service('c2', 'e2')))
+    await store.reload()
+
+    expect(store.selected?.id).toBe('e2')
+    expect(store.selected?.name).toBe('create')
+  })
+
+  it('если узла нет, выбор сбрасывается', async () => {
+    const store = new TreeStore()
+    get.mockResolvedValueOnce(response(service('c1', 'e1')))
+    await store.reload()
+    store.selected = store.roots[0].children[0].children[0]
+
+    get.mockResolvedValueOnce({ templates: [], services: [] })
+    await store.reload()
+
+    expect(store.selected).toBeNull()
+  })
+})
+
+describe('TreeStore.toggle', () => {
+  it('раскрытие переключается и держится по пути узла', async () => {
+    const store = new TreeStore()
+    get.mockResolvedValueOnce(response(service('c1', 'e1')))
+    await store.reload()
+    const svc = store.roots[0]
+
+    expect(store.isExpanded(svc)).toBe(false)
+    store.toggle(svc)
+    expect(store.isExpanded(svc)).toBe(true)
+    store.toggle(svc)
+    expect(store.isExpanded(svc)).toBe(false)
+  })
+})

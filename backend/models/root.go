@@ -2,6 +2,7 @@ package models
 
 import (
 	"github.com/vologzhan/maker"
+	"github.com/vologzhan/maker-common/slices"
 	"github.com/vologzhan/maker-common/strcase"
 	"github.com/vologzhan/maker/template"
 )
@@ -16,8 +17,6 @@ type TemplateSet struct {
 	// SharedTypes — типы request/response всех контроллеров лежат в общих пакетах
 	// без префикса контроллера: имена endpoint должны быть уникальны в сервисе
 	SharedTypes bool
-	// ReadOnly — набор только для просмотра: сервисы в нём не изменяются
-	ReadOnly bool
 	// SrcDir — папка исходников, нужна, чтобы перечитать их
 	SrcDir string
 }
@@ -31,7 +30,6 @@ type Root struct {
 
 func (r *Root) Name() string                  { return r.set.Name }
 func (r *Root) Template() *template.Namespace { return r.set.Template }
-func (r *Root) ReadOnly() bool                { return r.set.ReadOnly }
 
 func (r *Root) Services() ([]*Service, error) {
 	if r.services == nil {
@@ -77,4 +75,28 @@ func (r *Root) OnReload(f func()) { r.onReload = f }
 
 func NewRoot(set TemplateSet) *Root {
 	return &Root{set: set}
+}
+
+// Fixed — набор с одним фиксированным сервисом (Only): его нельзя создать, удалить, переименовать.
+func (r *Root) Fixed() bool { return r.set.Only != "" }
+
+// checkServiceNameFree — имя сервиса не занято другим сервисом набора (сравнение в kebab).
+func (r *Root) checkServiceNameFree(name string, self *Service) error {
+	services, err := r.Services()
+	if err != nil {
+		return err
+	}
+
+	for _, s := range services {
+		if s != self && strcase.ToKebab(s.Name()) == strcase.ToKebab(name) {
+			return conflict("service '%s' already exists", name)
+		}
+	}
+
+	return nil
+}
+
+// forgetService убирает сервис из списка набора.
+func (r *Root) forgetService(s *Service) {
+	r.services = slices.Delete(r.services, s)
 }

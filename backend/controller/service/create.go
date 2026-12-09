@@ -13,7 +13,7 @@ type Create struct {
 	rep *repository.Repository
 }
 
-func (c *Create) Handle(ctx context.Context, req request.ServiceCreate) (*response.Success, error) {
+func (c *Create) Handle(ctx context.Context, req request.ServiceCreate) (*response.ServiceCreate, error) {
 	root, err := c.rep.Root(req.Template)
 	if err != nil {
 		return nil, err
@@ -30,5 +30,5 @@ func (c *Create) Handle(ctx context.Context, req request.ServiceCreate) (*respon
 		return nil, err
 	}
 
-	return response.NewSuccess(), nil
+	return &response.ServiceCreate{}, nil
 }

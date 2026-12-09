@@ -12,7 +12,7 @@ type Delete struct {
 	rep *repository.Repository
 }
 
-func (c *Delete) Handle(ctx context.Context, req request.ControllerDelete) (*response.Success, error) {
+func (c *Delete) Handle(ctx context.Context, req request.ControllerDelete) (*response.ControllerDelete, error) {
 	controller, err := c.rep.Controller(req.Id)
 	if err != nil {
 		return nil, err
@@ -33,5 +33,5 @@ func (c *Delete) Handle(ctx context.Context, req request.ControllerDelete) (*res
 		return nil, err
 	}
 
-	return response.NewSuccess(), nil
+	return &response.ControllerDelete{}, nil
 }

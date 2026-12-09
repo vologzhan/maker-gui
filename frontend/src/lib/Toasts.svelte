@@ -1,10 +1,16 @@
 <script lang="ts">
-  import { dismiss, toasts } from './notify.svelte'
+  import { dismiss, toasts } from './toasts.svelte'
+  import { icons } from './icons'
 </script>
 
 <div class="toasts" aria-live="polite">
   {#each toasts as toast (toast.id)}
-    <button class="toast {toast.kind}" onclick={() => dismiss(toast.id)} title="Закрыть">{toast.text}</button>
+    <div class="toast" role="alert">
+      <span>{toast.text}</span>
+      <button aria-label="Закрыть" onclick={() => dismiss(toast.id)}>
+        <svg viewBox="0 0 16 16" width="12" height="12"><path d={icons.close} fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+      </button>
+    </div>
   {/each}
 </div>
 
@@ -16,24 +22,24 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-width: 420px;
     z-index: 10;
   }
   .toast {
-    text-align: left;
-    padding: 10px 14px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: var(--bg-panel);
-    color: var(--fg);
-    font: inherit;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    max-width: 380px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: #7a1f1f;
+    color: #fff;
+    font-size: 13px;
+  }
+  .toast button {
+    border: none;
+    background: none;
+    color: inherit;
     cursor: pointer;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
-  }
-  .toast.error {
-    border-color: var(--error);
-  }
-  .toast.ok {
-    border-color: var(--ok);
+    padding: 0;
   }
 </style>

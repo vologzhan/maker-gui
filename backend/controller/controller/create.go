@@ -16,7 +16,7 @@ type Create struct {
 	rep *repository.Repository
 }
 
-func (c *Create) Handle(ctx context.Context, req request.ControllerCreate) (*response.Success, error) {
+func (c *Create) Handle(ctx context.Context, req request.ControllerCreate) (*response.ControllerCreate, error) {
 	service, err := c.rep.Service(req.ServiceId)
 	if err != nil {
 		return nil, err
@@ -37,7 +37,7 @@ func (c *Create) Handle(ctx context.Context, req request.ControllerCreate) (*res
 		return nil, err
 	}
 
-	return response.NewSuccess(), nil
+	return &response.ControllerCreate{}, nil
 }
 
 func checkNameFree(service *models.Service, name string, self *models.Controller) error {

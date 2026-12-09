@@ -7,10 +7,12 @@ import (
 )
 
 func New(server *echo.Echo, rep *repository.Repository) {
-	g := server.Group("/api/entity")
+	add(server.Group("/api/entity"), rep)
+}
 
-	g.Add(http.MethodGet, "/service/:service-id", http.Handler((&List{rep}).Handle))
-	g.Add(http.MethodPost, "/service/:service-id", http.Handler((&Create{rep}).Handle))
-	g.Add(http.MethodDelete, "/:id", http.Handler((&Delete{rep}).Handle))
+// add регистрирует маршруты endpoint в группе контроллера.
+func add(g *echo.Group, rep *repository.Repository) {
+	g.Add(http.MethodPost, "/service/:service_id", http.Handler((&Create{rep}).Handle))
 	g.Add(http.MethodPut, "/:id", http.Handler((&Update{rep}).Handle))
+	g.Add(http.MethodDelete, "/:id", http.Handler((&Delete{rep}).Handle))
 }

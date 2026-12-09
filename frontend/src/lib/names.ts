@@ -1,33 +1,24 @@
-const SNAKE = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/
+import type { TreeService } from '../api/response/tree'
 
-/** Сообщение об ошибке имени или null; правило совпадает с backend. */
-export function nameError(value: string): string | null {
-  if (value === '') return 'обязательно'
-  if (!SNAKE.test(value)) return 'snake_case: a-z, 0-9, _'
-  return null
+/**
+ * Имя по умолчанию: `base`, затем `base<sep>1`, `base<sep>2`… — первый свободный номер (FAQ 5).
+ * Сервисы go — разделитель `-`, остальное — `_`.
+ */
+export function defaultName(existing: string[], base: string, sep = '_'): string {
+  const taken = new Set(existing)
+  if (!taken.has(base)) return base
+  let n = 1
+  while (taken.has(`${base}${sep}${n}`)) n++
+  return `${base}${sep}${n}`
 }
 
-/** Простое множественное число для подсказки (product → products, category → categories). */
-export function pluralize(name: string): string {
-  if (name === '') return ''
-  if (/[^aeiou]y$/.test(name)) return name.slice(0, -1) + 'ies'
-  if (/(s|x|z|ch|sh)$/.test(name)) return name + 'es'
-  return name + 's'
-}
-
-export const kebab = (name: string) => name.replaceAll('_', '-')
-
-/** snake_case → PascalCase: get_active → GetActive. */
-export function pascal(name: string): string {
-  return name
-    .split(/[_-]/)
-    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
-    .join('')
-}
-
-const ROUTE_PATH = /^(\/[A-Za-z0-9_.*:-]*)*$/
-
-/** Ошибка в пути маршрута или null. */
-export function pathError(path: string): string | null {
-  return ROUTE_PATH.test(path) ? null : 'путь пустой или вида /items/:id'
+/**
+ * Имена endpoint, среди которых должно быть уникально новое имя (FAQ 5):
+ * при shared_types — весь сервис, иначе — только контроллер.
+ */
+export function endpointNames(service: TreeService, controllerId: string): string[] {
+  const scope = service.shared_types
+    ? service.controllers
+    : service.controllers.filter((c) => c.id === controllerId)
+  return scope.flatMap((c) => c.endpoints.map((e) => e.name))
 }

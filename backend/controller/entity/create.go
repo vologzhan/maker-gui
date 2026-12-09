@@ -10,27 +10,25 @@ import (
 )
 
 type Create struct {
-	repository *repository.Repository
+	rep *repository.Repository
 }
 
-func (c *Create) Handle(ctx context.Context, req request.EntityCreate) (*response.Success, error) {
-	service, err := c.repository.Service(req.ServiceId)
+func (c *Create) Handle(ctx context.Context, req request.EntityCreate) (*response.EntityCreate, error) {
+	service, err := c.rep.Service(req.ServiceId)
 	if err != nil {
 		return nil, err
 	}
 
-	entity, err := models.NewEntity(service, req.Id, req.NameDb, req.NamePlural)
+	entity, err := models.NewEntity(service, req.Id, req.Name)
 	if err != nil {
 		return nil, err
 	}
 
-	c.repository.CreateEntity(entity)
-
-	// todo sql
+	c.rep.CreateEntity(entity)
 
 	if err := service.Flush(); err != nil {
 		return nil, err
 	}
 
-	return response.NewSuccess(), nil
+	return &response.EntityCreate{}, nil
 }

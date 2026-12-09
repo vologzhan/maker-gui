@@ -1,0 +1,55 @@
+import type { AttributeUpdate } from '../../api/request/attribute'
+import type { ControllerUpdate } from '../../api/request/controller'
+import type { EndpointUpdate } from '../../api/request/endpoint'
+import type { FieldUpdate } from '../../api/request/field'
+import type { TreeAttribute, TreeController, TreeEndpoint, TreeField } from '../../api/response/tree'
+
+/**
+ * Сборка запросов обновления из текущих данных узла (а не из снимка формы):
+ * после любого перечитывания дерева, в том числе после 409, форма шлёт свежие значения.
+ */
+
+/** Дерево отдаёт метод как в записи шаблона (`Post`), API принимает верхний регистр (`POST`). */
+export function httpMethod(method: string): string {
+  return method.toUpperCase()
+}
+
+export type AttributeChange = Partial<Omit<AttributeUpdate, 'id'>>
+
+export function attributeUpdate(d: TreeAttribute, change: AttributeChange): AttributeUpdate {
+  return {
+    id: d.id,
+    name_db: change.name_db ?? d.name_db,
+    type_db: change.type_db ?? d.type_db,
+    default: change.default ?? d.default,
+    fk_table: change.fk_table ?? d.fk_table,
+    fk_type: change.fk_type ?? d.fk_type,
+    nullable: change.nullable ?? d.nullable,
+    primary_key: change.primary_key ?? d.primary_key,
+  }
+}
+
+/**
+ * При переименовании уходит текущий путь: выведенный из старого имени путь бэкенд
+ * сам переводит на новое имя, заданный вручную сохраняет (FAQ 15, models/path.go).
+ */
+export function controllerUpdate(d: TreeController, change: { name?: string; path?: string }): ControllerUpdate {
+  return { id: d.id, name: change.name ?? d.name, path: change.path ?? d.path }
+}
+
+export function endpointUpdate(d: TreeEndpoint, change: { name?: string; method?: string; path?: string }): EndpointUpdate {
+  return { id: d.id, name: change.name ?? d.name, method: change.method ?? httpMethod(d.method), path: change.path ?? d.path }
+}
+
+export type FieldChange = Partial<Omit<FieldUpdate, 'id'>>
+
+export function fieldUpdate(d: TreeField, change: FieldChange): FieldUpdate {
+  return {
+    id: d.id,
+    name: change.name ?? d.name,
+    type: change.type ?? d.type,
+    array: change.array ?? d.array,
+    optional: change.optional ?? d.optional,
+    source: change.source ?? d.source,
+  }
+}

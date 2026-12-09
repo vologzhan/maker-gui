@@ -57,6 +57,19 @@ func (s *Service) HasRoutePaths() bool {
 	return ns.Values[endpointPath]
 }
 
+// HasFields — в шаблоне сервиса у endpoint есть поля DTO (request/response) и DTO-типы.
+func (s *Service) HasFields() bool {
+	ns := s.root.set.Template
+	for _, name := range []string{"service", "controller", "endpoint"} {
+		if ns = ns.Children[name]; ns == nil {
+			return false
+		}
+	}
+
+	_, ok := ns.Children[partNamespace[PartRequest]]
+	return ok
+}
+
 // SharedTypes — имена endpoint должны быть уникальны во всём сервисе.
 func (s *Service) SharedTypes() bool { return s.root.set.SharedTypes }
 
@@ -95,7 +108,7 @@ func (s *Service) Controllers() ([]*Controller, error) {
 		s.controllers = make([]*Controller, 0, len(nodes))
 
 		for _, node := range nodes {
-			_ = newController(node, s, nil)
+			_ = newController(node, s, nil, nil)
 		}
 	}
 
@@ -103,8 +116,11 @@ func (s *Service) Controllers() ([]*Controller, error) {
 }
 
 func NewService(root *Root, id uuid.UUID, name string) (*Service, error) {
-	if root.set.ReadOnly {
-		return nil, &ReadOnlyError{root.set.Name}
+	if root.Fixed() {
+		return nil, forbidden("template set '%s' has a fixed service", root.Name())
+	}
+	if err := root.checkServiceNameFree(name, nil); err != nil {
+		return nil, err
 	}
 
 	node, err := root.set.Node.CreateChild("service", id, map[string]string{
@@ -115,6 +131,32 @@ func NewService(root *Root, id uuid.UUID, name string) (*Service, error) {
 	}
 
 	return newService(node, root, []*Entity{}, []*Controller{}), nil
+}
+
+// Rename переименовывает сервис. Папка и вставки имени меняются при Flush.
+func (s *Service) Rename(name string) error {
+	if s.root.Fixed() {
+		return forbidden("service '%s' is fixed in template set '%s'", s.Name(), s.root.Name())
+	}
+	if err := s.root.checkServiceNameFree(name, s); err != nil {
+		return err
+	}
+
+	return s.node.SetValues(map[string]string{serviceName: name})
+}
+
+// Delete удаляет сервис: папка удаляется при Flush.
+func (s *Service) Delete() error {
+	if s.root.Fixed() {
+		return forbidden("service '%s' is fixed in template set '%s'", s.Name(), s.root.Name())
+	}
+	if err := s.node.Delete(); err != nil {
+		return err
+	}
+
+	s.root.forgetService(s)
+
+	return nil
 }
 
 func newService(node *maker.Node, root *Root, entities []*Entity, controllers []*Controller) *Service {

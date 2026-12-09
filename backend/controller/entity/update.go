@@ -9,27 +9,22 @@ import (
 )
 
 type Update struct {
-	repository *repository.Repository
+	rep *repository.Repository
 }
 
-func (c *Update) Handle(ctx context.Context, req request.EntityUpdate) (*response.Success, error) {
-	entity, err := c.repository.Entity(req.Id)
+func (c *Update) Handle(ctx context.Context, req request.EntityUpdate) (*response.EntityUpdate, error) {
+	entity, err := c.rep.Entity(req.Id)
 	if err != nil {
 		return nil, err
 	}
 
-	err = entity.Update(req.NameDb, req.NamePlural)
-	if err != nil {
+	if err := entity.Update(req.Name); err != nil {
 		return nil, err
 	}
 
-	service := entity.Service()
-
-	// todo sql
-
-	if err := service.Flush(); err != nil {
+	if err := entity.Service().Flush(); err != nil {
 		return nil, err
 	}
 
-	return response.NewSuccess(), nil
+	return &response.EntityUpdate{}, nil
 }

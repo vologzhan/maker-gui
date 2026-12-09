@@ -4,6 +4,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker"
 	"github.com/vologzhan/maker-common/slices"
+	"github.com/vologzhan/maker-common/strcase"
 	"github.com/vologzhan/maker-gui/backend/util/typeconv"
 )
 
@@ -35,10 +36,6 @@ func (a *Attribute) PrimaryKey() bool { return a.node.ValueBool(attrPk) }
 func (a *Attribute) Entity() *Entity  { return a.entity }
 
 func (a *Attribute) Delete() error {
-	if err := a.entity.service.writable(); err != nil {
-		return err
-	}
-
 	err := a.node.Delete()
 	if err != nil {
 		return err
@@ -50,7 +47,7 @@ func (a *Attribute) Delete() error {
 }
 
 func (a *Attribute) Update(nameDb, typeDb, def, fkTable, fkType string, nullable, pk bool) error {
-	if err := a.entity.service.writable(); err != nil {
+	if err := a.entity.CheckAttributeNameFree(nameDb, a.Id()); err != nil {
 		return err
 	}
 
@@ -58,7 +55,7 @@ func (a *Attribute) Update(nameDb, typeDb, def, fkTable, fkType string, nullable
 }
 
 func NewAttribute(entity *Entity, id uuid.UUID, nameDb, typeDb, def, fkTable, fkType string, nullable, pk bool) (*Attribute, error) {
-	if err := entity.service.writable(); err != nil {
+	if err := entity.CheckAttributeNameFree(nameDb, id); err != nil {
 		return nil, err
 	}
 
@@ -92,4 +89,25 @@ func newAttributeValues(nameDb, typeDb, def, fkTable, fkType string, nullable, p
 		attrNullable: typeconv.BoolToString(nullable),
 		attrPk:       typeconv.BoolToString(pk),
 	}
+}
+
+// CheckAttributeNameFree — имя колонки не занято другой колонкой таблицы (409):
+// два поля с одним именем в struct модели не компилируются.
+func (e *Entity) CheckAttributeNameFree(nameDb string, self uuid.UUID) error {
+	attrs, err := e.Attributes()
+	if err != nil {
+		return err
+	}
+	for _, a := range attrs {
+		if a.Id() != self && strcase.ToSnake(a.NameDb()) == strcase.ToSnake(nameDb) {
+			return AttributeNameTaken(nameDb, e.Name())
+		}
+	}
+
+	return nil
+}
+
+// AttributeNameTaken — ошибка 409 «колонка с таким именем уже есть».
+func AttributeNameTaken(nameDb, entity string) error {
+	return conflict("column '%s' already exists in table '%s'", nameDb, entity)
 }

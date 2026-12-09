@@ -1,194 +1,20 @@
 :root {
-  --bg: #0d1117;
-  --bg-panel: #161b22;
-  --bg-hover: #1f2630;
-  --bg-active: #264166;
-  --border: #30363d;
-  --fg: #e6edf3;
-  --fg-muted: #8b949e;
-  --error: #ff7b72;
-  --mono: ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, Consolas, monospace;
-
-  /* синтаксис maker */
-  --mk-tpl: #ff9e3d;
-  --mk-child: #d2a8ff;
-  --mk-key: #f778ba;
-  --mk-ns: #7ee787;
-  --mk-sep: #8b949e;
-  --mk-name: #ffd866;
-  --mk-cond: #56d4dd;
-  --mk-in-bg: rgba(255, 158, 61, 0.1);
-  --mk-child-bg: rgba(210, 168, 255, 0.07);
-
-  color-scheme: dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: var(--fg);
-  background: var(--bg);
+  --border: #d6d9e0;
+  --accent: #4a7bd0;
+  --selected: #dbe7ff;
+  --badge: #eef0f4;
+  --warn: #b26a00;
+  font-family: system-ui, sans-serif;
+  color: #1d2330;
+  background: #fff;
 }
 
-* {
-  box-sizing: border-box;
-}
-
+html,
 body {
   margin: 0;
+  height: 100%;
 }
 
-/* разметка maker поверх highlight.js (классы ставит markTemplates) */
-.mk-tpl {
-  color: var(--mk-tpl);
-  font-weight: 700;
-}
-.mk-child-mark {
-  color: var(--mk-child);
-  font-weight: 700;
-}
-.mk-key {
-  color: var(--mk-key);
-  font-weight: 700;
-}
-.mk-ns {
-  color: var(--mk-ns);
-}
-.mk-sep {
-  color: var(--mk-sep);
-}
-.mk-name {
-  color: var(--mk-name);
-}
-.mk-cond {
-  color: var(--mk-cond);
-  font-weight: 700;
-}
-.mk-in {
-  background: var(--mk-in-bg);
-  border-radius: 2px;
-}
-.mk-child {
-  background-color: var(--mk-child-bg);
-}
-
-:root {
-  --ok: #3fb950;
-  --danger: #da3633;
-  --bg-dirty: rgba(210, 153, 34, 0.08);
-  --input-bg: #0d1117;
-}
-
-.muted {
-  color: var(--fg-muted);
-}
-.error {
-  color: var(--error);
-}
-.pad {
+.detail {
   padding: 16px;
-  margin: 0;
-}
-.inline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-input:not([type='checkbox']),
-select {
-  background: var(--input-bg);
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 5px 8px;
-  font: inherit;
-  font-size: 13px;
-  min-width: 0;
-}
-input:focus,
-select:focus {
-  outline: 2px solid var(--bg-active);
-  border-color: #388bfd;
-}
-input:disabled,
-select:disabled {
-  opacity: 0.5;
-}
-.invalid {
-  border-color: var(--error) !important;
-}
-
-.btn {
-  border: 1px solid var(--border);
-  background: var(--bg-hover);
-  color: var(--fg);
-  border-radius: 6px;
-  padding: 5px 12px;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.btn:hover:not(:disabled) {
-  border-color: var(--fg-muted);
-}
-.btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.btn.primary {
-  background: #238636;
-  border-color: #2ea043;
-}
-.btn.danger {
-  color: #ff7b72;
-}
-.btn.danger:hover:not(:disabled) {
-  background: var(--danger);
-  color: #fff;
-  border-color: var(--danger);
-}
-.btn.ghost {
-  background: none;
-  border-style: dashed;
-  color: var(--fg-muted);
-}
-.btn.icon {
-  padding: 5px 8px;
-}
-
-.view {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.card {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-panel);
-  padding: 14px 16px;
-}
-.card.create {
-  flex-wrap: wrap;
-}
-
-table.grid {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-table.grid th {
-  text-align: left;
-  font-weight: 500;
-  color: var(--fg-muted);
-  padding: 4px 6px;
-  border-bottom: 1px solid var(--border);
-}
-table.grid td {
-  padding: 4px 6px;
-  border-bottom: 1px solid #21262d;
-  vertical-align: middle;
-}
-table.grid td > input:not([type='checkbox']) {
-  width: 100%;
 }

@@ -2,6 +2,9 @@ package controller_test
 
 import (
 	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/vologzhan/maker"
+	"github.com/vologzhan/maker-common/strcase"
 	"github.com/vologzhan/maker-gui/backend/controller"
 	"github.com/vologzhan/maker-gui/backend/models"
 	"github.com/vologzhan/maker/template"
@@ -37,7 +41,7 @@ func newAPI(t *testing.T, dir string) *api {
 }
 
 // newSelfAPI — API над исходниками самого maker-gui (набор шаблонов maker).
-func newSelfAPI(t *testing.T, readOnly bool) *api {
+func newSelfAPI(t *testing.T) *api {
 	tpl, err := template.New(os.DirFS("../../templates"), "maker")
 	require.NoError(t, err)
 	self, err := filepath.Abs("../..")
@@ -47,7 +51,7 @@ func newSelfAPI(t *testing.T, readOnly bool) *api {
 
 	server := echo.New()
 	controller.New(server, models.TemplateSet{
-		Name: "maker", Template: tpl, Node: mak, Only: filepath.Base(self), ReadOnly: readOnly,
+		Name: "maker", Template: tpl, Node: mak, Only: filepath.Base(self),
 	})
 
 	return &api{t, server}
@@ -97,25 +101,24 @@ func TestApi(t *testing.T) {
 
 	serviceId := uuid.New().String()
 	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop"})
-	a.ok("GET", "/api/service", nil)
+	services(a)
 
 	// модели БД
-	a.ok("GET", "/api/entity/service/"+serviceId, nil)
 	entityId := uuid.New().String()
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name_db": "product", "name_plural": "products"})
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "product"})
 	a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "id", "type_db": "serial", "primary_key": true})
 
 	code, out := a.do("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "Bad Name", "type_db": "text"})
 	assert.Equal(t, http.StatusBadRequest, code)
 	assert.Contains(t, out["message"], "snake_case")
 
-	entities := items(a.ok("GET", "/api/entity/service/"+serviceId, nil))
+	entities := entitiesOf(a, serviceId)
 	require.Len(t, entities, 1)
-	assert.Equal(t, "product", entities[0]["name_db"])
+	assert.Equal(t, "product", entities[0]["name"])
 	assert.Len(t, entities[0]["attributes"], 1)
 
 	// контроллеры
-	assert.Empty(t, items(a.ok("GET", "/api/controller/service/"+serviceId, nil)))
+	assert.Empty(t, controllersOf(a, serviceId))
 
 	ctlId := uuid.New().String()
 	a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "product"})
@@ -135,7 +138,7 @@ func TestApi(t *testing.T) {
 
 	a.ok("PUT", "/api/endpoint/"+epId, map[string]any{"name": "get_all", "method": "POST"})
 
-	ctls := items(a.ok("GET", "/api/controller/service/"+serviceId, nil))
+	ctls := controllersOf(a, serviceId)
 	require.Len(t, ctls, 1)
 	assert.Equal(t, "product", ctls[0]["name"])
 	eps := ctls[0]["endpoints"].([]any)
@@ -149,15 +152,15 @@ func TestApi(t *testing.T) {
 	assert.FileExists(t, filepath.Join(dir, "shop-service/http/controller/product/get-all.go"))
 	assert.NoFileExists(t, filepath.Join(dir, "shop-service/http/controller/product/get-active.go"))
 
-	a.ok("PUT", "/api/controller/"+ctlId, map[string]any{"name": "goods"})
+	a.ok("PUT", "/api/controller/"+ctlId, map[string]any{"name": "goods", "path": "/api/goods"})
 	assert.DirExists(t, filepath.Join(dir, "shop-service/http/controller/goods"))
 
 	// новый экземпляр движка читает то, что записано на диск
 	b := newAPI(t, dir)
-	services := items(b.ok("GET", "/api/service", nil))
-	require.Len(t, services, 1)
-	sid := services[0]["id"].(string)
-	ctls = items(b.ok("GET", "/api/controller/service/"+sid, nil))
+	svcs := services(b)
+	require.Len(t, svcs, 1)
+	sid := svcs[0]["id"].(string)
+	ctls = controllersOf(b, sid)
 	require.Len(t, ctls, 1)
 	assert.Equal(t, "goods", ctls[0]["name"])
 	assert.Len(t, ctls[0]["endpoints"], 2)
@@ -166,29 +169,28 @@ func TestApi(t *testing.T) {
 	reread := ctls[0]["endpoints"].([]any)[1].(map[string]any)
 	b.ok("DELETE", "/api/endpoint/"+reread["id"].(string), nil)
 	b.ok("DELETE", "/api/controller/"+ctls[0]["id"].(string), nil)
-	assert.Empty(t, items(b.ok("GET", "/api/controller/service/"+sid, nil)))
+	assert.Empty(t, controllersOf(b, sid))
 	assert.NoDirExists(t, filepath.Join(dir, "shop-service/http/controller/goods"))
 }
 
 // Контроллеры maker-gui читаются по шаблонам templates/maker из настоящего кода.
 func TestSelfControllers(t *testing.T) {
-	a := newSelfAPI(t, true)
+	a := newSelfAPI(t)
 
-	services := items(a.ok("GET", "/api/service", nil))
-	require.Len(t, services, 1)
-	svc := services[0]
+	svcs := services(a)
+	require.Len(t, svcs, 1)
+	svc := svcs[0]
 	assert.Equal(t, "maker", svc["template"])
-	assert.Equal(t, true, svc["read_only"])
-	assert.Equal(t, false, svc["entities"])
+	assert.Equal(t, false, svc["has_entities"])
 	assert.Equal(t, true, svc["route_paths"])
 
 	sid := svc["id"].(string)
 	ctls := map[string]map[string]any{}
-	for _, c := range items(a.ok("GET", "/api/controller/service/"+sid, nil)) {
+	for _, c := range controllersOf(a, sid) {
 		ctls[c["name"].(string)] = c
 	}
 
-	for _, name := range []string{"attribute", "controller", "endpoint", "entity", "service", "template"} {
+	for _, name := range []string{"attribute", "controller", "dto", "endpoint", "entity", "field", "service", "tree"} {
 		require.Contains(t, ctls, name)
 		assert.Equal(t, "/api/"+name, ctls[name]["path"])
 	}
@@ -203,20 +205,38 @@ func TestSelfControllers(t *testing.T) {
 	}
 
 	assert.Equal(t, map[string]string{
-		"list":   "GET /api/entity/service/:service-id",
-		"create": "POST /api/entity/service/:service-id",
+		"create": "POST /api/entity/service/:service_id",
 		"delete": "DELETE /api/entity/:id",
 		"update": "PUT /api/entity/:id",
 	}, routes(ctls["entity"]))
-	assert.Equal(t, map[string]string{"tree": "GET /api/template"}, routes(ctls["template"]))
 	assert.Equal(t, map[string]string{
-		"list":   "GET /api/service",
 		"create": "POST /api/service",
 		"reload": "POST /api/service/reload",
+		"update": "PUT /api/service/:id",
+		"delete": "DELETE /api/service/:id",
 	}, routes(ctls["service"]))
-
-	code, out := a.do("POST", "/api/controller/service/"+sid, map[string]any{"id": uuid.New().String(), "name": "x"})
-	assert.Equal(t, http.StatusForbidden, code, "%v", out)
+	assert.Equal(t, map[string]string{
+		"create": "POST /api/dto/controller/:controller_id",
+		"update": "PUT /api/dto/:id",
+		"delete": "DELETE /api/dto/:id",
+	}, routes(ctls["dto"]))
+	assert.Equal(t, map[string]string{
+		"create": "POST /api/field/parent/:parent_id",
+		"update": "PUT /api/field/:id",
+		"delete": "DELETE /api/field/:id",
+	}, routes(ctls["field"]))
+	assert.Equal(t, map[string]string{"get": "GET /api/tree"}, routes(ctls["tree"]))
+	for name, create := range map[string]string{
+		"attribute":  "POST /api/attribute/entity/:entity_id",
+		"controller": "POST /api/controller/service/:service_id",
+		"endpoint":   "POST /api/endpoint/controller/:controller_id",
+	} {
+		assert.Equal(t, map[string]string{
+			"create": create,
+			"update": "PUT /api/" + name + "/:id",
+			"delete": "DELETE /api/" + name + "/:id",
+		}, routes(ctls[name]), name)
+	}
 }
 
 // Файл, изменённый вне maker-gui, не перезаписывается: ответ 409, исходники перечитаны.
@@ -244,10 +264,10 @@ func TestChangedOnDisk(t *testing.T) {
 	code, _ = a.do("PUT", "/api/endpoint/"+epId, map[string]any{"name": "get_all", "method": "GET"})
 	assert.NotEqual(t, http.StatusOK, code)
 
-	services := items(a.ok("GET", "/api/service", nil))
-	require.Len(t, services, 1)
-	sid := services[0]["id"].(string)
-	ctls := items(a.ok("GET", "/api/controller/service/"+sid, nil))
+	svcs := services(a)
+	require.Len(t, svcs, 1)
+	sid := svcs[0]["id"].(string)
+	ctls := controllersOf(a, sid)
 	require.Len(t, ctls, 1)
 	ep := ctls[0]["endpoints"].([]any)[0].(map[string]any)
 
@@ -262,4 +282,59 @@ func readFile(t *testing.T, path string) string {
 	b, err := os.ReadFile(path)
 	require.NoError(t, err)
 	return string(b)
+}
+
+// Все контроллеры maker-gui созданы maker'ом: у каждого endpoint есть ключ в TS-файле
+// контроллера, и каждое поле Go-request прочитано как поле дерева.
+func TestSelfSourcesComplete(t *testing.T) {
+	a := newSelfAPI(t)
+	svc := services(a)[0]
+
+	for _, c := range list(svc["controllers"]) {
+		name := c["name"].(string)
+		ts := readFile(t, filepath.Join("../../frontend/src/api/controller", name+".ts"))
+		structs := goStructFields(t, filepath.Join("../request", name+".go"))
+
+		for _, e := range list(c["endpoints"]) {
+			ep := e["name"].(string)
+			assert.Contains(t, ts, "\n  "+strcase.ToCamel(ep)+": (req: request.", "%s.%s: ключ в TS", name, ep)
+
+			var read []string
+			for _, f := range list(e["request"]) {
+				assert.Empty(t, f["error"], "%s.%s.%s", name, ep, f["name"])
+				read = append(read, strcase.ToPascal(f["name"].(string)))
+			}
+			goName := strcase.ToPascal(name) + strcase.ToPascal(ep)
+			require.Contains(t, structs, goName)
+			assert.Equal(t, structs[goName], read, "%s: поля Go-request", goName)
+		}
+	}
+}
+
+// goStructFields — имена полей struct Go-файла по имени типа.
+func goStructFields(t *testing.T, path string) map[string][]string {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+	require.NoError(t, err)
+
+	out := map[string][]string{}
+	ast.Inspect(file, func(n ast.Node) bool {
+		spec, ok := n.(*ast.TypeSpec)
+		if !ok {
+			return true
+		}
+		st, ok := spec.Type.(*ast.StructType)
+		if !ok {
+			return true
+		}
+		var fields []string
+		for _, f := range st.Fields.List {
+			for _, id := range f.Names {
+				fields = append(fields, id.Name)
+			}
+		}
+		out[spec.Name.Name] = fields
+		return true
+	})
+	return out
 }

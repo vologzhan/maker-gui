@@ -1,22 +1,13 @@
 package request
 
-import (
-	"errors"
-
-	"github.com/google/uuid"
-)
+import "github.com/google/uuid"
 
 type EndpointCreate struct {
-	ControllerId uuid.UUID `param:"controller-id"`
+	ControllerId uuid.UUID `param:"controller_id"`
 	Id           uuid.UUID `json:"id"`
 	Name         string    `json:"name"`
 	Method       string    `json:"method"`
-	// Path — путь относительно контроллера; учитывается, если шаблон его хранит
-	Path string `json:"path"`
-}
-
-func (r EndpointCreate) Validate() error {
-	return errors.Join(validateName("name", r.Name), validateMethod(r.Method), validatePath(r.Path))
+	Path         string    `json:"path"`
 }
 
 type EndpointUpdate struct {
@@ -24,10 +15,6 @@ type EndpointUpdate struct {
 	Name   string    `json:"name"`
 	Method string    `json:"method"`
 	Path   string    `json:"path"`
-}
-
-func (r EndpointUpdate) Validate() error {
-	return errors.Join(validateName("name", r.Name), validateMethod(r.Method), validatePath(r.Path))
 }
 
 type EndpointDelete struct {

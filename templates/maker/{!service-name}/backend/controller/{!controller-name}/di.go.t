@@ -7,7 +7,10 @@ import (
 )
 
 func New(server *echo.Echo, rep *repository.Repository) {
-	g := server.Group("▶⬇Controller➡Path◀")
+	add(server.Group("▶⬇Controller➡Path◀"), rep)
+}
 
+// add регистрирует маршруты endpoint в группе контроллера.
+func add(g *echo.Group, rep *repository.Repository) {
 ⏩	g.Add(http.Method▶⬇Endpoint➡Method◀, "▶⬇Endpoint➡Path◀", http.Handler((&▶EndpointName◀{▶⬇Endpoint➡Deps◀}).Handle))⏪
 }
