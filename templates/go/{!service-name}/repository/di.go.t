@@ -1,0 +1,40 @@
+package repository
+
+import (
+	"▶service-name◀/entity"
+
+	"github.com/uptrace/bun"
+)
+
+type Config struct {
+	Host     string
+	Port     string
+	Database string
+	User     string
+	Password string
+}
+
+type Repositories struct {
+⏩	▶EntityName◀ *▶EntityName◀⏪
+}
+
+func New(c Config) (*Repositories, *bun.DB) {
+	db := bun.NewDB(
+		sql.OpenDB(
+			pgdriver.NewConnector(
+				pgdriver.WithAddr(c.Host+":"+c.Port),
+				pgdriver.WithDatabase(c.Database),
+				pgdriver.WithUser(c.User),
+				pgdriver.WithPassword(c.Password),
+				pgdriver.WithDialTimeout(time.Second*10),
+				pgdriver.WithTLSConfig(nil),
+			),
+		),
+		pgdialect.New(),
+	)
+
+	return &Repositories{
+		// maker:keep-di-repositories
+⏩		&▶EntityName◀{db},⏪
+	}, db
+}
