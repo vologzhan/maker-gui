@@ -2,8 +2,7 @@
   import type { TreeController } from '../../api/response/tree'
   import { controller } from '../../api/controller/controller'
   import { panelCreate, saveForm } from '../actions'
-  import IconButton from '../IconButton.svelte'
-  import { icons } from '../icons'
+  import AddButton from '../AddButton.svelte'
   import CreateButton from './CreateButton.svelte'
   import SectionHeader from './SectionHeader.svelte'
   import { addDto } from './create'
@@ -26,7 +25,7 @@
 </script>
 
 <div>
-  <PageHeader {node} heading="Группа контроллеров" />
+  <PageHeader {node} kind="controller" heading="Контроллер" />
   <Field
     label="Имя"
     value={nameInput(d.default_name, d.name)}
@@ -47,7 +46,7 @@
   {#if withFields}
     <SectionHeader level="h3" heading="Типы DTO">
       {#snippet actions()}
-        <IconButton icon={icons.plus} label="Тип" onclick={() => addDto(d.id)} />
+        <AddButton kind="dto" onclick={() => addDto(d.id)} />
       {/snippet}
     </SectionHeader>
     {#each d.dtos as t (t.id)}

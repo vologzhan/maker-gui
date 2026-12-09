@@ -1,7 +1,6 @@
 <script lang="ts">
   import { panelCreate } from '../actions'
-  import IconButton from '../IconButton.svelte'
-  import { icons } from '../icons'
+  import RemoveButton from '../RemoveButton.svelte'
   import { treeStore } from '../state.svelte'
   import type { TreeNode } from '../tree'
   import EndpointList from './EndpointList.svelte'
@@ -10,7 +9,7 @@
   import RemoveConfirm from './RemoveConfirm.svelte'
   import { groupRows } from './controllerRows'
 
-  /** Узел раздела «Группы контроллеров». */
+  /** Узел раздела «Контроллеры». */
   let { node }: { node: TreeNode } = $props()
 
   const groups = $derived(groupRows(node))
@@ -33,7 +32,7 @@
           {/snippet}
           {#snippet actions()}
             <CreateButton action={endpointCreate} />
-            <IconButton icon={icons.trash} label="Удалить" danger onclick={() => (target = group.node)} />
+            <RemoveButton kind="controller" onclick={() => (target = group.node)} />
           {/snippet}
         </ListRow>
         <EndpointList group={group.node} />

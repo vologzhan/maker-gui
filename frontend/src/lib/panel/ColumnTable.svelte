@@ -3,8 +3,7 @@
   import { attribute } from '../../api/controller/attribute'
   import { reportSaveError, saveForm } from '../actions'
   import ConfirmDialog from '../ConfirmDialog.svelte'
-  import IconButton from '../IconButton.svelte'
-  import { icons } from '../icons'
+  import RemoveButton from '../RemoveButton.svelte'
   import { treeStore } from '../state.svelte'
   import Field from './Field.svelte'
   import { columnRows } from './columnRows'
@@ -84,7 +83,7 @@
             <Field hideLabel label="FK-тип" value={a.fk_type} onsave={(v) => save(a, { fk_type: v as string })} />
           </td>
           <td class="actions">
-            <IconButton icon={icons.trash} label="Удалить" danger onclick={() => (confirm = a)} />
+            <RemoveButton kind="column" onclick={() => (confirm = a)} />
           </td>
         </tr>
       {/each}
@@ -116,7 +115,7 @@
     padding: 4px 8px 4px 0;
   }
   td {
-    vertical-align: top;
+    vertical-align: middle;
     padding: 4px 8px 4px 0;
   }
   td :global(.field) {

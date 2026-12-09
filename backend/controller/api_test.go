@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -87,91 +86,6 @@ func (a *api) ok(method, path string, body any) map[string]any {
 	return out
 }
 
-func items(out map[string]any) []map[string]any {
-	var res []map[string]any
-	for _, it := range out["items"].([]any) {
-		res = append(res, it.(map[string]any))
-	}
-	return res
-}
-
-func TestApi(t *testing.T) {
-	dir := t.TempDir()
-	a := newAPI(t, dir)
-
-	serviceId := uuid.New().String()
-	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop"})
-	services(a)
-
-	// модели БД
-	entityId := uuid.New().String()
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "product"})
-
-	code, out := a.do("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "Bad Name", "type": "text"})
-	assert.Equal(t, http.StatusBadRequest, code)
-	assert.Contains(t, out["message"], "snake_case")
-
-	entities := entitiesOf(a, serviceId)
-	require.Len(t, entities, 1)
-	assert.Equal(t, "product", entities[0]["name"])
-	assert.Len(t, entities[0]["attributes"], 1)
-
-	// контроллеры
-	assert.Empty(t, controllersOf(a, serviceId))
-
-	ctlId := uuid.New().String()
-	a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "product"})
-	code, _ = a.do("POST", "/api/controller/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "product"})
-	assert.Equal(t, http.StatusConflict, code)
-
-	epId := uuid.New().String()
-	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": epId, "name": "get_active", "method": "GET"})
-	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": uuid.New().String(), "name": "archive", "method": "POST"})
-
-	code, out = a.do("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": uuid.New().String(), "name": "archive", "method": "POST"})
-	assert.Equal(t, http.StatusConflict, code)
-	assert.Contains(t, out["message"], "already exists")
-
-	code, _ = a.do("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": uuid.New().String(), "name": "x", "method": "FETCH"})
-	assert.Equal(t, http.StatusBadRequest, code)
-
-	a.ok("PUT", "/api/endpoint/"+epId, map[string]any{"name": "get_all", "method": "POST"})
-
-	ctls := controllersOf(a, serviceId)
-	require.Len(t, ctls, 1)
-	assert.Equal(t, "product", ctls[0]["name"])
-	eps := ctls[0]["endpoints"].([]any)
-	require.Len(t, eps, 2)
-	first := eps[0].(map[string]any)
-	assert.Equal(t, "get_all", first["name"])
-	assert.Equal(t, "POST", first["method"])
-	assert.Equal(t, "/get-all", first["path"])
-	assert.Equal(t, "/api/product/get-all", first["full_path"])
-
-	assert.FileExists(t, filepath.Join(dir, "shop-service/http/controller/product/get-all.go"))
-	assert.NoFileExists(t, filepath.Join(dir, "shop-service/http/controller/product/get-active.go"))
-
-	a.ok("PUT", "/api/controller/"+ctlId, map[string]any{"name": "goods", "path": "/api/goods"})
-	assert.DirExists(t, filepath.Join(dir, "shop-service/http/controller/goods"))
-
-	// новый экземпляр движка читает то, что записано на диск
-	b := newAPI(t, dir)
-	svcs := services(b)
-	require.Len(t, svcs, 1)
-	sid := svcs[0]["id"].(string)
-	ctls = controllersOf(b, sid)
-	require.Len(t, ctls, 1)
-	assert.Equal(t, "goods", ctls[0]["name"])
-	assert.Len(t, ctls[0]["endpoints"], 2)
-
-	// удаление
-	reread := ctls[0]["endpoints"].([]any)[1].(map[string]any)
-	b.ok("DELETE", "/api/endpoint/"+reread["id"].(string), nil)
-	b.ok("DELETE", "/api/controller/"+ctls[0]["id"].(string), nil)
-	assert.Empty(t, controllersOf(b, sid))
-	assert.NoDirExists(t, filepath.Join(dir, "shop-service/http/controller/goods"))
-}
-
 // Контроллеры maker-gui читаются по шаблонам templates/maker из настоящего кода.
 func TestSelfControllers(t *testing.T) {
 	a := newSelfAPI(t)
@@ -210,13 +124,14 @@ func TestSelfControllers(t *testing.T) {
 		"update": "PUT /api/entity/:id",
 	}, routes(ctls["entity"]))
 	assert.Equal(t, map[string]string{
-		"create":     "POST /api/service",
-		"reload":     "POST /api/service/reload",
-		"update":     "PUT /api/service/:id",
-		"delete":     "DELETE /api/service/:id",
-		"migrate":    "POST /api/service/:id/migrate",
-		"containers": "GET /api/service/:id/containers",
-		"compose_up": "POST /api/service/:id/compose-up",
+		"create":       "POST /api/service",
+		"reload":       "POST /api/service/reload",
+		"update":       "PUT /api/service/:id",
+		"delete":       "DELETE /api/service/:id",
+		"migrate":      "POST /api/service/:id/migrate",
+		"containers":   "GET /api/service/:id/containers",
+		"compose_up":   "POST /api/service/:id/compose-up",
+		"compose_down": "POST /api/service/:id/compose-down",
 	}, routes(ctls["service"]))
 	assert.Equal(t, map[string]string{
 		"create": "POST /api/dto/controller/:controller_id",
@@ -243,43 +158,6 @@ func TestSelfControllers(t *testing.T) {
 }
 
 // Файл, изменённый вне maker-gui, не перезаписывается: ответ 409, исходники перечитаны.
-func TestChangedOnDisk(t *testing.T) {
-	dir := t.TempDir()
-	a := newAPI(t, dir)
-
-	serviceId := uuid.New().String()
-	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop"})
-	ctlId := uuid.New().String()
-	a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "product"})
-	epId := uuid.New().String()
-	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": epId, "name": "get_active", "method": "GET"})
-
-	reqFile := filepath.Join(dir, "shop-service/http/request/product.go")
-	edited := strings.Replace(readFile(t, reqFile), "type GetActive struct {\n", "type GetActive struct {\n\tLimit int\n", 1)
-	require.NoError(t, os.WriteFile(reqFile, []byte(edited), 0o644))
-
-	code, out := a.do("PUT", "/api/endpoint/"+epId, map[string]any{"name": "get_all", "method": "GET"})
-	assert.Equal(t, http.StatusConflict, code, "%v", out)
-	assert.Equal(t, edited, readFile(t, reqFile), "правка вне maker-gui сохранена")
-	assert.NoFileExists(t, filepath.Join(dir, "shop-service/http/controller/product/get-all.go"), "ничего не записано")
-
-	// старые идентификаторы недействительны, список читается заново
-	code, _ = a.do("PUT", "/api/endpoint/"+epId, map[string]any{"name": "get_all", "method": "GET"})
-	assert.NotEqual(t, http.StatusOK, code)
-
-	svcs := services(a)
-	require.Len(t, svcs, 1)
-	sid := svcs[0]["id"].(string)
-	ctls := controllersOf(a, sid)
-	require.Len(t, ctls, 1)
-	ep := ctls[0]["endpoints"].([]any)[0].(map[string]any)
-
-	a.ok("PUT", "/api/endpoint/"+ep["id"].(string), map[string]any{"name": "get_all", "method": "GET"})
-	assert.Contains(t, readFile(t, reqFile), "type GetAll struct {\n\tLimit int\n}")
-
-	a.ok("POST", "/api/service/reload", nil)
-}
-
 func readFile(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)

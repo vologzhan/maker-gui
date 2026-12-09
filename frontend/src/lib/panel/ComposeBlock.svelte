@@ -2,6 +2,7 @@
   import { service } from '../../api/controller/service'
   import type { ServiceContainers } from '../../api/response/service'
   import { composeErrorText, composeVisible } from './compose'
+  import ComposeActions from './ComposeActions.svelte'
   import SectionHeader from './SectionHeader.svelte'
 
   let { id }: { id: string } = $props()
@@ -26,11 +27,12 @@
     }
   }
 
-  async function up() {
+  /** Общий код up и down: выполнить команду, затем перечитать список (FAQ 7). */
+  async function run(command: (serviceId: string) => Promise<unknown>) {
     busy = true
     error = ''
     try {
-      await service.composeUp({ id })
+      await command(id)
       await load(id)
     } catch (e) {
       error = composeErrorText(e)
@@ -49,12 +51,13 @@
 
 {#if composeVisible(status, failed)}
   <div class="compose">
-    <SectionHeader level="h3" heading="Контейнеры">
-      {#snippet actions()}
-        <button onclick={up} disabled={busy}>docker compose up -d</button>
-        <button onclick={() => load(id)} disabled={busy} aria-label="Обновить статус">↻</button>
-      {/snippet}
-    </SectionHeader>
+    <SectionHeader level="h3" heading="Контейнеры" />
+    <ComposeActions
+      {busy}
+      onup={() => run((serviceId) => service.composeUp({ id: serviceId }))}
+      ondown={() => run((serviceId) => service.composeDown({ id: serviceId }))}
+      onreload={() => load(id)}
+    />
     {#if status && status.containers.length > 0}
       <ul>
         {#each status.containers as c (c.name)}

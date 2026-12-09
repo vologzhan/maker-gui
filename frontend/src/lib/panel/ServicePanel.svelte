@@ -3,7 +3,7 @@
   import { service } from '../../api/controller/service'
   import { saveForm } from '../actions'
   import { treeStore } from '../state.svelte'
-  import { sectionTitle, type TreeNode } from '../tree'
+  import type { TreeNode } from '../tree'
   import Field from './Field.svelte'
   import ComposeBlock from './ComposeBlock.svelte'
   import PageHeader from './PageHeader.svelte'
@@ -22,13 +22,14 @@
 </script>
 
 <div class="service">
-  <PageHeader {node} heading={data.name} deletable={!fixed} />
-  <p class="template">{data.template}</p>
-  <div class="sections">
+  <PageHeader {node} kind="service" heading={data.name} deletable={!fixed}>
+    {#snippet meta()}<span class="template">{data.template}</span>{/snippet}
+  </PageHeader>
+  <ul class="sections">
     {#each sections as section (section.key)}
-      <button class="link" onclick={() => openSection(section)}>{`${sectionTitle(section)} · ${section.children.length}`}</button>
+      <li><button class="link" onclick={() => openSection(section)}>{`${section.name} · ${section.children.length}`}</button></li>
     {/each}
-  </div>
+  </ul>
   <Field
     label="Имя сервиса"
     value={nameInput(data.default_name, data.name)}
@@ -40,14 +41,16 @@
 
 <style>
   .template {
-    margin: 0 0 8px;
     color: var(--muted);
     font-size: 14px;
   }
   .sections {
     display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    margin: 0 0 12px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    margin: 4px 0 12px;
+    padding: 0;
+    list-style: none;
   }
 </style>

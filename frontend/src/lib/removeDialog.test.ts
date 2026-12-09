@@ -23,21 +23,20 @@ describe('removeDialog', () => {
   it('сервис: требует ввод имени и показывает счётчик (FAQ 8)', () => {
     const dlg = removeDialog(nodeOf('service'), 3)
     expect(dlg.requireName).toBe('maker-gui')
-    expect(dlg.label).toBe('Удалить сервис')
+    expect(dlg.title).toContain('Удалить сервис')
     expect(dlg.text).toContain('3')
   })
 
-  it('группа контроллеров: подписи и текст про группу (FAQ 11)', () => {
+  it('контроллер: подписи и текст (FAQ 14)', () => {
     const dlg = removeDialog(nodeOf('controller'), 1)
-    expect(dlg.label).toBe('Удалить группу контроллеров')
-    expect(dlg.title).toContain('Удалить группу контроллеров')
-    expect(dlg.text).toContain('Группа контроллеров')
+    expect(dlg.title).toContain('Удалить контроллер')
+    expect(dlg.text).toContain('Контроллер и его endpoint будут удалены.')
     expect(dlg.requireName).toBeNull()
   })
 
-  it('endpoint и таблица: своя подпись, без ввода имени', () => {
-    expect(removeDialog(nodeOf('endpoint'), 0).label).toBe('Удалить endpoint')
-    expect(removeDialog(nodeOf('entity'), 0).label).toBe('Удалить таблицу')
+  it('endpoint и таблица: свой заголовок, без ввода имени', () => {
+    expect(removeDialog(nodeOf('endpoint'), 0).title).toContain('Удалить endpoint')
+    expect(removeDialog(nodeOf('entity'), 0).title).toContain('Удалить таблицу')
     expect(removeDialog(nodeOf('entity'), 0).requireName).toBeNull()
   })
 })

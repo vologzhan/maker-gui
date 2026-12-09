@@ -7,8 +7,7 @@
   import Field from './Field.svelte'
   import PageHeader from './PageHeader.svelte'
   import SectionHeader from './SectionHeader.svelte'
-  import IconButton from '../IconButton.svelte'
-  import { icons } from '../icons'
+  import AddButton from '../AddButton.svelte'
   import { addColumn } from './create'
   import { hasNameEdit, nameInput } from '../names'
 
@@ -18,7 +17,7 @@
 </script>
 
 <div>
-  <PageHeader {node} heading="Таблица" />
+  <PageHeader {node} kind="entity" heading="Таблица" />
   <Field
     label="Имя таблицы"
     value={nameInput(data.default_name, data.name)}
@@ -26,7 +25,7 @@
   />
   <SectionHeader level="h3" heading="Колонки">
     {#snippet actions()}
-      <IconButton icon={icons.plus} label="Колонка" onclick={() => addColumn(node.id)} />
+      <AddButton kind="column" onclick={() => addColumn(node.id)} />
     {/snippet}
   </SectionHeader>
   <ColumnTable attributes={data.attributes} />

@@ -27,7 +27,7 @@ export function endpointRows(group: TreeNode): EndpointRow[] {
     })
 }
 
-/** Группы раздела «Группы контроллеров» с их endpoint. */
+/** Группы раздела «Контроллеры» с их endpoint. */
 export function groupRows(section: TreeNode): GroupRow[] {
   return section.children
     .filter((c) => c.kind === 'controller')

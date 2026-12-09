@@ -53,6 +53,16 @@ func ComposeUp(ctx context.Context, dir string) error {
 	return err
 }
 
+// ComposeDown — `docker compose down` в папке сервиса, без -v: volumes сохраняются (FAQ 7).
+// Нет docker-compose.yaml или ошибка — 422.
+func ComposeDown(ctx context.Context, dir string) error {
+	if !HasCompose(dir) {
+		return unprocessable("в папке сервиса нет %s", composeFile)
+	}
+	_, err := compose(ctx, dir, composeUpTimeout, "down")
+	return err
+}
+
 // ParseComposePs разбирает вывод `docker compose ps --format composePsFormat`.
 func ParseComposePs(out string) []Container {
 	containers := []Container{}

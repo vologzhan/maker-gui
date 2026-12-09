@@ -16,10 +16,10 @@ function entityNode() {
 }
 
 describe('EntityForm: плюс «Колонка» в заголовке раздела (FAQ 5, 13)', () => {
-  it('плюс с aria-label «Колонка» стоит в строке заголовка «Колонки», до таблицы; текста «+ Колонка» нет', () => {
+  it('плюс с aria-label «Добавить колонку» стоит в строке заголовка «Колонки», до таблицы; текста «+ Колонка» нет', () => {
     const html = render(EntityForm, { props: { node: entityNode() } }).body
-    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Колонки(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Колонка"/)
-    expect(html.indexOf('aria-label="Колонка"')).toBeLessThan(html.indexOf('<table'))
+    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Колонки(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Добавить колонку"/)
+    expect(html.indexOf('aria-label="Добавить колонку"')).toBeLessThan(html.indexOf('<table'))
     expect(html).not.toContain('+ Колонка')
   })
 })

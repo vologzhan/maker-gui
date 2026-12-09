@@ -6,7 +6,7 @@ import EndpointForm from './EndpointForm.svelte'
 
 /** h2 и кнопка aria-label находятся внутри одного div строки заголовка (PageHeader). */
 const ROW_RE = (heading: string, label: string) =>
-  new RegExp(`<div class="page-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
+  new RegExp(`<div class="section-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}(?:<!--[^>]*-->)*</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
 
 function endpointNode(service: Partial<TreeService>, ep: Partial<TreeEndpoint> = {}) {
   const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
@@ -83,8 +83,8 @@ describe('EndpointForm', () => {
 describe('EndpointForm: плюс «Поле» в заголовках Request и Response (FAQ 5, 13)', () => {
   it('в каждом заголовке раздела плюс «Поле»; текста «+ Поле» нет', () => {
     const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
-    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Request(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Поле"/)
-    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Response(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Поле"/)
+    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Request(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Добавить поле"/)
+    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Response(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Добавить поле"/)
     expect(html).not.toContain('+ Поле')
   })
 })

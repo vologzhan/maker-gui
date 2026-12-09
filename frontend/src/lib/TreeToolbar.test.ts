@@ -3,9 +3,10 @@ import { render } from 'svelte/server'
 import Tree from './Tree.svelte'
 
 describe('Tree: панель над деревом (TASK 2, FAQ 2, 13)', () => {
-  it('плюс «Сервис» с подписью aria-label и текстовая кнопка «↻ Перечитать с диска»', () => {
+  it('кнопка «Сервис» с видимым текстом и подписью «Добавить сервис», текстовая кнопка «↻ Перечитать с диска»', () => {
     const html = render(Tree).body
-    expect(html).toContain('aria-label="Сервис"')
+    expect(html).toContain('>Сервис<')
+    expect(html).toContain('aria-label="Добавить сервис"')
     expect(html).toContain('↻ Перечитать с диска')
   })
 

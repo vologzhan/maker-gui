@@ -29,16 +29,16 @@ func TestRenameAndDeleteService(t *testing.T) {
 
 	a.ok("PUT", "/api/service/"+shopId, map[string]any{"name": "store"})
 
-	assert.DirExists(t, filepath.Join(dir, "store-service"))
-	assert.NoDirExists(t, filepath.Join(dir, "shop-service"))
-	assert.Contains(t, readFile(t, filepath.Join(dir, "store-service/http/go.mod")), "module store-service")
-	assert.Contains(t, readFile(t, findFileWith(t, dir, "bun.BaseModel")), `"store-service/shared/dto"`)
+	assert.DirExists(t, filepath.Join(dir, "store"))
+	assert.NoDirExists(t, filepath.Join(dir, "shop"))
+	assert.Contains(t, readFile(t, filepath.Join(dir, "store/go.mod")), "module store\n")
+	assert.FileExists(t, filepath.Join(dir, "store/entity/product.go"))
 
 	svcs := services(a)
 	require.Len(t, svcs, 2)
 
 	a.ok("DELETE", "/api/service/"+shopId, nil)
-	assert.NoDirExists(t, filepath.Join(dir, "store-service"))
+	assert.NoDirExists(t, filepath.Join(dir, "store"))
 	svcs = services(a)
 	require.Len(t, svcs, 1)
 	assert.Equal(t, "other", svcs[0]["name"])

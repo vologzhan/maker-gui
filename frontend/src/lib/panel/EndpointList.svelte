@@ -1,6 +1,5 @@
 <script lang="ts">
-  import IconButton from '../IconButton.svelte'
-  import { icons } from '../icons'
+  import RemoveButton from '../RemoveButton.svelte'
   import type { TreeNode } from '../tree'
   import ListRow from './ListRow.svelte'
   import RemoveConfirm from './RemoveConfirm.svelte'
@@ -20,7 +19,7 @@
           <span>{`${row.name} · ${row.method} · ${row.path}`}</span>
         {/snippet}
         {#snippet actions()}
-          <IconButton icon={icons.trash} label="Удалить" danger onclick={() => (target = row.node)} />
+          <RemoveButton kind="endpoint" onclick={() => (target = row.node)} />
         {/snippet}
       </ListRow>
     </li>

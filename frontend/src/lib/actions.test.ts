@@ -71,9 +71,9 @@ beforeEach(() => {
   mocks.epUpdate.mockResolvedValue({})
 })
 
-describe('serviceMenuItems (кнопка «+ Сервис», FAQ 3)', () => {
+describe('serviceMenuItems (кнопка «+ Сервис», FAQ 3, 15)', () => {
   it('один шаблон — всё равно один пункт создания сервиса', () => {
-    expect(serviceMenuItems(['go'])).toEqual([{ label: 'Создать сервис: go', op: 'createService', template: 'go' }])
+    expect(serviceMenuItems(['go'])).toEqual([{ label: 'Добавить сервис: go', op: 'createService', template: 'go' }])
   })
 
   it('по пункту на каждый шаблон', () => {
@@ -86,16 +86,16 @@ describe('serviceMenuItems (кнопка «+ Сервис», FAQ 3)', () => {
 })
 
 describe('menuItems', () => {
-  it('раздел групп контроллеров: пункт «Создать группу контроллеров» (TASK 16)', () => {
+  it('раздел контроллеров: пункт «Добавить контроллер» (TASK 16, FAQ 8)', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'controllers')
     if (!section) throw new Error('нет раздела контроллеров')
-    expect(menuItems(section)).toEqual([expect.objectContaining({ label: 'Создать группу контроллеров', kind: 'controller' })])
+    expect(menuItems(section)).toEqual([expect.objectContaining({ label: 'Добавить контроллер', kind: 'controller' })])
   })
 
-  it('раздел групп контроллеров: плюс «Группа контроллеров» без «+ » в подписи (TASK 15, FAQ 13)', () => {
+  it('раздел контроллеров: плюс «Добавить контроллер» (TASK 15, FAQ 13)', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'controllers')
     if (!section) throw new Error('нет раздела контроллеров')
-    expect(panelCreate(section)).toEqual(expect.objectContaining({ label: 'Группа контроллеров', kind: 'controller' }))
+    expect(panelCreate(section)).toEqual(expect.objectContaining({ label: 'Добавить контроллер', kind: 'controller' }))
   })
 
   it('endpoint — только «Переименовать» и «Удалить» (FAQ 9)', () => {
@@ -103,7 +103,7 @@ describe('menuItems', () => {
     expect(menuItems(ep).map((i) => i.op)).toEqual(['rename', 'delete'])
   })
 
-  it('контроллер — пункт «Создать» только endpoint (FAQ 9)', () => {
+  it('контроллер — пункт «Добавить endpoint» и только он (FAQ 9)', () => {
     const ctl = find(buildTree(data), 'field')
     const creates = menuItems(ctl).filter((i) => i.op === 'create')
     expect(creates).toEqual([expect.objectContaining({ kind: 'endpoint' })])
@@ -125,15 +125,15 @@ describe('panelCreate (правая панель, FAQ 5, 13)', () => {
   it('контроллер — создание endpoint с якорем-контроллером, подпись «Endpoint»', () => {
     const ctl = find(buildTree(data), 'field')
     const create = panelCreate(ctl)
-    expect(create).toEqual(expect.objectContaining({ op: 'create', kind: 'endpoint', label: 'Endpoint' }))
+    expect(create).toEqual(expect.objectContaining({ op: 'create', kind: 'endpoint', label: 'Добавить endpoint' }))
     expect(create?.anchor).toBe(ctl)
   })
 
-  it('раздел таблиц — создание таблицы с якорем-разделом, подпись «Таблица»', () => {
+  it('раздел таблиц — создание таблицы с якорем-разделом, подпись «Добавить таблицу»', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
     const create = panelCreate(section)
-    expect(create).toEqual(expect.objectContaining({ kind: 'entity', label: 'Таблица' }))
+    expect(create).toEqual(expect.objectContaining({ kind: 'entity', label: 'Добавить таблицу' }))
     expect(create?.anchor).toBe(section)
   })
 
@@ -146,7 +146,7 @@ describe('создание без имени (FAQ 4)', () => {
   it('таблица уходит с пустым именем — подбор имени делает бэкенд', async () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
-    await runCreate({ label: '+ Таблица', op: 'create', kind: 'entity', anchor: section })
+    await runCreate({ label: 'Добавить таблицу', op: 'create', kind: 'entity', anchor: section })
     expect(mocks.entCreate).toHaveBeenCalledWith(expect.objectContaining({ service_id: 'go', name: '' }))
   })
 })
@@ -162,5 +162,24 @@ describe('renameNode', () => {
     const ctl = find(buildTree(data), 'field')
     await renameNode(ctl, 'form')
     expect(mocks.ctlUpdate).toHaveBeenCalledWith({ id: 'ctl', name: 'form', path: '/api/field' })
+  })
+})
+
+describe('подписи меню сервиса и раздела таблиц (FAQ 8, 15)', () => {
+  it('меню сервиса без пунктов создания: только миграции, переименование, удаление', () => {
+    const svc = buildTree(data)[0]
+    expect(menuItems(svc).some((i) => i.op === 'create')).toBe(false)
+    expect(menuItems(svc).map((i) => i.op)).toEqual(expect.arrayContaining(['rename', 'delete']))
+  })
+
+  it('раздел таблиц: пункт «Добавить таблицу» (FAQ 8)', () => {
+    const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
+    if (!section) throw new Error('нет раздела таблиц')
+    expect(menuItems(section)).toEqual([expect.objectContaining({ label: 'Добавить таблицу', kind: 'entity' })])
+  })
+
+  it('контроллер: пункт «Добавить endpoint»', () => {
+    const ctl = find(buildTree(data), 'field')
+    expect(menuItems(ctl)).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Добавить endpoint', kind: 'endpoint' })]))
   })
 })

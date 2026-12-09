@@ -30,6 +30,10 @@ export type ServiceComposeUp = {
   id: Uuid
 }
 
+export type ServiceComposeDown = {
+  id: Uuid
+}
+
 // dto
 export type ServiceContainer = {
   name: string

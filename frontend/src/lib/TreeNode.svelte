@@ -39,6 +39,7 @@
 
 <div
   class="row"
+  data-key={node.key}
   class:selected
   class:menu-open={menuOpen}
   style:padding-left="{depth * 14 + 4}px"

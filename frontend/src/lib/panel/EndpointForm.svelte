@@ -7,8 +7,7 @@
   import FieldTable from './FieldTable.svelte'
   import PageHeader from './PageHeader.svelte'
   import SectionHeader from './SectionHeader.svelte'
-  import IconButton from '../IconButton.svelte'
-  import { icons } from '../icons'
+  import AddButton from '../AddButton.svelte'
   import { addField } from './create'
   import { ancestor, endpointDtoNames, hasFieldsOf } from './fieldRows'
   import type { TreeController } from '../../api/response/tree'
@@ -27,7 +26,7 @@
 </script>
 
 <div>
-  <PageHeader {node} heading="Endpoint" />
+  <PageHeader {node} kind="endpoint" heading="Endpoint" />
   <Field
     label="Имя"
     value={nameInput(d.default_name, d.name)}
@@ -59,13 +58,13 @@
   {#if withFields}
     <SectionHeader level="h3" heading="Request">
       {#snippet actions()}
-        <IconButton icon={icons.plus} label="Поле" onclick={() => addField(d.id, 'request', httpMethod(d.method), dtoNames)} />
+        <AddButton kind="field" onclick={() => addField(d.id, 'request', httpMethod(d.method), dtoNames)} />
       {/snippet}
     </SectionHeader>
     <FieldTable part="request" fields={d.request} {dtoNames} />
     <SectionHeader level="h3" heading="Response">
       {#snippet actions()}
-        <IconButton icon={icons.plus} label="Поле" onclick={() => addField(d.id, 'response', httpMethod(d.method), dtoNames)} />
+        <AddButton kind="field" onclick={() => addField(d.id, 'response', httpMethod(d.method), dtoNames)} />
       {/snippet}
     </SectionHeader>
     <FieldTable part="response" fields={d.response} {dtoNames} />

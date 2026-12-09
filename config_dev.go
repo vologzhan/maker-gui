@@ -2,7 +2,14 @@
 
 package main
 
+import "os"
+
+// getSourceDir — папка исходников проектов: MAKER_SRC_DIR, по умолчанию «../».
 func getSourceDir() (string, error) {
+	if dir := os.Getenv("MAKER_SRC_DIR"); dir != "" {
+		return dir, nil
+	}
+
 	return "../", nil
 }
 

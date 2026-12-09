@@ -1,0 +1,91 @@
+---
+name: ui-check
+description: Скриншоты интерфейса maker-gui на одинаковых тестовых данных во временной папке (headless Chromium через Playwright). Используй, чтобы визуально проверить вёрстку после правок фронтенда — страницы сервиса, контроллеров, endpoint, таблиц, меню дерева и блок «Контейнеры» после docker compose up -d.
+---
+
+# ui-check
+
+Скрипт `frontend/scripts/ui-check.mjs` поднимает свой dev-бекенд и vite на копии исходников,
+заполняет её через API и снимает скриншоты. Настоящий репозиторий, dev-сервер пользователя
+(порты 1551/5173) и его docker-контейнеры не затрагиваются.
+
+## Запуск
+
+```bash
+cd frontend   # из корня репозитория maker-gui
+npm run ui-check -- <абсолютный путь папки для скриншотов>
+# или: node scripts/ui-check.mjs <папка>
+```
+
+Папку для скриншотов бери вне репозиториев (scratchpad или папка `tests/` задачи).
+Прогон занимает 15–60 секунд (дольше, если go собирает бекенд с нуля). Код выхода: 0 — все
+скриншоты сняты; 1 — ошибка (в stderr — причина и последние строки логов `make run-dev`/`make run-front`);
+130/143 — прерван сигналом.
+
+Затем открой PNG инструментом Read и посмотри на них сам.
+
+Требования: docker с образом `postgres:18` (или доступ к Docker Hub), `go`, `make`, установленный
+`frontend/node_modules` (`npm install`; браузер Playwright — из `~/.cache/ms-playwright`, версия
+`playwright` в package.json зафиксирована под chromium-1234).
+
+## Что делает
+
+1. Временная папка `mktemp` (`/tmp/uicheck-XXXXXX`), в ней `src/`:
+   - копии соседних папок `maker-*` (рядом с репозиторием maker-gui, кроме самого maker-gui) и `maker` без `.git` и `node_modules`;
+   - копия исходников maker-gui, которые читает набор `maker`: `backend/`, `frontend/src/api/`, `go.mod`, `go.sum`
+     (replace `../maker`, `../maker-common` указывают на соседние копии).
+2. `make run-dev` (`PORT`, `MAKER_SRC_DIR=<tmp>/src`, `MAKER_GUI_DIR=<tmp>/src/maker-gui`) и
+   `make run-front` (`VITE_PORT`, `MAKER_BACKEND_URL`) на свободных портах; ждёт ответа `/api/tree` и vite.
+3. На каждый создаваемый шаблон (`templates` из `/api/tree`, сейчас `go`) — сервис
+   `uicheck-<5 случайных букв>-<шаблон>`. Данные одинаковые, меняется только суффикс имени:
+   - контроллер `product` (путь `/api/product`), DTO-тип `tag` (поля `label: string`, `weight: float` необязательное);
+   - endpoint `search` (POST `/search`): request `query: string` body, `limit: int` необязательное query,
+     `tags: tag[]` body; response `items: tag[]`, `total: int`, `created_at: datetime` необязательное;
+   - таблица `product`: колонки `id` (создаётся шаблоном), `title string(255)`, `price float NULL`, `created_at datetime`.
+   Шаблон `maker` создать нельзя — показывается копия maker-gui.
+4. В `.env` тестового сервиса — свободный `POSTGRES_PORT`.
+5. Скриншоты (окно 1680×1000, раскрыт только тестовый сервис).
+6. Уборка — всегда, при успехе, ошибке и SIGINT/SIGTERM/SIGHUP: закрыть браузер, остановить группы процессов
+   make, `docker compose down -v --remove-orphans` в каждой папке `uicheck-*`, удалить временную папку.
+   Скриншоты остаются.
+
+## Скриншоты
+
+При нескольких создаваемых шаблонах — подпапка на шаблон.
+
+| Файл | Что на нём | TASK |
+|---|---|---|
+| 01-page-service | страница сервиса: заголовок, шаблон, разделы, «Контейнеры» до up | 6, 7, 8, 9, 13 |
+| 02-menu-add-service | меню первой кнопки панели над деревом («+ Сервис») | 1, 2, 15 |
+| 03-menu-service | контекстное меню сервиса | 15, 16 |
+| 04-menu-controllers | меню раздела «Контроллеры» | 14, 15 |
+| 05-menu-controller | меню контроллера | 15 |
+| 06-menu-endpoint | меню endpoint | 15 |
+| 07-menu-entities | меню раздела «Таблицы» | 15 |
+| 08-menu-entity | меню таблицы | 15 |
+| 09-page-controllers | страница раздела контроллеров | 2, 3, 9, 14 |
+| 10-page-controller | страница контроллера: endpoints, типы DTO | 2–5, 9, 12, 14 |
+| 11-page-endpoint | страница endpoint: префикс пути, request/response, чекбоксы | 2–5, 9, 11, 12 |
+| 12-page-entities | страница раздела таблиц | 2, 3, 9 |
+| 13-page-entity | страница таблицы: колонки, чекбоксы NULL/PK | 2–5, 9, 12 |
+| 14-page-service-maker | фиксированный сервис maker-gui (шаблон maker) | 6, 7 |
+| 15-containers-up | «Контейнеры» после нажатия docker compose up -d | 8, 13 |
+| 16-containers-down | «Контейнеры» после нажатия docker compose down | 8, 13 |
+
+## Если что-то осталось
+
+Уборку нельзя выполнить только при SIGKILL (kill -9, жёсткое завершение терминала). Проверка и ручная уборка:
+
+```bash
+docker ps -a --filter name=uicheck-        # контейнеры
+docker volume ls --filter name=uicheck-    # тома
+ls -d /tmp/uicheck-*                       # временные папки
+# убрать: в каждой /tmp/uicheck-*/src/uicheck-* — docker compose down -v; затем rm -rf /tmp/uicheck-*
+# процессы скилла (не dev-сервер пользователя): grep -l 'MAKER_SRC_DIR=/tmp/uicheck\|MAKER_BACKEND_URL' /proc/[0-9]*/environ 2>/dev/null
+#   затем kill -TERM -<pgid> найденных групп (ps -o pgid= -p <pid>)
+```
+
+## Как дополнять
+
+Новый экран — в функцию `shoot` скрипта (`open(page, base, path)` по пути из имён, как в URL-хэше,
+или щелчок/правый щелчок по строке дерева) и строка в таблицу выше. Новые тестовые данные — в `seedService`.

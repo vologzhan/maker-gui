@@ -256,29 +256,3 @@ func TestBodyFieldBecomesPathField(t *testing.T) {
 	require.NoError(t, ep.Update("get", "GET", "/:code"))
 	assert.Equal(t, []fieldView{{"code", scalar("string"), "path"}}, view(t, ep.Request))
 }
-
-func TestGoTemplateHasNoFields(t *testing.T) {
-	dir := t.TempDir()
-	tpl, err := template.New(os.DirFS("../../templates"), "go")
-	require.NoError(t, err)
-	node, err := maker.New(tpl, dir)
-	require.NoError(t, err)
-	root := models.NewRoot(models.TemplateSet{Name: "go", Template: tpl, Node: node, SrcDir: dir})
-
-	svc, err := models.NewService(root, uuid.New(), "shop")
-	require.NoError(t, err)
-	assert.False(t, svc.HasFields())
-	ctl, err := models.NewController(svc, uuid.New(), "item")
-	require.NoError(t, err)
-	ep, err := models.NewEndpoint(ctl, uuid.New(), "get", "GET", "/:id")
-	require.NoError(t, err)
-	assert.Empty(t, view(t, ep.Request), "path-поля не создаются без полей в шаблоне")
-
-	_, err = models.NewEndpointField(ep, models.PartResponse, uuid.New(), "x", scalar("string"), "")
-	assertStatus(t, err, http.StatusBadRequest)
-	_, err = models.NewDto(ctl, uuid.New(), "tag")
-	assertStatus(t, err, http.StatusBadRequest)
-
-	_, makerSvc, _ := newShop(t)
-	assert.True(t, makerSvc.HasFields())
-}

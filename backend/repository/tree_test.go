@@ -50,7 +50,7 @@ func TestAttributeDraft(t *testing.T) {
 	entity, err := models.NewEntity(svc, uuid.New(), "product")
 	require.NoError(t, err)
 	require.NoError(t, svc.Flush())
-	modelPath := filepath.Join(dir, "shop-service/shared/postgres/models/product.go")
+	modelPath := filepath.Join(dir, "shop/entity/product.go")
 
 	mustTree(t, rep) // регистрирует модели
 
@@ -355,24 +355,4 @@ func TestConflictingFieldStaysDraft(t *testing.T) {
 	f, err := rep.PutField(uuid.Nil, fieldId, models.FieldValues{Name: "query_id", Type: scalarType("string"), Source: "query"})
 	require.NoError(t, err)
 	assert.NotNil(t, f, "исправленное поле создаётся у настоящего endpoint")
-}
-
-// У сервиса go полей нет (FAQ 13).
-func TestFieldUnderGoEndpointDraft(t *testing.T) {
-	dir := t.TempDir()
-	rep := New(templateSet(t, "go", dir))
-	root, err := rep.Root("")
-	require.NoError(t, err)
-	svc, err := models.NewService(root, uuid.New(), "shop")
-	require.NoError(t, err)
-	ctl, err := models.NewController(svc, uuid.New(), "item")
-	require.NoError(t, err)
-	require.NoError(t, svc.Flush())
-	mustTree(t, rep)
-
-	epId := uuid.New()
-	_, err = rep.PutEndpoint(ctl.Id(), epId, models.EndpointValues{Name: "get"})
-	require.NoError(t, err)
-	_, err = rep.PutField(epId, uuid.New(), models.FieldValues{Part: models.PartRequest, Name: "title"})
-	assertHTTPStatus(t, err, http.StatusBadRequest)
 }

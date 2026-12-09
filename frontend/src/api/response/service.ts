@@ -23,6 +23,9 @@ export type ServiceContainers = {
 export type ServiceComposeUp = {
 }
 
+export type ServiceComposeDown = {
+}
+
 // dto
 export type ServiceContainer = {
   name: string

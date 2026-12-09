@@ -23,6 +23,9 @@ type ServiceContainers struct {
 type ServiceComposeUp struct {
 }
 
+type ServiceComposeDown struct {
+}
+
 // dto
 type ServiceContainer struct {
 	Name   string `json:"name"`

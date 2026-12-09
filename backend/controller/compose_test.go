@@ -133,3 +133,33 @@ func TestComposeUpWithoutCompose(t *testing.T) {
 	assert.Contains(t, out["message"], "docker-compose.yaml")
 	assert.NoFileExists(t, calls)
 }
+
+func TestComposeDownSuccess(t *testing.T) {
+	calls := fakeDocker(t, "echo stopped")
+	a, sid := newComposeService(t, true)
+
+	a.ok("POST", "/api/service/"+sid+"/compose-down", nil)
+
+	log, err := os.ReadFile(calls)
+	require.NoError(t, err)
+	assert.Equal(t, "compose down\n", string(log), "без -v: volumes сохраняются (FAQ 7)")
+}
+
+func TestComposeDownFailure(t *testing.T) {
+	fakeDocker(t, "echo 'no such network' >&2; exit 1")
+	a, sid := newComposeService(t, true)
+
+	code, out := a.do("POST", "/api/service/"+sid+"/compose-down", nil)
+	assert.Equal(t, 422, code, "%v", out)
+	assert.Contains(t, out["message"], "no such network")
+}
+
+func TestComposeDownWithoutCompose(t *testing.T) {
+	calls := fakeDocker(t, "exit 0")
+	a, sid := newComposeService(t, false)
+
+	code, out := a.do("POST", "/api/service/"+sid+"/compose-down", nil)
+	assert.Equal(t, 422, code, "%v", out)
+	assert.Contains(t, out["message"], "docker-compose.yaml")
+	assert.NoFileExists(t, calls, "docker не вызывался")
+}

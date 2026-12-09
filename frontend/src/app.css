@@ -5,6 +5,7 @@
   --badge: #eef0f4;
   --warn: #b26a00;
   --danger: #a12020;
+  --add: #2e7d32;
   --muted: #7a8294;
   --label: #4a5263;
   /** Общая ширина содержимого страницы: строки списков растянуты на неё (решение 2). */
@@ -35,6 +36,15 @@ body {
   font: inherit;
   color: var(--accent);
   cursor: pointer;
+}
+
+/* Общие размеры текстового поля, select и поля префикса пути: одна высота и шрифт (TASK 11). */
+input[type='text'],
+select {
+  font: inherit;
+  box-sizing: border-box;
+  height: 26px;
+  padding: 2px 6px;
 }
 
 /* Строка полей в одну линию (решение 8): поля выровнены по линии полей ввода, без нижнего отступа. */

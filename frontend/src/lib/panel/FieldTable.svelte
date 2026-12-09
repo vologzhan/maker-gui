@@ -5,8 +5,7 @@
   import { sourceOptions, typeOptions } from '../fieldType'
   import { treeStore } from '../state.svelte'
   import ConfirmDialog from '../ConfirmDialog.svelte'
-  import IconButton from '../IconButton.svelte'
-  import { icons } from '../icons'
+  import RemoveButton from '../RemoveButton.svelte'
   import Field from './Field.svelte'
   import { fieldRows, type TablePart } from './fieldRows'
   import { fieldUpdate, type FieldChange } from './requests'
@@ -86,7 +85,7 @@
           {/if}
           <td class="actions">
             {#if row.removable}
-              <IconButton icon={icons.trash} label="Удалить" danger onclick={() => (confirm = f)} />
+              <RemoveButton kind="field" onclick={() => (confirm = f)} />
             {/if}
           </td>
         </tr>
@@ -119,7 +118,7 @@
     padding: 4px 8px 4px 0;
   }
   td {
-    vertical-align: top;
+    vertical-align: middle;
     padding: 4px 8px 4px 0;
   }
   td :global(.field) {

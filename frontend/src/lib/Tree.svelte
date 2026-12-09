@@ -3,8 +3,7 @@
   import { navigate, visibleNodes, type NavKey } from './keys'
   import { menuItems, renameNode, deleteNode, runCreate, saveForm, reportSaveError, serviceMenuItems, type MenuItem } from './actions'
   import { service } from '../api/controller/service'
-  import IconButton from './IconButton.svelte'
-  import { icons } from './icons'
+  import AddButton from './AddButton.svelte'
   import { countRemoved, type TreeNode } from './tree'
   import TreeNodeRow from './TreeNode.svelte'
   import ContextMenu from './ContextMenu.svelte'
@@ -25,6 +24,23 @@
   const visible = $derived(visibleNodes(treeStore.roots, isExpanded))
 
   const depthOf = (n: TreeNode) => n.path.length - 1
+
+  let treeEl = $state<HTMLElement | null>(null)
+
+  /**
+   * Выбор поменялся без клика по кнопке узла (переход по адресу, меню): фокус, оставшийся на кнопке
+   * другого узла, переносим на выбранный — рамка стоит на выбранном узле (FAQ 22).
+   */
+  $effect(() => {
+    const key = treeStore.selected?.key
+    const tree = treeEl
+    if (!key || !tree) return
+    const active = document.activeElement
+    if (!(active instanceof HTMLElement) || !tree.contains(active)) return
+    const owner = active.closest<HTMLElement>('[role=treeitem]')
+    if (!owner || owner.dataset.key === key) return
+    tree.querySelector<HTMLElement>(`[role=treeitem][data-key="${CSS.escape(key)}"]`)?.focus()
+  })
 
   function apply(key: NavKey) {
     const action = navigate(treeStore.roots, treeStore.selected, key, isExpanded)
@@ -102,13 +118,14 @@
 
 <div class="tree-wrap">
 <div class="toolbar">
-  <IconButton icon={icons.plus} label="Сервис" onclick={openServiceMenu} />
+  <AddButton kind="service" text="Сервис" onclick={openServiceMenu} />
   <button onclick={reloadFromDisk}>↻ Перечитать с диска</button>
 </div>
 <div
   class="tree"
   role="tree"
   tabindex="0"
+  bind:this={treeEl}
   {onkeydown}
   oncontextmenu={(e) => e.preventDefault()}
 >

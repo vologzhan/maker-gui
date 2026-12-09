@@ -19,4 +19,5 @@ func add(g *echo.Group, rep *repository.Repository) {
 	g.Add(http.MethodPost, "/:id/migrate", http.Handler((&Migrate{rep}).Handle))
 	g.Add(http.MethodGet, "/:id/containers", http.Handler((&Containers{rep}).Handle))
 	g.Add(http.MethodPost, "/:id/compose-up", http.Handler((&ComposeUp{rep}).Handle))
+	g.Add(http.MethodPost, "/:id/compose-down", http.Handler((&ComposeDown{rep}).Handle))
 }

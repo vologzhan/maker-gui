@@ -32,6 +32,10 @@ type ServiceComposeUp struct {
 	Id uuid.UUID `param:"id"`
 }
 
+type ServiceComposeDown struct {
+	Id uuid.UUID `param:"id"`
+}
+
 // dto
 type ServiceContainer struct {
 	Name   string `json:"name"`

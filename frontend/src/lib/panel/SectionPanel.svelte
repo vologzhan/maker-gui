@@ -1,6 +1,6 @@
 <script lang="ts">
   import { panelCreate } from '../actions'
-  import { sectionTitle, type TreeNode } from '../tree'
+  import type { TreeNode } from '../tree'
   import ChildList from './ChildList.svelte'
   import CreateButton from './CreateButton.svelte'
   import GroupList from './GroupList.svelte'
@@ -12,7 +12,7 @@
 </script>
 
 <div class="section">
-  <SectionHeader heading={sectionTitle(node)}>
+  <SectionHeader heading={node.name}>
     {#snippet actions()}
       <CreateButton action={create} />
     {/snippet}

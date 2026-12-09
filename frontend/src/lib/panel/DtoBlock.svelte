@@ -2,8 +2,8 @@
   import type { TreeDto } from '../../api/response/tree'
   import { dto } from '../../api/controller/dto'
   import ConfirmDialog from '../ConfirmDialog.svelte'
-  import IconButton from '../IconButton.svelte'
-  import { icons } from '../icons'
+  import AddButton from '../AddButton.svelte'
+  import RemoveButton from '../RemoveButton.svelte'
   import { reportSaveError, saveForm } from '../actions'
   import Field from './Field.svelte'
   import FieldTable from './FieldTable.svelte'
@@ -40,8 +40,8 @@
       onsave={(v) => (hasNameEdit(d.default_name, v as string) ? saveForm(() => dto.update({ id: d.id, name: v as string })) : Promise.resolve())}
     />
     <div class="actions">
-      <IconButton icon={icons.plus} label="Поле" onclick={() => addField(d.id, 'dto', '', dtoNames)} />
-      <IconButton icon={icons.trash} label="Удалить тип" danger onclick={() => (confirming = true)} />
+      <AddButton kind="field" onclick={() => addField(d.id, 'dto', '', dtoNames)} />
+      <RemoveButton kind="dto" onclick={() => (confirming = true)} />
     </div>
   </div>
   <FieldTable part="dto" fields={d.fields} {dtoNames} />

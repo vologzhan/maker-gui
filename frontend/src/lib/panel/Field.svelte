@@ -49,7 +49,7 @@
   }
 </script>
 
-<label class="field" class:missing class:invalid={error !== null}>
+<label class="field" class:missing class:invalid={error !== null} class:checkbox={kind === 'checkbox'}>
   {#if !hideLabel}
     <span class="title">
       {label}
@@ -104,9 +104,19 @@
   }
   input[type='text'],
   select {
-    font: inherit;
-    padding: 4px 6px;
     max-width: 360px;
+  }
+  /* Чекбокс: обёртка той же высоты, что текстовое поле; сам чекбокс по центру и крупнее (TASK 12). */
+  .checkbox {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+  }
+  .checkbox input[type='checkbox'] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
   }
   .missing input[type='text'],
   .missing select {

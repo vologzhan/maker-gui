@@ -1,9 +1,8 @@
+import { removeLabel } from './labels'
 import type { TreeNode } from './tree'
 
-/** Подписи и тексты удаления узла: шапка вкладки и дерево берут их отсюда (решение 7, FAQ 8, 11). */
+/** Тексты диалога удаления узла (решение 7, FAQ 8, 11). Подписи корзины — в labels.ts. */
 export interface RemoveDialog {
-  /** Подпись кнопки удаления на вкладке. */
-  label: string
   title: string
   text: string
   /** Если задано — удаление только после ввода этого имени (сервис, FAQ 8). */
@@ -20,35 +19,30 @@ export function removeDialog(node: TreeNode, count: number): RemoveDialog {
   switch (node.kind) {
     case 'service':
       return {
-        label: 'Удалить сервис',
-        title: `Удалить сервис «${name}»?`,
+        title: `${removeLabel('service')} «${name}»?`,
         text: withCount('Сервис будет удалён.', count),
         requireName: name,
       }
     case 'controller':
       return {
-        label: 'Удалить группу контроллеров',
-        title: `Удалить группу контроллеров «${name}»?`,
-        text: withCount('Группа контроллеров и её endpoint будут удалены.', count),
+        title: `${removeLabel('controller')} «${name}»?`,
+        text: withCount('Контроллер и его endpoint будут удалены.', count),
         requireName: null,
       }
     case 'entity':
       return {
-        label: 'Удалить таблицу',
-        title: `Удалить таблицу «${name}»?`,
+        title: `${removeLabel('entity')} «${name}»?`,
         text: withCount('Таблица и её колонки будут удалены.', count),
         requireName: null,
       }
     case 'endpoint':
       return {
-        label: 'Удалить endpoint',
-        title: `Удалить endpoint «${name}»?`,
+        title: `${removeLabel('endpoint')} «${name}»?`,
         text: withCount('Endpoint будет удалён.', count),
         requireName: null,
       }
     default:
       return {
-        label: 'Удалить',
         title: `Удалить «${name}»?`,
         text: count > 0 ? `Всего будет удалено элементов: ${count}.` : 'Элемент будет удалён.',
         requireName: null,

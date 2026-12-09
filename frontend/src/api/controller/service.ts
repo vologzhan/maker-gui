@@ -10,4 +10,5 @@ export const service = {
   migrate: (req: request.ServiceMigrate) => call<response.ServiceMigrate>('Post', '/api/service' + '/:id/migrate', req),
   containers: (req: request.ServiceContainers) => call<response.ServiceContainers>('Get', '/api/service' + '/:id/containers', req),
   composeUp: (req: request.ServiceComposeUp) => call<response.ServiceComposeUp>('Post', '/api/service' + '/:id/compose-up', req),
+  composeDown: (req: request.ServiceComposeDown) => call<response.ServiceComposeDown>('Post', '/api/service' + '/:id/compose-down', req),
 }

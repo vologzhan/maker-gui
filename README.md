@@ -58,6 +58,20 @@ make npm-install   # once
 make run-front
 ```
 
+Environment variables for an isolated dev run (all optional, defaults are used when unset):
+
+- `MAKER_SRC_DIR` — folder with projects for `make run-dev` (default `../`);
+- `PORT` — backend port (default `1551`);
+- `VITE_PORT` — frontend dev server port (default `5173`);
+- `MAKER_BACKEND_URL` — backend address that Vite proxies `/api` to (default `http://localhost:1551`).
+
+For example, a test copy of the projects on other ports:
+
+```sh
+MAKER_SRC_DIR=/tmp/maker-test PORT=1552 make run-dev
+VITE_PORT=5174 MAKER_BACKEND_URL=http://localhost:1552 make run-front
+```
+
 Frontend checks: `npm run check` and `npm test` in `frontend/`. The built frontend (`frontend/dist`) is not
 committed: only `frontend/dist/.gitkeep` is kept so that the backend compiles without a build.
 
