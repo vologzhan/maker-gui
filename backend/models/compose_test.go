@@ -17,15 +17,15 @@ func TestParseComposePs(t *testing.T) {
 		{"пустые строки", "\n  \n", []models.Container{}},
 		{
 			"порты пустые",
-			"shop-app-1\texited\t\n",
-			[]models.Container{{Name: "shop-app-1", State: "exited", Ports: ""}},
+			"shop-app-1\tExited (1) 2 minutes ago\t\n",
+			[]models.Container{{Name: "shop-app-1", Status: "Exited (1) 2 minutes ago", Ports: ""}},
 		},
 		{
 			"несколько контейнеров, CRLF, без последнего перевода строки",
-			"shop-db-1\trunning\t0.0.0.0:5433->5432/tcp, [::]:5433->5432/tcp\r\nshop-app-1\trunning\t0.0.0.0:8080->8080/tcp",
+			"shop-db-1\tUp 5 seconds\t0.0.0.0:5433->5432/tcp, [::]:5433->5432/tcp\r\nshop-app-1\tUp 5 seconds\t0.0.0.0:8080->8080/tcp",
 			[]models.Container{
-				{Name: "shop-db-1", State: "running", Ports: "0.0.0.0:5433->5432/tcp, [::]:5433->5432/tcp"},
-				{Name: "shop-app-1", State: "running", Ports: "0.0.0.0:8080->8080/tcp"},
+				{Name: "shop-db-1", Status: "Up 5 seconds", Ports: "0.0.0.0:5433->5432/tcp, [::]:5433->5432/tcp"},
+				{Name: "shop-app-1", Status: "Up 5 seconds", Ports: "0.0.0.0:8080->8080/tcp"},
 			},
 		},
 		{"только имя", "shop-db-1\n", []models.Container{{Name: "shop-db-1"}}},

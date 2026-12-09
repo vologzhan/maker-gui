@@ -15,15 +15,15 @@ const (
 	// composeUpTimeout — `up -d` может скачивать образы (FAQ 12)
 	composeUpTimeout = 5 * time.Minute
 	composePsTimeout = 30 * time.Second
-	// composePsFormat — строка на контейнер: имя, состояние, порты (FAQ 12)
-	composePsFormat = "{{.Name}}\t{{.State}}\t{{.Ports}}"
+	// composePsFormat — строка на контейнер: имя, статус («Up 5 seconds», «Exited (1) …» — с кодом выхода, FAQ 16.1), порты
+	composePsFormat = "{{.Name}}\t{{.Status}}\t{{.Ports}}"
 )
 
 // Container — контейнер из `docker compose ps`.
 type Container struct {
-	Name  string
-	State string
-	Ports string
+	Name   string
+	Status string
+	Ports  string
 }
 
 // Функции ниже работают с папкой сервиса на диске и не трогают дерево:
@@ -63,7 +63,7 @@ func ParseComposePs(out string) []Container {
 		}
 		parts := strings.SplitN(line, "\t", 3)
 		parts = append(parts, "", "")
-		containers = append(containers, Container{Name: parts[0], State: parts[1], Ports: parts[2]})
+		containers = append(containers, Container{Name: parts[0], Status: parts[1], Ports: parts[2]})
 	}
 	return containers
 }

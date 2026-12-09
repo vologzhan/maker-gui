@@ -33,7 +33,7 @@ export type ServiceComposeUp = {
 // dto
 export type ServiceContainer = {
   name: string
-  state: string
+  status: string
   ports: string
 }
 

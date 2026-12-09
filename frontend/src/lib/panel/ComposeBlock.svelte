@@ -52,7 +52,7 @@
     {#if status && status.containers.length > 0}
       <ul>
         {#each status.containers as c (c.name)}
-          <li>{c.name} · {c.state}{c.ports ? ` · ${c.ports}` : ''}</li>
+          <li>{c.name} · {c.status}{c.ports ? ` · ${c.ports}` : ''}</li>
         {/each}
       </ul>
     {:else if status}

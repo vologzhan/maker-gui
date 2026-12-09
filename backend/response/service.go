@@ -25,7 +25,7 @@ type ServiceComposeUp struct {
 
 // dto
 type ServiceContainer struct {
-	Name  string `json:"name"`
-	State string `json:"state"`
-	Ports string `json:"ports"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
+	Ports  string `json:"ports"`
 }

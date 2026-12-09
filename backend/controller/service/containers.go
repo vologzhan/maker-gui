@@ -34,7 +34,7 @@ func (c *Containers) Handle(ctx context.Context, req request.ServiceContainers) 
 		return nil, err
 	}
 	for _, ct := range containers {
-		res.Containers = append(res.Containers, response.ServiceContainer{Name: ct.Name, State: ct.State, Ports: ct.Ports})
+		res.Containers = append(res.Containers, response.ServiceContainer{Name: ct.Name, Status: ct.Status, Ports: ct.Ports})
 	}
 
 	return res, nil
