@@ -4,7 +4,7 @@
   import ChildList from './ChildList.svelte'
   import CreateButton from './CreateButton.svelte'
   import GroupList from './GroupList.svelte'
-  import SectionHeader from './SectionHeader.svelte'
+  import PageHeader from './PageHeader.svelte'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -12,11 +12,11 @@
 </script>
 
 <div class="section">
-  <SectionHeader heading={node.name}>
-    {#snippet actions()}
+  <PageHeader {node}>
+    {#snippet extra()}
       <CreateButton action={create} />
     {/snippet}
-  </SectionHeader>
+  </PageHeader>
   {#if node.kind === 'controllers'}
     <GroupList {node} />
   {:else}

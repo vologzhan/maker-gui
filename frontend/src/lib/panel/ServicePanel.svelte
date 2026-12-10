@@ -22,20 +22,20 @@
 </script>
 
 <div class="service">
-  <PageHeader {node} kind="service" heading={data.name} deletable={!fixed}>
+  <PageHeader {node}>
     {#snippet meta()}<span class="template">{data.template}</span>{/snippet}
   </PageHeader>
+  <Field
+    label="Имя"
+    value={nameInput(data.default_name, data.name)}
+    disabled={fixed}
+    onsave={(v) => (hasNameEdit(data.default_name, v as string) ? saveForm(() => service.update({ id: node.id, name: v as string })) : Promise.resolve())}
+  />
   <ul class="sections">
     {#each sections as section (section.key)}
       <li><button class="link" onclick={() => openSection(section)}>{`${section.name} · ${section.children.length}`}</button></li>
     {/each}
   </ul>
-  <Field
-    label="Имя сервиса"
-    value={nameInput(data.default_name, data.name)}
-    disabled={fixed}
-    onsave={(v) => (hasNameEdit(data.default_name, v as string) ? saveForm(() => service.update({ id: node.id, name: v as string })) : Promise.resolve())}
-  />
   <ComposeBlock id={node.id} />
 </div>
 

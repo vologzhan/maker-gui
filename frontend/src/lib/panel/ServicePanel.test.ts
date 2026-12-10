@@ -67,14 +67,20 @@ describe('ServicePanel: ссылки разделов со счётчиками 
     expect(html).not.toContain('Таблицы ·')
   })
 
-  it('порядок: заголовок, строка шаблона, ссылки разделов, поле «Имя сервиса»', () => {
+  it('порядок: заголовок, поле «Имя», ссылки разделов (TASK 11, 12)', () => {
     const node = serviceNode(false, { has_entities: true, controllers: [ctl], entities: [ent('a')] })
     const html = strip(render(ServicePanel, { props: { node } }).body)
     const at = (s: string) => html.indexOf(s)
     expect(at('<h2>maker-gui</h2>')).toBeGreaterThanOrEqual(0)
     expect(at('<h2>maker-gui</h2>')).toBeLessThan(at('maker</span>'))
-    expect(at('maker</span>')).toBeLessThan(at('Контроллеры · 1'))
-    expect(at('Контроллеры · 1')).toBeLessThan(at('Имя сервиса'))
+    expect(at('maker</span>')).toBeLessThan(at('class="title'))
+    expect(at('class="title')).toBeLessThan(at('Контроллеры · 1'))
+  })
+
+  it('поле называется «Имя», текста «Имя сервиса» нет (TASK 11)', () => {
+    const html = strip(render(ServicePanel, { props: { node: serviceNode(false) } }).body)
+    expect(html).not.toContain('Имя сервиса')
+    expect(html).toMatch(/<span class="title[^"]*">\s*Имя\s*<\/span>/)
   })
 })
 
@@ -86,5 +92,11 @@ describe('ServicePanel: информация о шаблоне и перечит
     expect(html).not.toContain('Общие типы')
     expect(html).not.toContain('Шаблон:')
     expect(html).not.toContain('фиксированный сервис')
+  })
+})
+
+describe('ServicePanel: подписи «Сервис» над заголовком нет (FAQ 20)', () => {
+  it('нет элемента с текстом «Сервис»', () => {
+    expect(strip(render(ServicePanel, { props: { node: serviceNode(false) } }).body)).not.toMatch(/>\s*Сервис\s*</)
   })
 })

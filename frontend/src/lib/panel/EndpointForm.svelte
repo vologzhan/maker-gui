@@ -26,7 +26,7 @@
 </script>
 
 <div>
-  <PageHeader {node} kind="endpoint" heading="Endpoint" />
+  <PageHeader {node} />
   <Field
     label="Имя"
     value={nameInput(d.default_name, d.name)}
@@ -72,6 +72,9 @@
 </div>
 
 <style>
+  .route {
+    column-gap: 12px;
+  }
   .path-pair {
     display: flex;
     flex-direction: column;

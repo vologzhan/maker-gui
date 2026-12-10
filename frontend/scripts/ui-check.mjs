@@ -298,6 +298,12 @@ async function shoot(page, base, out, svc, self) {
     await page.keyboard.press('Escape')
   }
 
+  // главная «Сервисы» по пустому адресу (FAQ 3): выбранного узла нет, ждём заголовок страницы
+  await page.goto(base + '/')
+  await page.getByRole('heading', { name: 'Сервисы', exact: true }).waitFor()
+  await page.waitForLoadState('networkidle')
+  await shot('00-page-home')
+
   const ctl = [svc, 'controllers', 'product']
   await open(page, base, [svc])
   await shot('01-page-service')

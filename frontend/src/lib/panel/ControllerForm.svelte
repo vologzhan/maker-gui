@@ -8,6 +8,7 @@
   import { addDto } from './create'
   import type { TreeNode } from '../tree'
   import EndpointList from './EndpointList.svelte'
+  import RowGrid from './RowGrid.svelte'
   import DtoBlock from './DtoBlock.svelte'
   import Field from './Field.svelte'
   import PageHeader from './PageHeader.svelte'
@@ -25,7 +26,7 @@
 </script>
 
 <div>
-  <PageHeader {node} kind="controller" heading="Контроллер" />
+  <PageHeader {node} />
   <Field
     label="Имя"
     value={nameInput(d.default_name, d.name)}
@@ -42,7 +43,9 @@
       <CreateButton action={endpointCreate} />
     {/snippet}
   </SectionHeader>
-  <EndpointList group={node} />
+  <RowGrid columns={4}>
+    <EndpointList group={node} />
+  </RowGrid>
   {#if withFields}
     <SectionHeader level="h3" heading="Типы DTO">
       {#snippet actions()}

@@ -23,3 +23,18 @@ describe('EntityForm: плюс «Колонка» в заголовке разд
     expect(html).not.toContain('+ Колонка')
   })
 })
+
+describe('EntityForm: поле «Имя» (FAQ 15)', () => {
+  it('поле называется «Имя», текста «Имя таблицы» нет', () => {
+    const html = render(EntityForm, { props: { node: entityNode() } }).body.replace(/<!--[\s\S]*?-->/g, '')
+    expect(html).not.toContain('Имя таблицы')
+    expect(html).toMatch(/<span class="title[^"]*">\s*Имя\s*<\/span>/)
+  })
+})
+
+describe('EntityForm: подписи «Таблица» над заголовком нет (FAQ 20)', () => {
+  it('нет элемента с текстом «Таблица»', () => {
+    const html = render(EntityForm, { props: { node: entityNode() } }).body.replace(/<!--[\s\S]*?-->/g, '')
+    expect(html).not.toMatch(/>\s*Таблица\s*</)
+  })
+})

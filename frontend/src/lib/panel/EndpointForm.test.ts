@@ -51,9 +51,10 @@ describe('EndpointForm', () => {
     expect(html).toMatch(/class="field-row route[^"]*"/)
   })
 
-  it('h2 «Endpoint» и корзина «Удалить endpoint» в одной строке заголовка, текста кнопки нет (TASK 10, 11, FAQ 4)', () => {
+  it('подписи «Endpoint» нет, h2 с именем endpoint и корзина «Удалить endpoint» в одной строке (TASK 2, 10, 11, FAQ 4, 20)', () => {
     const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
-    expect(html).toMatch(ROW_RE('Endpoint', 'Удалить endpoint'))
+    expect(html).not.toMatch(/>(?:<!--[^>]*-->)*Endpoint(?:<!--[^>]*-->)*</)
+    expect(html).toMatch(ROW_RE('list', 'Удалить endpoint'))
     expect(html).not.toMatch(/>Удалить endpoint</)
   })
 

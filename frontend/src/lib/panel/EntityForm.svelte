@@ -17,9 +17,9 @@
 </script>
 
 <div>
-  <PageHeader {node} kind="entity" heading="Таблица" />
+  <PageHeader {node} />
   <Field
-    label="Имя таблицы"
+    label="Имя"
     value={nameInput(data.default_name, data.name)}
     onsave={(v) => (hasNameEdit(data.default_name, v as string) ? saveForm(() => entity.update({ id: node.id, name: v as string })) : Promise.resolve())}
   />

@@ -1,40 +1,29 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import RemoveButton from '../RemoveButton.svelte'
-  import type { ItemKind } from '../labels'
   import type { TreeNode } from '../tree'
-  import RemoveConfirm from './RemoveConfirm.svelte'
+  import RemoveNodeButton from './RemoveNodeButton.svelte'
   import SectionHeader from './SectionHeader.svelte'
 
-  /** Заголовок страницы: имя, затем корзина удаления в той же строке (FAQ 4, 6, 8). */
+  /**
+   * Заголовок страницы: имя узла, мета и действия в одну строку (TASK 2, FAQ 4, 8, 20 — без подписи вида).
+   * Корзина узла выводится сама (для разделов ничего не рисует); extra — кнопки перед ней (например «+» раздела).
+   */
   let {
     node,
-    kind,
-    heading,
-    deletable = true,
     meta,
+    extra,
   }: {
     node: TreeNode
-    /** Вид элемента: подпись корзины «Удалить <что>» (FAQ 13). */
-    kind: ItemKind
-    heading: string
-    /** У фиксированного сервиса кнопки нет (FAQ 8). */
-    deletable?: boolean
-    /** Текст рядом с именем, до корзины (шаблон сервиса). */
+    /** Текст рядом с именем, до действий (шаблон сервиса). */
     meta?: Snippet
+    /** Дополнительные кнопки перед корзиной. */
+    extra?: Snippet
   } = $props()
-
-  let confirming = $state(false)
 </script>
 
-<SectionHeader {heading} {meta}>
+<SectionHeader heading={node.name} {meta}>
   {#snippet actions()}
-    {#if deletable}
-      <RemoveButton {kind} onclick={() => (confirming = true)} />
-    {/if}
+    {#if extra}{@render extra()}{/if}
+    <RemoveNodeButton {node} />
   {/snippet}
 </SectionHeader>
-
-{#if confirming}
-  <RemoveConfirm {node} oncancel={() => (confirming = false)} />
-{/if}

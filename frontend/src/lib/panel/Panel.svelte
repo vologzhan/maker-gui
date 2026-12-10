@@ -6,11 +6,15 @@
   import ControllerForm from './ControllerForm.svelte'
   import EndpointForm from './EndpointForm.svelte'
   import MigrationBanner from './MigrationBanner.svelte'
+  import { backLink } from './backLink'
+  import HomePanel from './HomePanel.svelte'
 </script>
 
 <div class="panel">
   {#if treeStore.selected}
     {@const node = treeStore.selected}
+    {@const back = backLink(node)}
+    <button class="link back" onclick={() => treeStore.select(back.node)}>← {back.label}</button>
     <MigrationBanner {node} />
     {#key node.key}
       {#if node.kind === 'service'}
@@ -26,7 +30,7 @@
       {/if}
     {/key}
   {:else}
-    <p class="hint">Выберите элемент в дереве.</p>
+    <HomePanel services={treeStore.roots} />
   {/if}
 </div>
 
@@ -34,5 +38,10 @@
   .panel {
     padding: 16px;
     max-width: var(--content-width);
+  }
+  .back {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
   }
 </style>

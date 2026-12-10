@@ -52,9 +52,10 @@ describe('ControllerForm: endpoint и удаление (FAQ 11)', () => {
     expect(html).not.toContain('+ Endpoint')
   })
 
-  it('заголовок вкладки — «Контроллер», корзина в той же строке справа (TASK 13, 14, FAQ 4)', () => {
+  it('подписи вида над заголовком нет, имя в заголовке, корзина в той же строке справа (TASK 2, 13, 14, FAQ 4, 20)', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true) } }).body
-    expect(html).toMatch(ROW_RE('Контроллер', 'Удалить контроллер'))
+    expect(html).not.toMatch(/>(?:<!--[^>]*-->)*Контроллер(?:<!--[^>]*-->)*</)
+    expect(html).toMatch(ROW_RE('item', 'Удалить контроллер'))
     expect(html).not.toMatch(/>Удалить контроллер</)
   })
 })
@@ -81,5 +82,24 @@ describe('ControllerForm: раздел «Endpoints» с плюсом «Доба�
   it('заголовок «Endpoints», плюс «Добавить endpoint» в той же строке', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true, 'maker', [ep]) } }).body
     expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Endpoints(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Добавить endpoint"/)
+  })
+})
+
+describe('ControllerForm: endpoint — строки общей сетки (TASK 8, 9, 10, FAQ 7, 8, 10)', () => {
+  const ep = (id: string, name: string, method: string, full_path: string) =>
+    ({ default_name: false, id, name, method, path: '', full_path, draft: false, missing: [], request: [], response: [] })
+  const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '')
+  const ROW = (name: string, method: string, path: string) => new RegExp(
+    `<li class="list-row[^"]*">\\s*<a class="link cell[^"]*"[^>]*>${name}</a>\\s*` +
+    `<span class="cell[^"]*">${method}</span>\\s*<span class="cell[^"]*">${path}</span>\\s*` +
+    `<div class="cell actions[^"]*">(?:(?!</li>)[\\s\\S])*aria-label="Удалить endpoint"`)
+
+  it('имя, метод и путь — отдельные ячейки, корзина в ячейке кнопок, без « · »; сетка из 4 колонок', () => {
+    const node = controllerNode(true, 'maker', [ep('e1', 'list', 'Get', '/api/item/list'), ep('e2', 'create', 'Post', '/api/item')])
+    const html = strip(render(ControllerForm, { props: { node } }).body)
+    expect(html).toMatch(ROW('list', 'GET', '/api/item/list'))
+    expect(html).toMatch(ROW('create', 'POST', '/api/item'))
+    expect(html).not.toContain(' · ')
+    expect(html).toMatch(/<ul class="row-grid[^"]*" style="grid-template-columns: repeat\(4, max-content\);?">/)
   })
 })

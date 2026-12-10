@@ -1,39 +1,38 @@
 <script lang="ts">
-  import RemoveButton from '../RemoveButton.svelte'
   import type { TreeNode } from '../tree'
   import ListRow from './ListRow.svelte'
-  import RemoveConfirm from './RemoveConfirm.svelte'
+  import RemoveNodeButton from './RemoveNodeButton.svelte'
   import { endpointRows } from './controllerRows'
 
-  let { group }: { group: TreeNode } = $props()
+  /**
+   * Строки endpoint группы: имя, метод, путь, кнопки (FAQ 7). Без контейнера — их вкладывают в RowGrid из 4 колонок.
+   * nested — отступ имени под строкой контроллера на странице «Контроллеры».
+   */
+  let { group, nested = false }: { group: TreeNode; nested?: boolean } = $props()
 
   const rows = $derived(endpointRows(group))
-  let target = $state.raw<TreeNode | null>(null)
 </script>
 
-<ul class="endpoints">
-  {#each rows as row (row.node.key)}
-    <li>
-      <ListRow>
-        {#snippet content()}
-          <span>{`${row.name} · ${row.method} · ${row.path}`}</span>
-        {/snippet}
-        {#snippet actions()}
-          <RemoveButton kind="endpoint" onclick={() => (target = row.node)} />
-        {/snippet}
-      </ListRow>
-    </li>
-  {/each}
-</ul>
-
-{#if target}
-  <RemoveConfirm node={target} oncancel={() => (target = null)} />
-{/if}
+{#each rows as row (row.node.key)}
+  <ListRow node={row.node} {nested}>
+    {#snippet cells()}
+      <span class="cell method">{row.method}</span>
+      <span class="cell path">{row.path}</span>
+    {/snippet}
+    {#snippet actions()}
+      <RemoveNodeButton node={row.node} />
+    {/snippet}
+  </ListRow>
+{/each}
 
 <style>
-  .endpoints {
-    margin: 4px 0 8px;
-    padding-left: 18px;
+  .method {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--label);
+  }
+  .path {
+    color: var(--muted);
     font-size: 13px;
   }
 </style>

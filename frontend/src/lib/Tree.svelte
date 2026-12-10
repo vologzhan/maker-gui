@@ -1,9 +1,9 @@
 <script lang="ts">
   import { treeStore } from './state.svelte'
   import { navigate, visibleNodes, type NavKey } from './keys'
-  import { menuItems, renameNode, deleteNode, runCreate, saveForm, reportSaveError, serviceMenuItems, type MenuItem } from './actions'
-  import { service } from '../api/controller/service'
-  import AddButton from './AddButton.svelte'
+  import { menuItems, renameNode, deleteNode, runCreate, type MenuItem } from './actions'
+  import AddServiceButton from './AddServiceButton.svelte'
+  import ReloadButton from './ReloadButton.svelte'
   import { countRemoved, type TreeNode } from './tree'
   import TreeNodeRow from './TreeNode.svelte'
   import ContextMenu from './ContextMenu.svelte'
@@ -12,8 +12,8 @@
   import { hasNameEdit } from './names'
   import { applyMigration } from './migration'
 
-  /** row — строка, к которой относится меню; у меню «+ Сервис» строки нет (null). */
-  type Menu = { x: number; y: number; items: MenuItem[]; row: TreeNode | null }
+  /** row — строка, к которой относится меню узла (меню «+ Сервис» — в AddServiceButton). */
+  type Menu = { x: number; y: number; items: MenuItem[]; row: TreeNode }
   type Confirm = { node: TreeNode; count: number }
 
   let menu = $state<Menu | null>(null)
@@ -61,24 +61,13 @@
     menu = null
     if (item.op === 'rename') startRename(item.node)
     else if (item.op === 'delete') askDelete(item.node)
-    else if (item.op === 'create' || item.op === 'createService') void runCreate(item)
+    else if (item.op === 'create') void runCreate(item)
     else if (item.op === 'migrate') void applyMigration(item.node, true)
   }
 
   function openMenu(node: TreeNode, event: MouseEvent) {
     const items = menuItems(node)
     menu = items.length > 0 ? { x: event.clientX, y: event.clientY, items, row: node } : null
-  }
-
-  function reloadFromDisk() {
-    saveForm(() => service.reload({})).catch(reportSaveError)
-  }
-
-  /** «+ Сервис»: список шаблонов под кнопкой, даже если шаблон один (FAQ 3). */
-  function openServiceMenu(event: MouseEvent) {
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-    const items = serviceMenuItems(treeStore.templates)
-    menu = items.length > 0 ? { x: rect.left, y: rect.bottom, items, row: null } : null
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -118,8 +107,8 @@
 
 <div class="tree-wrap">
 <div class="toolbar">
-  <AddButton kind="service" text="Сервис" onclick={openServiceMenu} />
-  <button onclick={reloadFromDisk}>↻ Перечитать с диска</button>
+  <AddServiceButton text="Сервис" />
+  <ReloadButton />
 </div>
 <div
   class="tree"
@@ -138,7 +127,7 @@
       renaming={renamingKey === node.key}
       onselect={(n) => treeStore.select(n)}
       ontoggle={(n) => treeStore.toggle(n)}
-      menuOpen={menu?.row?.key === node.key}
+      menuOpen={menu?.row.key === node.key}
       oncontext={(n, e) => openMenu(n, e)}
       onrename={commitRename}
       oncancelrename={() => (renamingKey = null)}
