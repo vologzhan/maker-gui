@@ -111,8 +111,9 @@ type TreeRelation struct {
 	Name        string    `json:"name"`
 	Kind        string    `json:"kind"`
 	Table       string    `json:"table"`
-	Via         string    `json:"via"`
+	JoinFrom    string    `json:"join_from"`
+	JoinTo      string    `json:"join_to"`
 	Placeholder string    `json:"placeholder"`
-	Warn        bool      `json:"warn"`
+	Warn        string    `json:"warn"`
 	Missing     []string  `json:"missing"`
 }

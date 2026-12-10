@@ -1,3 +1,4 @@
+import { listAddAt } from './listAddHtml'
 import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import type { TreeGet, TreeService } from '../../api/response/tree'
@@ -17,20 +18,16 @@ function roots(): TreeNode[] {
   return buildTree(data)
 }
 
-/** Строка заголовка «Сервисы»: h2 и кнопка «Добавить сервис» в одном div (SectionHeader). */
-const HEADER_RE = /<div class="section-header[^"]*">(?:<!--[^>]*-->)*<h2>Сервисы(?:<!--[^>]*-->)*<\/h2>(?:(?!<\/div>)[\s\S])*?aria-label="Добавить сервис"/
-
 describe('HomePanel: главная «Сервисы» (TASK 1; FAQ 2, 3, 4)', () => {
-  it('заголовок «Сервисы» и «+ Добавить сервис» в одной строке', () => {
+  it('«+ Сервис» внизу списка сервисов', () => {
     const html = render(HomePanel, { props: { services: roots() } }).body
-    expect(html).toMatch(HEADER_RE)
+    expect(listAddAt(html, 'Добавить сервис', 'Сервис')).toBeGreaterThan(html.lastIndexOf('</ul>'))
   })
 
   it('«↻ Перечитать с диска» под заголовком', () => {
     const html = render(HomePanel, { props: { services: roots() } }).body
     const at = (s: string) => html.indexOf(s)
     expect(at('↻ Перечитать с диска')).toBeGreaterThan(at('<h2>Сервисы</h2>'))
-    expect(at('↻ Перечитать с диска')).toBeGreaterThan(at('aria-label="Добавить сервис"'))
   })
 
   it('у каждого сервиса имя и шаблон серым; корзина «Удалить сервис» только у нефиксированного', () => {

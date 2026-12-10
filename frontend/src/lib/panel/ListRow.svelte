@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte'
   import { treeStore } from '../state.svelte'
   import { hashFromPath, type TreeNode } from '../tree'
+  import { isRemoveTarget } from '../removeHover'
   import { rowClickOpens } from './rowClick'
 
   /**
@@ -11,9 +12,27 @@
    * draggable="false" и user-select: text — чтобы протяжка по имени выделяла текст, а не тащила ссылку.
    * cells — дополнительные ячейки после имени, каждая отдельным элементом с классом cell.
    * nested — отступ имени: строка вложена в строку выше (endpoint под контроллером).
+   * removing — подсветка удаления: строка удалится вместе с соседней, над корзиной которой курсор.
+   * onremovehover — курсор вошёл на корзину строки (true) или ушёл с неё (false).
+   * onopen — открытие строки вместо выбора узла (раздел на странице сервиса ещё раскрывает сервис в дереве).
    */
-  let { node, nested = false, cells, actions }: { node: TreeNode; nested?: boolean; cells?: Snippet; actions?: Snippet } =
-    $props()
+  let {
+    node,
+    nested = false,
+    removing = false,
+    onremovehover,
+    onopen,
+    cells,
+    actions,
+  }: {
+    node: TreeNode
+    nested?: boolean
+    removing?: boolean
+    onremovehover?: (on: boolean) => void
+    onopen?: () => void
+    cells?: Snippet
+    actions?: Snippet
+  } = $props()
 
   let actionsCell: HTMLDivElement | undefined = $state()
 
@@ -21,7 +40,9 @@
     const inActions = actionsCell?.contains(event.target as Node) ?? false
     if (!inActions) event.preventDefault()
     const click = { inActions, keyboard: event.detail === 0, selectedText: window.getSelection()?.toString() ?? '' }
-    if (rowClickOpens(click)) treeStore.select(node)
+    if (!rowClickOpens(click)) return
+    if (onopen) onopen()
+    else treeStore.select(node)
   }
 </script>
 
@@ -29,10 +50,18 @@
   svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions
   Клик по всей строке — только мышь (FAQ 9, 18); с клавиатуры строка открывается ссылкой имени, семантика списка li сохраняется.
 -->
-<li class="list-row" onclick={onrowclick}>
+<li class="list-row" class:removing onclick={onrowclick}>
   <a class="link cell name" class:nested href={hashFromPath(node.path)} draggable="false">{node.name}</a>
   {@render cells?.()}
-  <div class="cell actions" bind:this={actionsCell}>{@render actions?.()}</div>
+  <!-- svelte-ignore a11y_no_static_element_interactions — наведение только подсвечивает строку, действий нет -->
+  <div
+    class="cell actions"
+    bind:this={actionsCell}
+    onpointerover={(e) => isRemoveTarget(e.target) && onremovehover?.(true)}
+    onpointerout={(e) => isRemoveTarget(e.target) && onremovehover?.(false)}
+  >
+    {@render actions?.()}
+  </div>
 </li>
 
 <style>

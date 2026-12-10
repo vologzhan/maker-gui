@@ -17,3 +17,16 @@ describe('Field: select без текущего значения в вариан
     expect(html.match(/<option/g)).toHaveLength(2)
   })
 })
+
+describe('Field: предупреждение warning', () => {
+  it('жёлтая рамка (warned, не invalid) и текст под полем, без подсказки при наведении; без warning — нет', () => {
+    const html = render(Field, { props: { label: 'Имя', value: '', warning: 'Задайте своё имя', onsave: noop } }).body
+    expect(html).toMatch(/<label class="field[^"]*\bwarned\b/)
+    expect(html).not.toMatch(/\binvalid\b/)
+    expect(html.replace(/<!--[\s\S]*?-->/g, '')).toMatch(/<input[^>]*>\s*<span class="warning[^"]*">Задайте своё имя<\/span>/)
+    expect(html).not.toContain('title=')
+    const plain = render(Field, { props: { label: 'Имя', value: '', onsave: noop } }).body
+    expect(plain).not.toMatch(/\bwarned\b/)
+    expect(plain).not.toContain('title=')
+  })
+})

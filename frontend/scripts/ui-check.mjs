@@ -252,6 +252,8 @@ async function seedService(api, name, template) {
   const gid = id()
   await api('POST', `/api/entity/service/${sid}`, { id: gid, name: 'tag', link_tables: [] })
   await api('POST', `/api/attribute/entity/${gid}`, { id: id(), name_db: 'label', type: 'string', length: 50 })
+  // самоссылка: обратная связь Tags в tag — условное автоимя («change me» в «Связях»)
+  await api('POST', `/api/attribute/entity/${gid}`, { id: id(), name_db: 'parent_id', type: 'fk', fk_table: 'tag' })
   const lid = id()
   // связка m2m создаётся сразу с двумя таблицами (FAQ 57)
   await api('POST', `/api/entity/service/${sid}`, { id: lid, name: 'product_tag', link_tables: ['product', 'tag'] })
@@ -305,6 +307,13 @@ async function shoot(page, base, out, svc, self) {
     log(`снят ${file}.png`)
   }
   const row = (/** @type {string} */ text) => page.getByRole('treeitem').filter({ has: page.getByText(text, { exact: true }) }).first()
+  // наведение на корзину: подсветка того, что удалится; потом курсор уводится в угол
+  const hover = async (/** @type {import('playwright').Locator} */ trash, /** @type {string} */ file) => {
+    await trash.hover()
+    await page.waitForTimeout(100)
+    await shot(file)
+    await page.mouse.move(0, 0)
+  }
   const menu = async (/** @type {string} */ text, /** @type {string} */ file) => {
     await row(text).click({ button: 'right' })
     await page.waitForTimeout(150)
@@ -321,6 +330,7 @@ async function shoot(page, base, out, svc, self) {
   const ctl = [svc, 'controllers', 'product']
   await open(page, base, [svc])
   await shot('01-page-service')
+  await hover(page.locator('.list-row').first(), '01b-hover-row-section')
 
   await page.locator('.toolbar button').first().click()
   await page.waitForTimeout(150)
@@ -339,14 +349,18 @@ async function shoot(page, base, out, svc, self) {
 
   await open(page, base, [svc, 'controllers'])
   await shot('09-page-controllers')
+  await hover(page.locator('.list-row').first().getByRole('button', { name: 'Удалить контроллер' }), '09b-hover-remove-controller')
   await open(page, base, ctl)
   await shot('10-page-controller')
+  await hover(page.locator('.dto .head').getByRole('button', { name: 'Удалить тип' }).first(), '10b-hover-remove-dto')
+  await hover(page.locator('.page-header').getByRole('button', { name: 'Удалить контроллер' }), '10c-hover-remove-page')
   await open(page, base, [...ctl, 'search'])
   await shot('11-page-endpoint')
+  await hover(page.locator('tr').nth(2).getByRole('button', { name: 'Удалить поле' }), '11b-hover-remove-field')
   await open(page, base, [svc, 'entities'])
   await shot('12-page-entities')
-  // диалог «+ many-to-many»: выбор двух таблиц (FAQ 57), без создания
-  await page.locator('button', { hasText: 'many-to-many' }).first().click()
+  // диалог «+ Таблица m2m»: выбор двух таблиц (FAQ 57), без создания
+  await page.locator('button', { hasText: 'Таблица m2m' }).first().click()
   const dlg = page.getByRole('dialog', { name: 'Связь many-to-many' })
   await dlg.locator('select').nth(0).selectOption('product')
   await dlg.locator('select').nth(1).selectOption('tag')
@@ -354,10 +368,18 @@ async function shoot(page, base, out, svc, self) {
   await dlg.getByRole('button', { name: 'Отмена' }).click()
   await open(page, base, [svc, 'entities', 'product'])
   await shot('13-page-entity')
+  await hover(page.locator('tr').nth(3).getByRole('button', { name: 'Удалить колонку' }), '13d-hover-remove-column')
+  await hover(page.locator('tbody tr').nth(1).locator('td').nth(4), '13e-hover-row-column')
+  // SQL миграции — всплывающим блоком под шапкой, поверх страницы
+  await page.getByRole('button', { name: 'Показать SQL' }).click()
+  await shot('13g-migration-sql')
+  await page.getByRole('button', { name: 'Скрыть SQL' }).click()
   await open(page, base, [svc, 'entities', 'product_tag'])
   await shot('13b-page-entity-m2m')
   await open(page, base, [svc, 'entities', 'author'])
   await shot('13c-page-entity-author')
+  await open(page, base, [svc, 'entities', 'tag'])
+  await shot('13f-page-entity-self-ref')
   if (self) {
     // у копии maker-gui два сервиса с одним именем (наборы go и maker): путь в хэше неоднозначен, выбор — щелчком по строке с меткой maker
     const fixed = page.getByRole('treeitem').filter({ has: page.getByText(self, { exact: true }) }).filter({ has: page.getByText('maker', { exact: true }) })
@@ -403,7 +425,8 @@ async function main() {
   const backend = `http://localhost:${backendPort}`
   const front = `http://localhost:${vitePort}`
   const dev = startMake('run-dev', { PORT: String(backendPort), MAKER_SRC_DIR: src, MAKER_GUI_DIR: join(src, 'maker-gui') })
-  const vite = startMake('run-front', { VITE_PORT: String(vitePort), MAKER_BACKEND_URL: backend })
+  // --bypass-lock: vite 8 не запускает второй dev-сервер проекта, а dev-сервер пользователя может работать
+  const vite = startMake('run-front', { VITE_PORT: String(vitePort), MAKER_BACKEND_URL: backend, VITE_FLAGS: '--bypass-lock' })
   await waitReady(`${backend}/api/tree`, dev, 'make run-dev')
   await waitReady(front, vite, 'make run-front')
   log(`бекенд ${backend}, vite ${front}`)

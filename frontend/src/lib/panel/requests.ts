@@ -1,3 +1,4 @@
+import { defaultFits } from './columnDefault'
 import type { AttributeUpdate } from '../../api/request/attribute'
 import type { ControllerUpdate } from '../../api/request/controller'
 import type { EndpointUpdate } from '../../api/request/endpoint'
@@ -35,17 +36,29 @@ export function attributeUpdate(d: TreeAttribute, change: AttributeChange): Attr
   const type = change.type ?? d.type
   const pkTypeChanged = d.pk_row && type !== d.type
   const leavesFk = d.type === 'fk' && d.fk_table !== '' && type !== 'fk'
+  const nullable = change.nullable ?? d.nullable
   return {
     id: d.id,
     name_db: leavesFk ? (change.name_db ?? d.name_db) : keptName(d, d.name_db, change.name_db),
     type,
     length: type === 'string' ? (change.length ?? d.length) : 0,
-    default: pkTypeChanged ? '' : (change.default ?? d.default),
+    default: pkTypeChanged ? '' : (change.default ?? keptDefault(d, type, nullable, change.fk_table)),
     fk_table: type === 'fk' ? (change.fk_table ?? d.fk_table) : '',
-    nullable: change.nullable ?? d.nullable,
+    nullable,
     primary_key: change.primary_key ?? d.primary_key,
     unique: change.unique ?? d.unique,
   }
+}
+
+/**
+ * Default при смене типа или Nullable: остаётся, если подходит новому типу (0 у int → float, NULL при
+ * включённом Nullable), иначе сбрасывается. Без этих смен — как есть: своё выражение не трогается.
+ * Тип FK проверяется по типу PK цели, пока цель та же.
+ */
+function keptDefault(d: TreeAttribute, type: string, nullable: boolean, fkTable?: string): string {
+  if (type === d.type && nullable === d.nullable) return d.default
+  const sameTarget = d.type === 'fk' && (fkTable ?? d.fk_table) === d.fk_table
+  return defaultFits(d.default, type, nullable, sameTarget ? d.fk_type : '') ? d.default : ''
 }
 
 /**

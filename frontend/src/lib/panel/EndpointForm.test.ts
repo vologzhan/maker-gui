@@ -1,3 +1,4 @@
+import { listAddAt } from './listAddHtml'
 import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import type { TreeEndpoint, TreeService } from '../../api/response/tree'
@@ -81,11 +82,13 @@ describe('EndpointForm', () => {
   })
 })
 
-describe('EndpointForm: плюс «Поле» в заголовках Request и Response (FAQ 5, 13)', () => {
-  it('в каждом заголовке раздела плюс «Поле»; текста «+ Поле» нет', () => {
+describe('EndpointForm: «+ Поле» внизу Request и Response', () => {
+  it('плюс «Поле» под каждым списком полей, перед следующим разделом', () => {
     const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
-    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Request(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Добавить поле"/)
-    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Response(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Добавить поле"/)
-    expect(html).not.toContain('+ Поле')
+    const request = listAddAt(html, 'Добавить поле', 'Поле')
+    const response = listAddAt(html.slice(request + 1), 'Добавить поле', 'Поле') + request + 1
+    expect(request).toBeGreaterThan(html.indexOf('>Request<'))
+    expect(request).toBeLessThan(html.indexOf('>Response<'))
+    expect(response).toBeGreaterThan(html.indexOf('>Response<'))
   })
 })

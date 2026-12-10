@@ -65,9 +65,16 @@ describe('applyMigration (FAQ 27)', () => {
 
   it('из плашки: ошибка только в плашке', async () => {
     mocks.migrate.mockRejectedValue(new Error('boom'))
-    await applyMigration(find('shop'))
+    expect(await applyMigration(find('shop'))).toBe(false)
     expect(migrationErrors.shop).toBe('boom')
     expect(toasts).toEqual([])
+  })
+
+  it('успех — true, прежняя ошибка сброшена', async () => {
+    migrationErrors.shop = 'old'
+    mocks.migrate.mockResolvedValue({})
+    expect(await applyMigration(find('shop'))).toBe(true)
+    expect(migrationErrors.shop).toBeUndefined()
   })
 })
 

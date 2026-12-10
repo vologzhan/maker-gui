@@ -1,4 +1,6 @@
 <script lang="ts">
+  import NameField from './NameField.svelte'
+  import ListAdd from './ListAdd.svelte'
   import type { TreeEndpoint } from '../../api/response/tree'
   import { endpoint } from '../../api/controller/endpoint'
   import { saveForm } from '../actions'
@@ -12,7 +14,6 @@
   import { ancestor, endpointDtoNames, hasFieldsOf } from './fieldRows'
   import type { TreeController } from '../../api/response/tree'
   import { endpointUpdate, httpMethod } from './requests'
-  import { hasNameEdit, nameInput, namePlaceholder } from '../names'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -27,12 +28,11 @@
 
 <div>
   <PageHeader {node} />
-  <Field
-    label="Имя"
-    value={nameInput(d.default_name, d.name)}
-    placeholder={namePlaceholder(d.default_name, d.name)}
+  <NameField
+    name={d.name}
+    defaultName={d.default_name}
     missing={node.missing.includes('name')}
-    onsave={(v) => (hasNameEdit(d.default_name, v as string) ? saveForm(() => endpoint.update(endpointUpdate(d, { name: v as string }))) : Promise.resolve())}
+    onsave={(name) => saveForm(() => endpoint.update(endpointUpdate(d, { name })))}
   />
   <div class="field-row route">
     <Field
@@ -57,18 +57,12 @@
     </div>
   </div>
   {#if withFields}
-    <SectionHeader level="h3" heading="Request">
-      {#snippet actions()}
-        <AddButton kind="field" onclick={() => addField(d.id, 'request', httpMethod(d.method), dtoNames)} />
-      {/snippet}
-    </SectionHeader>
+    <SectionHeader level="h3" heading="Request" />
     <FieldTable part="request" fields={d.request} {dtoNames} />
-    <SectionHeader level="h3" heading="Response">
-      {#snippet actions()}
-        <AddButton kind="field" onclick={() => addField(d.id, 'response', httpMethod(d.method), dtoNames)} />
-      {/snippet}
-    </SectionHeader>
+    <ListAdd><AddButton kind="field" onclick={() => addField(d.id, 'request', httpMethod(d.method), dtoNames)} /></ListAdd>
+    <SectionHeader level="h3" heading="Response" />
     <FieldTable part="response" fields={d.response} {dtoNames} />
+    <ListAdd><AddButton kind="field" onclick={() => addField(d.id, 'response', httpMethod(d.method), dtoNames)} /></ListAdd>
   {/if}
 </div>
 

@@ -1,13 +1,14 @@
 <script lang="ts">
+  import NameField from './NameField.svelte'
   import type { TreeService } from '../../api/response/tree'
   import { service } from '../../api/controller/service'
   import { saveForm } from '../actions'
   import { treeStore } from '../state.svelte'
   import type { TreeNode } from '../tree'
-  import Field from './Field.svelte'
   import ComposeBlock from './ComposeBlock.svelte'
+  import ListRow from './ListRow.svelte'
   import PageHeader from './PageHeader.svelte'
-  import { hasNameEdit, nameInput, namePlaceholder } from '../names'
+  import RowGrid from './RowGrid.svelte'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -25,18 +26,21 @@
   <PageHeader {node}>
     {#snippet meta()}<span class="template">{data.template}</span>{/snippet}
   </PageHeader>
-  <Field
-    label="Имя"
-    value={nameInput(data.default_name, data.name)}
-    placeholder={namePlaceholder(data.default_name, data.name)}
+  <NameField
+    name={data.name}
+    defaultName={data.default_name}
     disabled={fixed}
-    onsave={(v) => (hasNameEdit(data.default_name, v as string) ? saveForm(() => service.update({ id: node.id, name: v as string })) : Promise.resolve())}
+    onsave={(name) => saveForm(() => service.update({ id: node.id, name }))}
   />
-  <ul class="sections">
+  <RowGrid columns={3}>
     {#each sections as section (section.key)}
-      <li><button class="link" onclick={() => openSection(section)}>{`${section.name} · ${section.children.length}`}</button></li>
+      <ListRow node={section} onopen={() => openSection(section)}>
+        {#snippet cells()}
+          <span class="cell count">· {section.children.length}</span>
+        {/snippet}
+      </ListRow>
     {/each}
-  </ul>
+  </RowGrid>
   <ComposeBlock id={node.id} />
 </div>
 
@@ -45,13 +49,8 @@
     color: var(--muted);
     font-size: 14px;
   }
-  .sections {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    margin: 4px 0 12px;
-    padding: 0;
-    list-style: none;
+  .count {
+    color: var(--muted);
+    font-size: 13px;
   }
 </style>

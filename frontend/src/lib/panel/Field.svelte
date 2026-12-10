@@ -13,6 +13,7 @@
     optionLabel = (option: string) => option,
     placeholder = '',
     missing = false,
+    warning = '',
     disabled = false,
     hideLabel = false,
     onsave,
@@ -26,6 +27,8 @@
     /** Подсказка в пустом текстовом поле (имя по умолчанию). */
     placeholder?: string
     missing?: boolean
+    /** Предупреждение: поле в жёлтой рамке, как незаполненное (missing), текст — под полем. */
+    warning?: string
     disabled?: boolean
     /** Ячейка таблицы: подпись не выводится, label остаётся aria-label. */
     hideLabel?: boolean
@@ -55,7 +58,7 @@
   }
 </script>
 
-<label class="field" class:missing class:invalid={error !== null} class:checkbox={kind === 'checkbox'}>
+<label class="field" class:missing class:invalid={error !== null} class:warned={warning !== ''} class:checkbox={kind === 'checkbox'}>
   {#if !hideLabel}
     <span class="title">
       {label}
@@ -95,6 +98,7 @@
     />
   {/if}
   {#if error}<span class="error">{error}</span>{/if}
+  {#if warning}<span class="warning">{warning}</span>{/if}
 </label>
 
 <style>
@@ -130,7 +134,8 @@
     margin: 0;
   }
   .missing input[type='text'],
-  .missing select {
+  .missing select,
+  .warned input[type='text'] {
     background: #fff4e0;
     border-color: var(--warn, #b26a00);
   }
@@ -140,5 +145,9 @@
   }
   .error {
     color: var(--danger);
+  }
+  .warning {
+    font-size: 11px;
+    color: var(--warn);
   }
 </style>

@@ -1,12 +1,13 @@
 import type { AttributeCreate } from '../../api/request/attribute'
 import type { TreeAttribute } from '../../api/response/tree'
+import { typeDefault } from './columnDefault'
 import { hasNameEdit, nameInput } from '../names'
 
 export interface ColumnRow {
   attribute: TreeAttribute
   /** Строка PK таблицы (`pk_row`): тип из int/uuid, NULL и Default не задаются, удалить нельзя. */
   isPk: boolean
-  /** Строка PK связки (m2m): вместо метки — переключатель «Включить» (FAQ 40). */
+  /** Строка PK связки (m2m): вместо корзины — кнопка «enable»/«disable» (FAQ 40). */
   isPkToggle: boolean
   /** Длина задаётся только у string (FAQ 10). */
   showLength: boolean
@@ -104,6 +105,30 @@ export function fkTableOptions(tables: string[], value: string): string[] {
   if (value !== '' && !options.includes(value)) options.push(value)
 
   return options
+}
+
+/** Колонки времени с кнопками «+ <имя>» под колонками: тип datetime; created_at — now(), updated_at и deleted_at — NULL. */
+export const timestampColumns = [
+  { name: 'created_at', nullable: false },
+  { name: 'updated_at', nullable: true },
+  { name: 'deleted_at', nullable: true },
+] as const
+
+export type TimestampColumn = (typeof timestampColumns)[number]
+
+/** Колонка с именем name уже есть в таблице (записанная или черновик): кнопка «+ <имя>» недоступна. */
+export function hasColumn(attributes: TreeAttribute[], name: string): boolean {
+  return attributes.some((a) => a.name_db === name)
+}
+
+/** Тело создания колонки времени: datetime, Default — как у кнопки auto (now(), у Nullable — NULL). */
+export function timestampColumnBody(entityId: string, id: string, column: TimestampColumn): AttributeCreate {
+  return {
+    ...createColumnBody(entityId, id, 'datetime'),
+    name_db: column.name,
+    nullable: column.nullable,
+    default: typeDefault('datetime', column.nullable),
+  }
 }
 
 /** Тело создания: тип — переданный (по умолчанию первый в списке, TASK 12). */

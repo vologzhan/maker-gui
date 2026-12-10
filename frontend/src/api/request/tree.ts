@@ -109,9 +109,10 @@ export type TreeRelation = {
   name: string
   kind: string
   table: string
-  via: string
+  join_from: string
+  join_to: string
   placeholder: string
-  warn: boolean
+  warn: string
   missing: string[]
 }
 

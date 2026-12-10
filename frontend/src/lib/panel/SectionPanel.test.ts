@@ -1,3 +1,4 @@
+import { listAddAt } from './listAddHtml'
 import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import type { TreeEntity, TreeService } from '../../api/response/tree'
@@ -29,7 +30,7 @@ function controllersSection(): TreeNode {
 }
 
 describe('SectionPanel: группы с endpoint (TASK 17, 18, 21, 22, FAQ 9)', () => {
-  it('у каждой группы путь, строка endpoint — ячейки имя, метод, путь (FAQ 7); корзина контроллера стоит перед плюсом «Добавить endpoint» (FAQ 21)', () => {
+  it('у каждой группы путь, строка endpoint — ячейки имя, метод, путь (FAQ 7); под endpoint контроллера — «+ Endpoint»', () => {
     const ep = { default_name: false, id: 'ep', name: 'list', method: 'post', path: '/list', full_path: '/api/item/list', draft: false, missing: [], request: [], response: [] }
     const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
       id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
@@ -41,29 +42,28 @@ describe('SectionPanel: группы с endpoint (TASK 17, 18, 21, 22, FAQ 9)', 
     const html = render(SectionPanel, { props: { node: section } }).body
     expect(html).toContain('/api/item')
     expect(strip(html)).toMatch(/<span class="cell[^"]*">POST<\/span>\s*<span class="cell[^"]*">\/api\/item\/list<\/span>/)
-    const plus = html.indexOf('aria-label="Добавить endpoint"')
-    expect(plus).toBeGreaterThan(-1)
-    expect(plus).toBeGreaterThan(html.indexOf('aria-label="Удалить контроллер"'))
+    const plus = listAddAt(html, 'Добавить endpoint', 'Endpoint')
+    expect(plus).toBeGreaterThan(html.indexOf('/api/item/list'))
     expect(html.indexOf('aria-label="Удалить контроллер"')).toBeGreaterThan(-1)
-    expect(html).not.toContain('+ Endpoint')
   })
 })
 
 describe('SectionPanel: заголовок раздела групп контроллеров (TASK 20, FAQ 5, 11)', () => {
-  it('заголовок — «Контроллеры», плюс «Добавить контроллер» в той же строке', () => {
+  it('заголовок — «Контроллеры», «+ Контроллер» под списком', () => {
     const html = render(SectionPanel, { props: { node: controllersSection() } }).body
-    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h2>Контроллеры(?:<!--[^>]*-->)*<\/h2>(?:(?!<\/div>)[\s\S])*?aria-label="Добавить контроллер"/)
-    expect(html).not.toContain('+ Добавить контроллер')
+    expect(html).toMatch(/<h2>Контроллеры(?:<!--[^>]*-->)*<\/h2>/)
+    expect(listAddAt(html, 'Добавить контроллер', 'Контроллер')).toBeGreaterThan(html.indexOf('Пока пусто.'))
   })
 })
 
-describe('SectionPanel: список детей, плюс в заголовке и удаление в строке (FAQ 5, 11)', () => {
-  it('показывает таблицы, плюс «Добавить таблицу» в заголовке раздела и корзину в строке', () => {
+describe('SectionPanel: список детей, плюсы под списком и удаление в строке (FAQ 5, 11)', () => {
+  it('показывает таблицы, корзину в строке, «+ Таблица» и «+ Таблица m2m» под списком', () => {
     const html = render(SectionPanel, { props: { node: entitiesSection() } }).body
     expect(html).toContain('product')
-    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?aria-label="Добавить таблицу"/)
-    expect(html).not.toContain('+ Добавить таблицу')
     expect(html).toContain('aria-label="Удалить таблицу"')
+    const end = html.lastIndexOf('</ul>')
+    expect(listAddAt(html, 'Добавить таблицу', 'Таблица')).toBeGreaterThan(end)
+    expect(html.slice(end)).toContain('>Таблица m2m<')
   })
 
   it('строка таблицы — ячейка имени и ячейка кнопок в сетке из 2 колонок (TASK 4, FAQ 9, 10)', () => {

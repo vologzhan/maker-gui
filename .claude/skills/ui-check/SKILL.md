@@ -41,6 +41,7 @@ npm run ui-check -- <абсолютный путь папки для скрин�
    - контроллер `product` (путь `/api/product`), DTO-тип `tag` (поля `label: string`, `weight: float` необязательное);
    - endpoint `search` (POST `/search`): request `query: string` body, `limit: int` необязательное query,
      `tags: tag[]` body; response `items: tag[]`, `total: int`, `created_at: datetime` необязательное;
+   - таблица `tag` с самоссылкой `parent_id → tag` (обратная связь — условное имя, «change me»);
    - таблица `product`: колонки `id` (создаётся шаблоном), `title string(255)`, `price float NULL`, `created_at datetime`.
    Шаблон `maker` создать нельзя — показывается копия maker-gui.
 4. В `.env` тестового сервиса — свободный `POSTGRES_PORT`.
@@ -56,6 +57,7 @@ npm run ui-check -- <абсолютный путь папки для скрин�
 | Файл | Что на нём | TASK |
 |---|---|---|
 | 01-page-service | страница сервиса: заголовок, шаблон, разделы, «Контейнеры» до up | 6, 7, 8, 9, 13 |
+| 01b-hover-row-section | наведение на строку раздела: подсвечена строка | — |
 | 02-menu-add-service | меню первой кнопки панели над деревом («+ Сервис») | 1, 2, 15 |
 | 03-menu-service | контекстное меню сервиса | 15, 16 |
 | 04-menu-controllers | меню раздела «Контроллеры» | 14, 15 |
@@ -64,11 +66,19 @@ npm run ui-check -- <абсолютный путь папки для скрин�
 | 07-menu-entities | меню раздела «Таблицы» | 15 |
 | 08-menu-entity | меню таблицы | 15 |
 | 09-page-controllers | страница раздела контроллеров | 2, 3, 9, 14 |
+| 09b-hover-remove-controller | наведение на корзину контроллера: подсвечены он и его endpoint | — |
 | 10-page-controller | страница контроллера: endpoints, типы DTO | 2–5, 9, 12, 14 |
+| 10b-hover-remove-dto | наведение на корзину типа DTO: подсвечен блок типа | — |
+| 10c-hover-remove-page | наведение на корзину в заголовке: подсвечена вся страница | — |
 | 11-page-endpoint | страница endpoint: префикс пути, request/response, чекбоксы | 2–5, 9, 11, 12 |
+| 11b-hover-remove-field | наведение на корзину поля: подсвечена строка | — |
 | 12-page-entities | страница раздела таблиц | 2, 3, 9 |
 | 12b-dialog-m2m | диалог «+ many-to-many»: выбор двух таблиц | fk-column FAQ 57 |
 | 13-page-entity | страница таблицы: колонки, чекбоксы NULL/PK | 2–5, 9, 12 |
+| 13d-hover-remove-column | наведение на корзину колонки: подсвечена строка | — |
+| 13e-hover-row-column | наведение на строку колонки (не на корзину): подсвечена строка | — |
+| 13g-migration-sql | «Показать SQL» в шапке: SQL миграции поверх страницы | — |
+| 13f-page-entity-self-ref | таблица tag: связи самоссылки, «change me» под полем имени | — |
 | 14-page-service-maker | фиксированный сервис maker-gui (шаблон maker) | 6, 7 |
 | 15-containers-up | «Контейнеры» после нажатия docker compose up -d | 8, 13 |
 | 16-containers-down | «Контейнеры» после нажатия docker compose down | 8, 13 |

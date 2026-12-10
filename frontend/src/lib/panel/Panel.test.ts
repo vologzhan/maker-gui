@@ -40,3 +40,19 @@ describe('Panel: стрелка назад (TASK 2, FAQ 3, 6)', () => {
     expect(render(Panel).body).toContain('← Сервисы')
   })
 })
+
+describe('Panel: шапка «← назад» с миграцией (страница не сдвигается)', () => {
+  it('миграция — в шапке сразу за стрелкой назад, до содержимого страницы', () => {
+    treeStore.roots = buildTree({ ...data, services: [{ ...svc, has_migrations: true, migration: { name: '20260101000000', up: 'x', down: 'y' } }] })
+    treeStore.selected = find('entity')
+    const html = render(Panel).body.replace(/<!--[\s\S]*?-->/g, '')
+    expect(html).toMatch(/<div class="header[^"]*">\s*<button[^>]*>← Таблицы<\/button>\s*<div class="migration[^"]*">\s*<div class="banner[^"]*">[\s\S]*?Непримененная миграция 20260101000000/)
+    expect(html.indexOf('Непримененная миграция')).toBeLessThan(html.indexOf('>Колонки<'))
+  })
+
+  it('без миграции шапка та же — со стрелкой назад', () => {
+    treeStore.selected = find('entity')
+    const html = render(Panel).body.replace(/<!--[\s\S]*?-->/g, '')
+    expect(html).toMatch(/<div class="header[^"]*">\s*<button[^>]*>← Таблицы<\/button>\s*<\/div>/)
+  })
+})

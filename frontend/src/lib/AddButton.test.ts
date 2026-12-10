@@ -4,11 +4,11 @@ import AddButton from './AddButton.svelte'
 import { icons } from './icons'
 
 describe('AddButton (FAQ 2, 4, 13, 15)', () => {
-  it('подпись «Добавить <что>» в title и aria-label, видимого текста нет', () => {
+  it('видимый текст — имя вида («+ Контроллер»), подпись «Добавить <что>» в title и aria-label', () => {
     const html = render(AddButton, { props: { kind: 'controller' } }).body
     expect(html).toContain('title="Добавить контроллер"')
     expect(html).toContain('aria-label="Добавить контроллер"')
-    expect(html).not.toContain('>Добавить')
+    expect(html).toContain('>Контроллер<')
   })
 
   it('зелёная иконка плюс 20px, толщина линии 2.5', () => {

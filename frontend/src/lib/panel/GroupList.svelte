@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ListAdd from './ListAdd.svelte'
   import { panelCreate } from '../actions'
   import type { TreeNode } from '../tree'
   import EndpointList from './EndpointList.svelte'
@@ -15,23 +16,28 @@
   let { node }: { node: TreeNode } = $props()
 
   const groups = $derived(groupRows(node))
+
+  /** Контроллер, над корзиной которого курсор: его endpoint подсвечиваются как удаляемые. */
+  let removingKey = $state<string | null>(null)
 </script>
 
 <RowGrid columns={4} empty={groups.length === 0}>
   {#each groups as group (group.node.key)}
     {@const endpointCreate = panelCreate(group.node)}
-    <ListRow node={group.node}>
+    <ListRow node={group.node} onremovehover={(on) => (removingKey = on ? group.node.key : null)}>
       {#snippet cells()}
         <span class="cell"></span>
         <span class="cell path">{group.path}</span>
       {/snippet}
       {#snippet actions()}
-        <!-- корзина первой: корзины контроллеров и endpoint стоят в один ряд (FAQ 21) -->
         <RemoveNodeButton node={group.node} />
-        <CreateButton action={endpointCreate} />
       {/snippet}
     </ListRow>
-    <EndpointList group={group.node} nested />
+    <EndpointList group={group.node} nested removing={removingKey === group.node.key} />
+    {#if endpointCreate}
+      <!-- «+ Endpoint» под endpoint контроллера, с отступом вложенных строк -->
+      <ListAdd nested><CreateButton action={endpointCreate} /></ListAdd>
+    {/if}
   {/each}
 </RowGrid>
 

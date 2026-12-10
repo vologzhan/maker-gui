@@ -1,16 +1,17 @@
 <script lang="ts">
+  import NameField from './NameField.svelte'
+  import ListAdd from './ListAdd.svelte'
   import type { TreeEntity } from '../../api/response/tree'
   import { entity } from '../../api/controller/entity'
   import { saveForm } from '../actions'
   import type { TreeNode } from '../tree'
   import ColumnTable from './ColumnTable.svelte'
   import RelationTable from './RelationTable.svelte'
-  import Field from './Field.svelte'
   import PageHeader from './PageHeader.svelte'
   import SectionHeader from './SectionHeader.svelte'
   import AddButton from '../AddButton.svelte'
-  import { addColumn } from './create'
-  import { hasNameEdit, nameInput, namePlaceholder } from '../names'
+  import { hasColumn, timestampColumns } from './columnRows'
+  import { addColumn, addTimestampColumn } from './create'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -21,18 +22,21 @@
 
 <div>
   <PageHeader {node} />
-  <Field
-    label="Имя"
-    value={nameInput(data.default_name, data.name)}
-    placeholder={namePlaceholder(data.default_name, data.name)}
-    onsave={(v) => (hasNameEdit(data.default_name, v as string) ? saveForm(() => entity.update({ id: node.id, name: v as string })) : Promise.resolve())}
-  />
-  <SectionHeader level="h3" heading="Колонки">
-    {#snippet actions()}
-      <AddButton kind="column" onclick={() => addColumn(node.id)} />
-    {/snippet}
-  </SectionHeader>
+  <NameField name={data.name} defaultName={data.default_name} onsave={(name) => saveForm(() => entity.update({ id: node.id, name }))} />
+  <SectionHeader level="h3" heading="Колонки" />
   <ColumnTable attributes={data.attributes} {tables} m2m={data.m2m} />
+  <ListAdd>
+    <AddButton kind="column" onclick={() => addColumn(node.id)} />
+    <!-- кнопки колонок времени, которых ещё нет в таблице: добавленная колонка свою кнопку скрывает -->
+    {#each timestampColumns.filter((c) => !hasColumn(data.attributes, c.name)) as column (column.name)}
+      <AddButton
+        kind="column"
+        text={column.name}
+        label={`Добавить колонку ${column.name}`}
+        onclick={() => addTimestampColumn(node.id, column)}
+      />
+    {/each}
+  </ListAdd>
   <SectionHeader level="h3" heading="Связи" />
   <RelationTable relations={data.relations} />
 </div>

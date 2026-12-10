@@ -40,9 +40,25 @@ describe('attributeUpdate', () => {
     expect(attributeUpdate(pk, { nullable: false }).default).toBe('gen_random_uuid()')
   })
 
-  it('у обычной колонки смена типа default не трогает', () => {
+  it('смена типа сбрасывает default, который новому типу не подходит', () => {
     const created: TreeAttribute = { ...column, name_db: 'created_at', type: 'datetime', default: 'now()' }
-    expect(attributeUpdate(created, { type: 'int' }).default).toBe('now()')
+    expect(attributeUpdate(created, { type: 'int' }).default).toBe('')
+    expect(attributeUpdate(created, { type: 'date' }).default).toBe('now()')
+  })
+
+  it('подходящий default остаётся: 0 при int → float, NULL при включённом Nullable', () => {
+    const zero: TreeAttribute = { ...column, type: 'int', default: '0' }
+    expect(attributeUpdate(zero, { type: 'float' }).default).toBe('0')
+    const nul: TreeAttribute = { ...column, type: 'int', nullable: true, default: 'NULL' }
+    expect(attributeUpdate(nul, { type: 'string' }).default).toBe('NULL')
+  })
+
+  it('выключение Nullable сбрасывает NULL; правка без смены типа и Nullable default не трогает', () => {
+    const nul: TreeAttribute = { ...column, type: 'int', nullable: true, default: 'NULL' }
+    expect(attributeUpdate(nul, { nullable: false }).default).toBe('')
+    const custom: TreeAttribute = { ...column, type: 'int', default: 'nextval(1)' }
+    expect(attributeUpdate(custom, { unique: true }).default).toBe('nextval(1)')
+    expect(attributeUpdate(custom, { type: 'float', default: '1.5' }).default).toBe('1.5')
   })
 
   it('смена string на другой тип сбрасывает длину', () => {
@@ -113,7 +129,7 @@ describe('узел с именем по умолчанию (FAQ 4, 6)', () => {
 
 describe('relationUpdate (FAQ 36, 45, 53)', () => {
   it('шлёт id связи и новое имя; пустое имя — автоимя на бэкенде', () => {
-    const rel: TreeRelation = { id: 'rel', name: 'Parent', kind: 'belongs-to', table: 'category', via: 'parent_id', placeholder: '', warn: '', missing: [] }
+    const rel: TreeRelation = { id: 'rel', name: 'Parent', kind: 'belongs-to', table: 'category', join_from: 'parent_id', join_to: 'id', placeholder: '', warn: '', missing: [] }
     expect(relationUpdate(rel, 'Up')).toEqual({ id: 'rel', name: 'Up' })
     expect(relationUpdate(rel, '')).toEqual({ id: 'rel', name: '' })
   })

@@ -1,15 +1,15 @@
 <script lang="ts">
+  import NameField from './NameField.svelte'
+  import ListAdd from './ListAdd.svelte'
   import type { TreeDto } from '../../api/response/tree'
   import { dto } from '../../api/controller/dto'
   import ConfirmDialog from '../ConfirmDialog.svelte'
   import AddButton from '../AddButton.svelte'
   import RemoveButton from '../RemoveButton.svelte'
   import { reportSaveError, saveForm } from '../actions'
-  import Field from './Field.svelte'
   import FieldTable from './FieldTable.svelte'
   import { addField } from './create'
   import { dtoRemoveText } from './fieldRows'
-  import { hasNameEdit, nameInput, namePlaceholder } from '../names'
 
   let {
     dto: d,
@@ -34,18 +34,13 @@
 
 <div class="dto">
   <div class="head field-row">
-    <Field
-      label="Имя"
-      value={nameInput(d.default_name, d.name)}
-      placeholder={namePlaceholder(d.default_name, d.name)}
-      onsave={(v) => (hasNameEdit(d.default_name, v as string) ? saveForm(() => dto.update({ id: d.id, name: v as string })) : Promise.resolve())}
-    />
+    <NameField name={d.name} defaultName={d.default_name} onsave={(name) => saveForm(() => dto.update({ id: d.id, name }))} />
     <div class="actions">
-      <AddButton kind="field" onclick={() => addField(d.id, 'dto', '', dtoNames)} />
       <RemoveButton kind="dto" onclick={() => (confirming = true)} />
     </div>
   </div>
   <FieldTable part="dto" fields={d.fields} {dtoNames} />
+  <ListAdd><AddButton kind="field" onclick={() => addField(d.id, 'dto', '', dtoNames)} /></ListAdd>
 </div>
 
 {#if confirming}

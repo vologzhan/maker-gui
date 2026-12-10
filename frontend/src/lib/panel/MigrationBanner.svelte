@@ -2,53 +2,99 @@
   import { applyMigration, migrationOf, serviceNodeOf } from '../migration'
   import { migrationErrors } from '../migrationErrors.svelte'
   import type { TreeNode } from '../tree'
+  import ToggleLink from './ToggleLink.svelte'
 
   let { node }: { node: TreeNode } = $props()
 
   const serviceNode = $derived(serviceNodeOf(node))
   const migration = $derived(migrationOf(node))
   const error = $derived(serviceNode ? migrationErrors[serviceNode.id] : undefined)
-  let open = $state(false)
+  /** Что раскрыто под шапкой: SQL или текст ошибки — одно из двух, открытие одного закрывает другое. */
+  let shown = $state<'sql' | 'error' | null>(null)
+  const toggle = (what: 'sql' | 'error') => (shown = shown === what ? null : what)
+
+  /** «Применить»: при ошибке она сразу раскрывается (вместо открытого SQL). */
+  async function apply(service: TreeNode) {
+    if (!(await applyMigration(service))) shown = 'error'
+  }
 </script>
 
 {#if serviceNode && (migration || error)}
-  <div class="banner">
-    {#if migration}
-      <div class="row">
-        <span>Непримененная миграция {migration.name}</span>
-        <button onclick={() => applyMigration(serviceNode)}>Применить</button>
-        <button class="link" onclick={() => (open = !open)}>{open ? 'Скрыть SQL' : 'Показать SQL'}</button>
-      </div>
-      {#if open}
-        <div class="sql">
-          <span class="label">UP</span>
-          <pre>{migration.up}</pre>
-        </div>
-        <div class="sql">
-          <span class="label">DOWN</span>
-          <pre>{migration.down}</pre>
-        </div>
+  <!-- в шапке панели сразу за «← назад»: одна строка; SQL и ошибка — всплывающим блоком под ней -->
+  <div class="migration">
+    <div class="banner">
+      {#if migration}
+        <span class="name">Непримененная миграция {migration.name}</span>
+        <button onclick={() => apply(serviceNode)}>Применить</button>
+        <ToggleLink open={shown === 'sql'} showText="Показать SQL" hideText="Скрыть SQL" onclick={() => toggle('sql')} />
+      {:else}
+        <span class="failed">Ошибка миграции</span>
       {/if}
-    {/if}
-    {#if error}
-      <pre class="error" role="alert">{error}</pre>
+      {#if error}
+        <ToggleLink open={shown === 'error'} showText="Показать Error" hideText="Скрыть Error" danger onclick={() => toggle('error')} />
+      {/if}
+    </div>
+    {#if (migration && shown === 'sql') || (error && shown === 'error')}
+      <div class="popup">
+        {#if migration && shown === 'sql'}
+          <div class="sql">
+            <span class="label">UP</span>
+            <pre>{migration.up}</pre>
+          </div>
+          <div class="sql">
+            <span class="label">DOWN</span>
+            <pre>{migration.down}</pre>
+          </div>
+        {/if}
+        {#if error && shown === 'error'}
+          <pre class="error" role="alert">{error}</pre>
+        {/if}
+      </div>
     {/if}
   </div>
 {/if}
 
 <style>
+  /* в шапке панели — одна строка: появление не меняет высоту шапки */
   .banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    border: 1px solid #e0b860;
+    background: #fff8e6;
+    border-radius: 6px;
+    padding: 2px 10px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .failed {
+    color: var(--danger);
+  }
+  .migration {
+    position: relative;
+    min-width: 0;
+  }
+  /* под плашкой, поверх страницы: открытый SQL и ошибка не сдвигают содержимое */
+  .popup {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    width: min(800px, 70vw);
+    max-height: 60vh;
+    overflow: auto;
+    margin-top: 4px;
     border: 1px solid #e0b860;
     background: #fff8e6;
     border-radius: 6px;
     padding: 8px 12px;
-    margin-bottom: 12px;
     font-size: 14px;
-  }
-  .row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
+    box-shadow: 0 6px 16px rgb(0 0 0 / 0.12);
   }
   .sql + .sql {
     margin-top: 6px;
@@ -68,8 +114,5 @@
   }
   .error {
     color: var(--danger);
-  }
-  .link {
-    padding: 0;
   }
 </style>

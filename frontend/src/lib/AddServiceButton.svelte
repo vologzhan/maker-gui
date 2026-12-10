@@ -4,8 +4,7 @@
   import { runCreate, serviceMenuItems, type CreateItem, type MenuItem } from './actions'
   import { treeStore } from './state.svelte'
 
-  /** «+ Добавить сервис» со списком шаблонов под кнопкой (FAQ 2, 3). text — видимый текст (над деревом), без него — только иконка. */
-  let { text }: { text?: string } = $props()
+  /** «+ Сервис» со списком шаблонов под кнопкой (FAQ 2, 3). */
 
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
 
@@ -21,7 +20,7 @@
   }
 </script>
 
-<AddButton kind="service" {text} onclick={openMenu} />
+<AddButton kind="service" onclick={openMenu} />
 
 {#if menu}
   <ContextMenu x={menu.x} y={menu.y} items={menu.items} onpick={pick} onclose={() => (menu = null)} />

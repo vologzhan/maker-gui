@@ -42,12 +42,15 @@ describe('ServicePanel: шаблон в строке заголовка, раз�
     expect(html).not.toContain('<p class="template">')
   })
 
-  it('каждая ссылка раздела в своём элементе списка', () => {
+  it('каждый раздел — строка списка (ListRow, подсветка при наведении)', () => {
     const svc = { has_entities: true, controllers: [{ default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [] }], entities: [{ default_name: false, id: 'e', name: 'e', attributes: [], m2m: false, relations: [] }] }
     const html = strip(render(ServicePanel, { props: { node: serviceNode(false, svc) } }).body)
-    expect(html).toMatch(/<li>(?:(?!<\/li>)[\s\S])*?Контроллеры · 1(?:(?!<\/li>)[\s\S])*?<\/li>\s*<li>(?:(?!<\/li>)[\s\S])*?Таблицы · 1/)
+    expect(html).toMatch(/<li class="list-row[^"]*">(?:(?!<\/li>)[\s\S])*?>Контроллеры<\/a>(?:(?!<\/li>)[\s\S])*?· 1(?:(?!<\/li>)[\s\S])*?<\/li>\s*<li class="list-row[^"]*">(?:(?!<\/li>)[\s\S])*?>Таблицы<\/a>/)
   })
 })
+
+/** Строка раздела: имя и счётчик «· N» в соседней ячейке. */
+const section = (name: string, n: number) => new RegExp(`>${name}</a>\\s*<span class="cell[^"]*">· ${n}</span>`)
 
 describe('ServicePanel: ссылки разделов со счётчиками (TASK 1.3, FAQ 9)', () => {
   const ctl = { default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [] }
@@ -56,15 +59,15 @@ describe('ServicePanel: ссылки разделов со счётчиками 
   it('одна группа и две таблицы: «Контроллеры · 1» и «Таблицы · 2» в одной строке', () => {
     const node = serviceNode(false, { has_entities: true, controllers: [ctl], entities: [ent('a'), ent('b')] })
     const html = strip(render(ServicePanel, { props: { node } }).body)
-    expect(html).toContain('Контроллеры · 1')
-    expect(html).toContain('Таблицы · 2')
-    expect(html).toMatch(/Контроллеры · 1[\s\S]*?Таблицы · 2/)
+    expect(html).toMatch(section('Контроллеры', 1))
+    expect(html).toMatch(section('Таблицы', 2))
+    expect(html.indexOf('>Контроллеры<')).toBeLessThan(html.indexOf('>Таблицы<'))
   })
 
   it('без таблиц: ссылки «Таблицы» нет', () => {
     const html = strip(render(ServicePanel, { props: { node: serviceNode(false, { has_entities: false, controllers: [ctl] }) } }).body)
-    expect(html).toContain('Контроллеры · 1')
-    expect(html).not.toContain('Таблицы ·')
+    expect(html).toMatch(section('Контроллеры', 1))
+    expect(html).not.toContain('>Таблицы<')
   })
 
   it('порядок: заголовок, поле «Имя», ссылки разделов (TASK 11, 12)', () => {
@@ -74,7 +77,7 @@ describe('ServicePanel: ссылки разделов со счётчиками 
     expect(at('<h2>maker-gui</h2>')).toBeGreaterThanOrEqual(0)
     expect(at('<h2>maker-gui</h2>')).toBeLessThan(at('maker</span>'))
     expect(at('maker</span>')).toBeLessThan(at('class="title'))
-    expect(at('class="title')).toBeLessThan(at('Контроллеры · 1'))
+    expect(at('class="title')).toBeLessThan(at('>Контроллеры<'))
   })
 
   it('поле называется «Имя», текста «Имя сервиса» нет (TASK 11)', () => {

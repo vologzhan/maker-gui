@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeAttribute } from '../../api/response/tree'
-import { canRemove, columnNameEdit, columnNameInput, columnRows, createColumnBody, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLabel, typeLocked, uniqueByKey } from './columnRows'
+import { canRemove, columnNameEdit, hasColumn, timestampColumnBody, timestampColumns, columnNameInput, columnRows, createColumnBody, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLabel, typeLocked, uniqueByKey } from './columnRows'
 
 function column(name: string, type: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
   return { default_name: false,
@@ -100,7 +100,7 @@ describe('columnRows: связка (FAQ 28, 40, 41)', () => {
     expect(typeLocked(plain)).toBe(false)
   })
 
-  it('строка PK связки — переключатель «Включить», выключенная строка неактивна целиком', () => {
+  it('строка PK связки — кнопка «enable»/«disable», выключенная строка неактивна целиком', () => {
     const [on] = columnRows([column('id', 'int', { pk_row: true, primary_key: true })], true)
     const [off] = columnRows([column('id', 'int', { pk_row: true, primary_key: false })], true)
     expect(on.isPkToggle).toBe(true)
@@ -131,5 +131,23 @@ describe('имя FK-колонки по умолчанию (FAQ 43)', () => {
     expect(columnNameEdit(a, '')).toBe(false)
     expect(columnNameEdit(a, 'owner_id')).toBe(true)
     expect(columnNameEdit(column('owner', 'fk', { ...fk, default_name: false }), '')).toBe(true)
+  })
+})
+
+describe('колонки времени: created_at, updated_at, deleted_at', () => {
+  it('тип datetime; created_at — NOT NULL с Default now(), updated_at и deleted_at — NULL с Default NULL', () => {
+    const bodies = timestampColumns.map((c) => timestampColumnBody('ent', 'id', c))
+    expect(bodies.map((b) => [b.name_db, b.type, b.nullable, b.default])).toEqual([
+      ['created_at', 'datetime', false, 'now()'],
+      ['updated_at', 'datetime', true, 'NULL'],
+      ['deleted_at', 'datetime', true, 'NULL'],
+    ])
+    expect(bodies[0]).toMatchObject({ entity_id: 'ent', primary_key: false, unique: false, fk_table: '' })
+  })
+
+  it('hasColumn — колонка с таким именем уже есть', () => {
+    const attrs = [column('created_at', 'datetime')]
+    expect(hasColumn(attrs, 'created_at')).toBe(true)
+    expect(hasColumn(attrs, 'updated_at')).toBe(false)
   })
 })

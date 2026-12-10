@@ -107,7 +107,7 @@
 
 <div class="tree-wrap">
 <div class="toolbar">
-  <AddServiceButton text="Сервис" />
+  <AddServiceButton />
   <ReloadButton />
 </div>
 <div

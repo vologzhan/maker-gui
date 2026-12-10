@@ -12,6 +12,25 @@ const NOUN: Record<ItemKind, string> = {
   column: 'колонку',
 }
 
+/** Имя вида в именительном падеже: видимый текст плюса под списком «+ <что>». */
+const NAME: Record<ItemKind, string> = {
+  service: 'Сервис',
+  controller: 'Контроллер',
+  entity: 'Таблица',
+  endpoint: 'Endpoint',
+  dto: 'Тип DTO',
+  field: 'Поле',
+  column: 'Колонка',
+}
+
+/** Текст плюса под списком: «+ Таблица» (плюс — иконка). */
+export function addText(kind: ItemKind): string {
+  return NAME[kind]
+}
+
+/** Текст плюса связки m2m под списком таблиц. */
+export const M2M_ADD_TEXT = 'Таблица m2m'
+
 /** Подпись плюса и пункта меню создания. */
 export function addLabel(kind: ItemKind): string {
   return `Добавить ${NOUN[kind]}`

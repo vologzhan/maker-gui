@@ -1,6 +1,8 @@
 <script lang="ts">
+  import ListAdd from './ListAdd.svelte'
   import { m2mCreateAction, panelCreate, runCreate } from '../actions'
   import AddButton from '../AddButton.svelte'
+  import { M2M_ADD_TEXT } from '../labels'
   import type { TreeNode } from '../tree'
   import ChildList from './ChildList.svelte'
   import CreateButton from './CreateButton.svelte'
@@ -14,16 +16,17 @@
 </script>
 
 <div class="section">
-  <PageHeader {node}>
-    {#snippet extra()}
-      <CreateButton action={create} />
-      {#if m2m}<AddButton kind="entity" text="+ many-to-many" onclick={() => runCreate(m2m)} />{/if}
-    {/snippet}
-  </PageHeader>
+  <PageHeader {node} />
   {#if node.kind === 'controllers'}
     <GroupList {node} />
   {:else}
     <ChildList {node} />
+  {/if}
+  {#if create || m2m}
+    <ListAdd>
+      <CreateButton action={create} />
+      {#if m2m}<AddButton kind="entity" text={M2M_ADD_TEXT} onclick={() => runCreate(m2m)} />{/if}
+    </ListAdd>
   {/if}
 </div>
 

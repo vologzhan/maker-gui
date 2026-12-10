@@ -21,9 +21,11 @@
   } = $props()
 </script>
 
-<SectionHeader heading={node.name} {meta}>
-  {#snippet actions()}
-    {#if extra}{@render extra()}{/if}
-    <RemoveNodeButton {node} />
-  {/snippet}
-</SectionHeader>
+<div class="page-header">
+  <SectionHeader heading={node.name} {meta}>
+    {#snippet actions()}
+      {#if extra}{@render extra()}{/if}
+      <RemoveNodeButton {node} />
+    {/snippet}
+  </SectionHeader>
+</div>

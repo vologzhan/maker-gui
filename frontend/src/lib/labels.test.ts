@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addLabel, removeLabel } from './labels'
+import { addLabel, addText, removeLabel } from './labels'
 
 describe('подписи + и корзины (FAQ 13)', () => {
   it('«Добавить <что>» для всех видов', () => {
@@ -20,5 +20,13 @@ describe('подписи + и корзины (FAQ 13)', () => {
     expect(removeLabel('dto')).toBe('Удалить тип')
     expect(removeLabel('field')).toBe('Удалить поле')
     expect(removeLabel('column')).toBe('Удалить колонку')
+  })
+})
+
+describe('текст плюса под списком', () => {
+  it('имя вида в именительном падеже', () => {
+    expect(['service', 'controller', 'entity', 'endpoint', 'dto', 'field', 'column'].map((k) => addText(k as never))).toEqual([
+      'Сервис', 'Контроллер', 'Таблица', 'Endpoint', 'Тип DTO', 'Поле', 'Колонка',
+    ])
   })
 })

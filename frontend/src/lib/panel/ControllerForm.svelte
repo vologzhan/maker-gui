@@ -1,4 +1,6 @@
 <script lang="ts">
+  import NameField from './NameField.svelte'
+  import ListAdd from './ListAdd.svelte'
   import type { TreeController } from '../../api/response/tree'
   import { controller } from '../../api/controller/controller'
   import { panelCreate, saveForm } from '../actions'
@@ -14,7 +16,6 @@
   import PageHeader from './PageHeader.svelte'
   import { dtoNamesOfController, hasFieldsOf } from './fieldRows'
   import { controllerUpdate } from './requests'
-  import { hasNameEdit, nameInput, namePlaceholder } from '../names'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -27,35 +28,28 @@
 
 <div>
   <PageHeader {node} />
-  <Field
-    label="Имя"
-    value={nameInput(d.default_name, d.name)}
-    placeholder={namePlaceholder(d.default_name, d.name)}
+  <NameField
+    name={d.name}
+    defaultName={d.default_name}
     missing={node.missing.includes('name')}
-    onsave={(v) => (hasNameEdit(d.default_name, v as string) ? saveForm(() => controller.update(controllerUpdate(d, { name: v as string }))) : Promise.resolve())}
+    onsave={(name) => saveForm(() => controller.update(controllerUpdate(d, { name })))}
   />
   <Field
     label="Путь"
     value={d.path}
     onsave={(v) => saveForm(() => controller.update(controllerUpdate(d, { path: v as string })))}
   />
-  <SectionHeader level="h3" heading="Endpoints">
-    {#snippet actions()}
-      <CreateButton action={endpointCreate} />
-    {/snippet}
-  </SectionHeader>
+  <SectionHeader level="h3" heading="Endpoints" />
   <RowGrid columns={4}>
     <EndpointList group={node} />
   </RowGrid>
+  {#if endpointCreate}<ListAdd><CreateButton action={endpointCreate} /></ListAdd>{/if}
   {#if withFields}
-    <SectionHeader level="h3" heading="Типы DTO">
-      {#snippet actions()}
-        <AddButton kind="dto" onclick={() => addDto(d.id)} />
-      {/snippet}
-    </SectionHeader>
+    <SectionHeader level="h3" heading="Типы DTO" />
     {#each d.dtos as t (t.id)}
       <DtoBlock dto={t} {dtoNames} />
     {/each}
     {#if d.dtos.length === 0}<p class="hint">Типов пока нет.</p>{/if}
+    <ListAdd><AddButton kind="dto" onclick={() => addDto(d.id)} /></ListAdd>
   {/if}
 </div>

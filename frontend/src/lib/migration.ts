@@ -1,7 +1,7 @@
 import { service } from '../api/controller/service'
 import type { TreeMigration, TreeService } from '../api/response/tree'
 import { notify, notifyError } from './toasts.svelte'
-import { migrationErrors } from './migrationErrors.svelte'
+import { setMigrationError } from './migrationErrors.svelte'
 import { treeStore } from './state.svelte'
 import type { TreeNode } from './tree'
 
@@ -21,16 +21,17 @@ export function migrationOf(node: TreeNode): TreeMigration | null {
 /**
  * Применение миграций сервиса (`make migrate-up`); вывод ошибки — в плашке сервиса (FAQ 21, 27).
  * Из меню дерева (`fromMenu`) выбран может быть узел другого сервиса: результат дублируется тостом.
+ * Возвращает true при успешном применении.
  */
-export async function applyMigration(serviceNode: TreeNode, fromMenu = false): Promise<void> {
+export async function applyMigration(serviceNode: TreeNode, fromMenu = false): Promise<boolean> {
   const id = serviceNode.id
-  delete migrationErrors[id]
+  setMigrationError(id, null)
   try {
     await service.migrate({ id })
   } catch (error) {
-    migrationErrors[id] = error instanceof Error ? error.message : String(error)
+    setMigrationError(id, error instanceof Error ? error.message : String(error))
     if (fromMenu) notifyError(error)
-    return
+    return false
   }
   if (fromMenu) notify(`Миграции сервиса ${serviceNode.name} применены`)
   try {
@@ -38,4 +39,5 @@ export async function applyMigration(serviceNode: TreeNode, fromMenu = false): P
   } catch (error) {
     notifyError(error)
   }
+  return true
 }

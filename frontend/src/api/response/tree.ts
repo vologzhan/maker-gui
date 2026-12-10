@@ -113,9 +113,9 @@ export type TreeRelation = {
   name: string
   kind: string
   table: string
-  via: string
+  join_from: string
+  join_to: string
   placeholder: string
-  /** Причина предупреждения у условного автоимени: numbered, self, suffix, collision; пусто — нет. */
   warn: string
   missing: string[]
 }

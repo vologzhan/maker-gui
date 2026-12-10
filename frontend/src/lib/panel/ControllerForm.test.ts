@@ -1,3 +1,4 @@
+import { listAddAt } from './listAddHtml'
 import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import type { TreeController, TreeField, TreeService } from '../../api/response/tree'
@@ -60,28 +61,29 @@ describe('ControllerForm: endpoint и удаление (FAQ 11)', () => {
   })
 })
 
-describe('ControllerForm: плюс «Тип» в заголовке «Типы DTO» (FAQ 5, 13)', () => {
-  it('плюс с aria-label «Добавить тип» стоит в строке заголовка «Типы DTO»; текста «+ Тип» нет', () => {
+describe('ControllerForm: «+ Тип DTO» внизу списка типов', () => {
+  it('плюс «Тип DTO» после всех типов', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true) } }).body
-    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Типы DTO(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Добавить тип"/)
-    expect(html).not.toContain('+ Тип')
+    expect(listAddAt(html, 'Добавить тип', 'Тип DTO')).toBeGreaterThan(html.lastIndexOf('</table>'))
   })
 })
 
-describe('DtoBlock: плюс «Поле» и «Удалить тип» в строке имени типа (решение 5, FAQ 8)', () => {
-  it('плюс «Поле» и корзина «Удалить тип» в одной строке с полем имени', () => {
+describe('DtoBlock: корзина в строке имени типа, «+ Поле» под полями (решение 5, FAQ 8)', () => {
+  it('корзина «Удалить тип» в строке имени, «+ Поле» после таблицы полей', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true) } }).body
-    expect(html).toMatch(/<div class="head field-row[^"]*">(?:(?!<\/div>)[\s\S])*?aria-label="Добавить поле"(?:(?!<\/div>)[\s\S])*?aria-label="Удалить тип"/)
-    expect(html).not.toContain('+ Поле')
+    expect(html).toMatch(/<div class="head field-row[^"]*">(?:(?!<\/div>)[\s\S])*?aria-label="Удалить тип"/)
+    const plus = listAddAt(html, 'Добавить поле', 'Поле')
+    expect(plus).toBeGreaterThan(html.indexOf('</table>'))
   })
 })
 
-describe('ControllerForm: раздел «Endpoints» с плюсом «Добавить endpoint» (FAQ 5, 13)', () => {
+describe('ControllerForm: раздел «Endpoints» с «+ Endpoint» под списком', () => {
   const ep = { default_name: false, id: 'ep', name: 'list', method: 'Get', path: '/list', full_path: '/api/item/list', draft: false, missing: [], request: [], response: [] }
 
-  it('заголовок «Endpoints», плюс «Добавить endpoint» в той же строке', () => {
+  it('заголовок «Endpoints», «+ Endpoint» после строк endpoint', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true, 'maker', [ep]) } }).body
-    expect(html).toMatch(/<div class="section-header[^"]*">(?:(?!<\/div>)[\s\S])*?<h3>Endpoints(?:<!--[^>]*-->)*<\/h3>(?:(?!<\/div>)[\s\S])*?aria-label="Добавить endpoint"/)
+    expect(html).toMatch(/<h3>Endpoints(?:<!--[^>]*-->)*<\/h3>/)
+    expect(listAddAt(html, 'Добавить endpoint', 'Endpoint')).toBeGreaterThan(html.indexOf('/api/item/list'))
   })
 })
 

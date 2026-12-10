@@ -570,6 +570,8 @@ func TestRelationsWrittenToModels(t *testing.T) {
 	numbered := relationOf(a, "user", "has-many")
 	assert.Equal(t, "", numbered["name"], "серое автоимя — подсказкой, поле пустое")
 	assert.Equal(t, "Articles1", numbered["placeholder"])
+	assert.Equal(t, "id", numbered["join_from"])
+	assert.Equal(t, "author_id", numbered["join_to"])
 	assert.Equal(t, "numbered", numbered["warn"])
 	assert.Equal(t, []any{}, numbered["missing"])
 	assert.Contains(t, readFile(t, post), "\tEditor *User `bun:\"rel:belongs-to,join:editor_id=id\"`")
@@ -716,4 +718,54 @@ func TestM2mRelationNameSurvivesReload(t *testing.T) {
 	// правка, не меняющая связи, файл не трогает
 	a.ok("POST", "/api/attribute/entity/"+entityIdNamed(a, "post"), map[string]any{"id": uuid.New().String(), "name_db": "title", "type": "string"})
 	assert.Equal(t, src, readFile(t, file))
+}
+
+// Колонки времени с кнопок «+ created_at/updated_at/deleted_at»: datetime; created_at — Default now(),
+// updated_at и deleted_at — NULL с Default NULL. Тело — как у фронтенда (timestampColumnBody).
+func TestTimestampColumns(t *testing.T) {
+	dir := t.TempDir()
+	a := newPostTag(t, dir)
+	postId := entityIdNamed(a, "post")
+	for _, c := range []struct {
+		name     string
+		nullable bool
+		def      string
+	}{{"created_at", false, "now()"}, {"updated_at", true, "NULL"}, {"deleted_at", true, "NULL"}} {
+		a.ok("POST", "/api/attribute/entity/"+postId, map[string]any{
+			"id": uuid.New().String(), "name_db": c.name, "type": "datetime", "length": 0, "default": c.def,
+			"fk_table": "", "nullable": c.nullable, "primary_key": false, "unique": false,
+		})
+		attr := attributeNamed(a, "post", c.name)
+		assert.Equal(t, "datetime", attr["type"], c.name)
+		assert.Equal(t, c.nullable, attr["nullable"], c.name)
+		assert.Equal(t, c.def, attr["default"], c.name)
+		assert.Equal(t, false, attr["draft"], c.name)
+	}
+	src := readFile(t, filepath.Join(dir, "shop/entity/post.go"))
+	assert.Regexp(t, "\tCreatedAt +time.Time +`bun:\"created_at\"` // maker:type_db=timestamp[^,\n]*,default=now\\(\\)", src)
+	assert.Regexp(t, "\tUpdatedAt +\\*time.Time +`bun:\"updated_at\"` // maker:type_db=timestamp[^,\n]*,default=NULL", src)
+	assert.Regexp(t, "\tDeletedAt +\\*time.Time +`bun:\"deleted_at\"` // maker:type_db=timestamp[^,\n]*,default=NULL", src)
+}
+
+// Default по типу (кнопка «auto»): значения пишутся в модель и читаются обратно после перечитывания.
+func TestTypeDefaults(t *testing.T) {
+	dir := t.TempDir()
+	a := newPostTag(t, dir)
+	postId := entityIdNamed(a, "post")
+	defaults := map[string]string{
+		"int": "0", "float": "0", "bool": "false", "string": "''", "text": "''", "uuid": "gen_random_uuid()",
+		"json": "'{}'", "datetime": "now()", "date": "now()", "time": "now()",
+	}
+	for typ, def := range defaults {
+		a.ok("POST", "/api/attribute/entity/"+postId, map[string]any{
+			"id": uuid.New().String(), "name_db": "c_" + typ, "type": typ, "length": 0, "default": def,
+			"fk_table": "", "nullable": false, "primary_key": false, "unique": false,
+		})
+	}
+	a.ok("POST", "/api/service/reload", nil)
+	for typ, def := range defaults {
+		attr := attributeNamed(a, "post", "c_"+typ)
+		assert.Equal(t, typ, attr["type"], typ)
+		assert.Equal(t, def, attr["default"], typ)
+	}
 }

@@ -5,6 +5,8 @@
   --badge: #eef0f4;
   --warn: #b26a00;
   --danger: #a12020;
+  /** Подсветка того, что удалится, при наведении на корзину. */
+  --danger-bg: #fbe4e4;
   --add: #2e7d32;
   --muted: #7a8294;
   --label: #4a5263;
@@ -23,6 +25,19 @@ body {
 
 .detail {
   padding: 16px;
+}
+
+/*
+ * Наведение на корзину подсвечивает то, что удалится: строку списка или таблицы, блок типа DTO,
+ * всю страницу — у корзины в заголовке страницы. Строки, удаляемые вместе с соседней (endpoint
+ * под контроллером), получают класс removing.
+ */
+.list-row:has(.icon-button.danger:hover),
+.list-row.removing,
+tr:has(> td .icon-button.danger:hover),
+.dto:has(> .head .icon-button.danger:hover),
+.page:has(.page-header .icon-button.danger:hover) {
+  background: var(--danger-bg);
 }
 
 .hint {

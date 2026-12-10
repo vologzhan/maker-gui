@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EditTable from './EditTable.svelte'
   import type { TreeRelation } from '../../api/response/tree'
   import { relation } from '../../api/controller/relation'
   import { saveForm } from '../actions'
@@ -8,75 +9,37 @@
 
   let { relations }: { relations: TreeRelation[] } = $props()
 
-  /** Пояснение к ⚠️ по причине предупреждения автоимени связи. */
-  const warnTitles: Record<string, string> = {
-    numbered: 'Имя с номером: несколько FK на одну таблицу. Задайте своё имя',
-    self: 'Имя по таблице: связь таблицы с самой собой. Задайте своё имя',
-    suffix: 'Имя по колонке с номером: связка таблицы с самой собой. Задайте своё имя',
-    collision: 'Имя с номером: имя занято колонкой или другой связью. Задайте своё имя',
-  }
 
   function save(r: TreeRelation, name: string) {
     return saveForm(() => relation.update(relationUpdate(r, name)))
   }
 </script>
 
-<div class="table">
-  <table>
-    <thead>
+<EditTable heads={['Имя', 'Тип', 'Таблица', 'JoinFrom', 'JoinTo']} empty={relations.length === 0} emptyText="Связей пока нет." alignTop>
+    {#each relations as r (r.id)}
       <tr>
-        <th>Имя</th>
-        <th>Вид</th>
-        <th>Таблица</th>
-        <th>Через</th>
+        <td>
+          <Field
+            hideLabel
+            label="Имя"
+            value={r.name}
+            placeholder={r.placeholder}
+            missing={r.missing.includes('name')}
+            warning={r.warn ? 'change me' : ''}
+            onsave={(v) => save(r, v as string)}
+          />
+          {#if r.missing.includes('name')}<span class="required">не заполнено</span>{/if}
+        </td>
+        <td><Field hideLabel label="Тип" value={r.kind} disabled onsave={noSave} /></td>
+        <td><Field hideLabel label="Таблица" value={r.table} disabled onsave={noSave} /></td>
+        <td><Field hideLabel label="JoinFrom" value={r.join_from} disabled onsave={noSave} /></td>
+        <td><Field hideLabel label="JoinTo" value={r.join_to} disabled onsave={noSave} /></td>
       </tr>
-    </thead>
-    <tbody>
-      {#each relations as r (r.id)}
-        <tr>
-          <td>
-            <div class="name">
-              <Field hideLabel label="Имя" value={r.name} placeholder={r.placeholder} missing={r.missing.includes('name')} onsave={(v) => save(r, v as string)} />
-              {#if r.warn}<span class="warn" title={warnTitles[r.warn] ?? 'Имя по умолчанию. Задайте своё имя'}>⚠️</span>{/if}
-            </div>
-            {#if r.missing.includes('name')}<span class="required">не заполнено</span>{/if}
-          </td>
-          <td><Field hideLabel label="Вид" value={r.kind} disabled onsave={noSave} /></td>
-          <td><Field hideLabel label="Таблица" value={r.table} disabled onsave={noSave} /></td>
-          <td><Field hideLabel label="Через" value={r.via} disabled onsave={noSave} /></td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
-  {#if relations.length === 0}<p class="hint">Связей пока нет.</p>{/if}
-</div>
+    {/each}
+</EditTable>
 
 <style>
-  .name {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .warn {
-    cursor: help;
-  }
-  table {
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  th {
-    text-align: left;
-    color: #4a5263;
-    font-weight: 500;
-    padding: 4px 8px 4px 0;
-  }
-  td {
-    vertical-align: middle;
-    padding: 4px 8px 4px 0;
-  }
-  td :global(.field) {
-    margin-bottom: 0;
-  }
+  /* поля таблицы — по ширине колонки: таблица помещается в панель (FAQ 55) */
   td :global(input[type='text']),
   td :global(select) {
     width: 120px;
