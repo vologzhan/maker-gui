@@ -6,6 +6,7 @@ import { HttpError } from '../api/http'
 import type { TreeController, TreeEndpoint, TreeService } from '../api/response/tree'
 import { controllerUpdate, endpointUpdate } from './panel/requests'
 import { addLabel, type ItemKind } from './labels'
+import { m2mDialog } from './m2mDialog.svelte'
 import { treeStore } from './state.svelte'
 import { resolveSelection, type NodeKind, type TreeNode } from './tree'
 import { notifyError } from './toasts.svelte'
@@ -15,7 +16,7 @@ export type CreateKind = Extract<ItemKind, 'service' | 'controller' | 'entity' |
 
 export type MenuItem =
   | { label: string; op: 'createService'; template: string }
-  | { label: string; op: 'create'; kind: CreateKind; anchor: TreeNode }
+  | { label: string; op: 'create'; kind: CreateKind; anchor: TreeNode; m2m?: boolean }
   | { label: string; op: 'rename'; node: TreeNode }
   | { label: string; op: 'delete'; node: TreeNode }
   | { label: string; op: 'migrate'; node: TreeNode }
@@ -44,7 +45,9 @@ export function menuItems(node: TreeNode): MenuItem[] {
   if (node.menu === 'none') return []
   if (node.menu === 'section') {
     const kind = SECTION_CREATE[node.kind]
-    return kind ? [createItem(kind, node)] : []
+    if (!kind) return []
+    // раздел таблиц: и обычная таблица, и many-to-many (FAQ 56)
+    return node.kind === 'entities' ? [createItem(kind, node), m2mCreateAction(node)] : [createItem(kind, node)]
   }
   return [
     ...(node.kind === 'controller' ? [createItem('endpoint', node)] : []),
@@ -58,6 +61,11 @@ export function menuItems(node: TreeNode): MenuItem[] {
 export function panelCreate(node: TreeNode): CreateAction | null {
   const kind = node.kind === 'controller' ? 'endpoint' : SECTION_CREATE[node.kind]
   return kind ? createItem(kind, node) : null
+}
+
+/** «+ many-to-many» в разделе таблиц (FAQ 28, 57): открывает выбор двух таблиц связки. */
+export function m2mCreateAction(node: TreeNode): CreateAction {
+  return { label: 'many-to-many', op: 'create', kind: 'entity', anchor: node, m2m: true }
 }
 
 /** Пункты кнопки «+ Сервис» над деревом: по одному на шаблон, даже если шаблон один (FAQ 3). */
@@ -88,25 +96,30 @@ async function mutate(op: () => Promise<unknown>, followKey?: string): Promise<v
 }
 
 /** Создание без имени: бэкенд подбирает имя по умолчанию (FAQ 4). */
-async function createCall(kind: CreateKind, anchor: TreeNode, id: string, template?: string): Promise<unknown> {
+async function createCall(kind: CreateKind, anchor: TreeNode, id: string, template?: string, links: string[] = []): Promise<unknown> {
   switch (kind) {
     case 'service':
       return service.create({ id, name: '', template: template ?? '' })
     case 'controller':
       return controller.create({ service_id: anchor.id, id, name: '' })
     case 'entity':
-      return entity.create({ service_id: anchor.id, id, name: '' })
+      return entity.create({ service_id: anchor.id, id, name: '', link_tables: links })
     case 'endpoint':
       return endpoint.create({ controller_id: anchor.id, id, name: '', method: 'GET', path: '' })
   }
 }
 
-/** Создание: узел выбирается после перечитывания дерева. */
-async function create(kind: CreateKind, anchor: TreeNode | null, template?: string): Promise<void> {
+/** Создание: узел выбирается после перечитывания дерева. links — две таблицы связки m2m. */
+async function create(kind: CreateKind, anchor: TreeNode | null, template?: string, links: string[] = []): Promise<void> {
   const id = crypto.randomUUID()
   const scope = anchor ?? { ...serviceRoot, children: [] }
   if (anchor) treeStore.expandWithAncestors(anchor)
-  await mutate(() => createCall(kind, scope, id, template), `${kind}:${id}`)
+  await mutate(() => createCall(kind, scope, id, template, links), `${kind}:${id}`)
+}
+
+/** Создание связки m2m сразу с двумя таблицами (FAQ 57): имена колонок и таблицы подбирает бэкенд. */
+export async function createM2m(anchor: TreeNode, links: [string, string]): Promise<void> {
+  return create('entity', anchor, undefined, links)
 }
 
 /** Ошибка сохранения формы или дерева: тост; при 409 — перечитать дерево (FAQ 23). */
@@ -168,6 +181,10 @@ export async function deleteNode(node: TreeNode): Promise<void> {
 /** Выполняет пункт создания из меню. Переименование и удаление запускает дерево (диалоги). */
 export async function runCreate(item: CreateItem): Promise<void> {
   if (item.op === 'createService') return create('service', null, item.template)
+  if (item.m2m) {
+    m2mDialog.anchor = item.anchor
+    return
+  }
   return create(item.kind, item.anchor)
 }
 

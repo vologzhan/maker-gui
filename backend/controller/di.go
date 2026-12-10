@@ -8,6 +8,7 @@ import (
 	endpoint "github.com/vologzhan/maker-gui/backend/controller/endpoint"
 	entity "github.com/vologzhan/maker-gui/backend/controller/entity"
 	field "github.com/vologzhan/maker-gui/backend/controller/field"
+	relation "github.com/vologzhan/maker-gui/backend/controller/relation"
 	service "github.com/vologzhan/maker-gui/backend/controller/service"
 	tree "github.com/vologzhan/maker-gui/backend/controller/tree"
 	"github.com/vologzhan/maker-gui/backend/models"
@@ -25,4 +26,5 @@ func New(server *echo.Echo, sets ...models.TemplateSet) {
 	endpoint.New(server, rep)
 	dto.New(server, rep)
 	field.New(server, rep)
+	relation.New(server, rep)
 }

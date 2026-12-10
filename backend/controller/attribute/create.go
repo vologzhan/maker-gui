@@ -21,9 +21,9 @@ func (c *Create) Handle(ctx context.Context, req request.AttributeCreate) (*resp
 		Type:       typeconv.ColumnType{Name: req.Type, Length: req.Length},
 		Default:    req.Default,
 		FkTable:    req.FkTable,
-		FkType:     req.FkType,
 		Nullable:   req.Nullable,
 		PrimaryKey: req.PrimaryKey,
+		Unique:     req.Unique,
 	}
 
 	if err := put(c.rep, req.EntityId, req.Id, values); err != nil {

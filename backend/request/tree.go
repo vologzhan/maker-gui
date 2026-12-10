@@ -27,6 +27,8 @@ type TreeEntity struct {
 	Name        string          `json:"name"`
 	Attributes  []TreeAttribute `json:"attributes"`
 	DefaultName bool            `json:"default_name"`
+	M2m         bool            `json:"m2m"`
+	Relations   []TreeRelation  `json:"relations"`
 }
 
 // dto
@@ -35,6 +37,7 @@ type TreeAttribute struct {
 	NameDb      string    `json:"name_db"`
 	Default     string    `json:"default"`
 	FkTable     string    `json:"fk_table"`
+	FkColumn    string    `json:"fk_column"`
 	FkType      string    `json:"fk_type"`
 	Nullable    bool      `json:"nullable"`
 	PrimaryKey  bool      `json:"primary_key"`
@@ -44,6 +47,9 @@ type TreeAttribute struct {
 	Length      int       `json:"length"`
 	Error       string    `json:"error"`
 	DefaultName bool      `json:"default_name"`
+	Unique      bool      `json:"unique"`
+	Link        bool      `json:"link"`
+	PkRow       bool      `json:"pk_row"`
 }
 
 // dto
@@ -97,4 +103,14 @@ type TreeMigration struct {
 	Name string `json:"name"`
 	Up   string `json:"up"`
 	Down string `json:"down"`
+}
+
+// dto
+type TreeRelation struct {
+	Id      uuid.UUID `json:"id"`
+	Name    string    `json:"name"`
+	Kind    string    `json:"kind"`
+	Table   string    `json:"table"`
+	Via     string    `json:"via"`
+	Missing []string  `json:"missing"`
 }

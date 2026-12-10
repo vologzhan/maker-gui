@@ -6,11 +6,11 @@ export type AttributeCreate = {
   name_db: string
   default: string
   fk_table: string
-  fk_type: string
   nullable: boolean
   primary_key: boolean
   type: string
   length: number
+  unique: boolean
 }
 
 export type AttributeUpdate = {
@@ -18,11 +18,11 @@ export type AttributeUpdate = {
   name_db: string
   default: string
   fk_table: string
-  fk_type: string
   nullable: boolean
   primary_key: boolean
   type: string
   length: number
+  unique: boolean
 }
 
 export type AttributeDelete = {

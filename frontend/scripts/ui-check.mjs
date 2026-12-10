@@ -241,6 +241,20 @@ async function seedService(api, name, template) {
   await column({ name_db: 'title', type: 'string', length: 255 })
   await column({ name_db: 'price', type: 'float', nullable: true })
   await column({ name_db: 'created_at', type: 'datetime' })
+
+  // связи (FAQ 31–37): FK-колонка с целью, FK-черновик без таблицы, связка m2m
+  const aid = id()
+  await api('POST', `/api/entity/service/${sid}`, { id: aid, name: 'author', link_tables: [] })
+  await api('POST', `/api/attribute/entity/${aid}`, { id: id(), name_db: 'name', type: 'string', length: 100 })
+  await column({ name_db: 'author_id', type: 'fk', fk_table: 'author' })
+  await column({ name_db: 'editor_id', type: 'fk' })
+
+  const gid = id()
+  await api('POST', `/api/entity/service/${sid}`, { id: gid, name: 'tag', link_tables: [] })
+  await api('POST', `/api/attribute/entity/${gid}`, { id: id(), name_db: 'label', type: 'string', length: 50 })
+  const lid = id()
+  // связка m2m создаётся сразу с двумя таблицами (FAQ 57)
+  await api('POST', `/api/entity/service/${sid}`, { id: lid, name: 'product_tag', link_tables: ['product', 'tag'] })
 }
 
 /** Свободный POSTGRES_PORT в .env тестового сервиса: порт по умолчанию на машине может быть занят. */
@@ -331,8 +345,19 @@ async function shoot(page, base, out, svc, self) {
   await shot('11-page-endpoint')
   await open(page, base, [svc, 'entities'])
   await shot('12-page-entities')
+  // диалог «+ many-to-many»: выбор двух таблиц (FAQ 57), без создания
+  await page.locator('button', { hasText: 'many-to-many' }).first().click()
+  const dlg = page.getByRole('dialog', { name: 'Связь many-to-many' })
+  await dlg.locator('select').nth(0).selectOption('product')
+  await dlg.locator('select').nth(1).selectOption('tag')
+  await shot('12b-dialog-m2m')
+  await dlg.getByRole('button', { name: 'Отмена' }).click()
   await open(page, base, [svc, 'entities', 'product'])
   await shot('13-page-entity')
+  await open(page, base, [svc, 'entities', 'product_tag'])
+  await shot('13b-page-entity-m2m')
+  await open(page, base, [svc, 'entities', 'author'])
+  await shot('13c-page-entity-author')
   if (self) {
     // у копии maker-gui два сервиса с одним именем (наборы go и maker): путь в хэше неоднозначен, выбор — щелчком по строке с меткой maker
     const fixed = page.getByRole('treeitem').filter({ has: page.getByText(self, { exact: true }) }).filter({ has: page.getByText('maker', { exact: true }) })

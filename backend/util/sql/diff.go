@@ -20,7 +20,8 @@ type Table struct {
 	Columns []Column
 }
 
-// Column — колонка; Type — тип в БД (serial у int-ключа), FkTable/FkColumn — ссылка.
+// Column — колонка; Type — тип в БД (serial у int-ключа), FkTable/FkColumn — ссылка,
+// Unique — ограничение UNIQUE (у ключа не нужно: он и так уникален).
 type Column struct {
 	Id       uuid.UUID
 	Name     string
@@ -30,7 +31,11 @@ type Column struct {
 	FkColumn string
 	Nullable bool
 	Pk       bool
+	Unique   bool
 }
+
+// unique — колонка с ограничением UNIQUE в БД.
+func unique(c *Column) bool { return c.Unique && !c.Pk }
 
 // Diff — миграция от base к cur: up переводит base в cur, down — обратно.
 // Переименования распознаются по id; пустая разница — пустые строки.
@@ -190,18 +195,9 @@ func (r *renderer) renderTable(p tablePair) []string {
 		}
 	}
 
-	// ключ снимается до изменения колонок, ставится после: ключ может перейти к другой колонке
-	var addPk []string
-	for _, c := range p.columns {
-		// пересоздаваемая колонка теряет ключ вместе с собой и получает его в определении
-		if c.old != nil && c.new != nil && c.old.Pk != c.new.Pk && !recreate(c) {
-			if c.new.Pk {
-				addPk = append(addPk, fmt.Sprintf("ALTER TABLE %s ADD CONSTRAINT %s PRIMARY KEY (%s)", name, pkeyName(p.new.Name), escape(c.new.Name)))
-			} else {
-				sqls = append(sqls, fmt.Sprintf("ALTER TABLE %s DROP CONSTRAINT %s", name, pkeyName(p.new.Name)))
-			}
-		}
-	}
+	// ключ снимается до изменения колонок, ставится после: ключ может перейти к другим колонкам
+	dropPk, addPk := keyChanges(p)
+	sqls = append(sqls, dropPk...)
 
 	for _, c := range p.columns {
 		sqls = append(sqls, r.alterColumn(p, c)...)
@@ -214,7 +210,7 @@ func (r *renderer) alterColumn(p tablePair, c columnPair) []string {
 	name := escape(p.new.Name)
 	switch {
 	case c.old == nil:
-		return []string{fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s", name, columnDefinition(p.new.Name, c.new))}
+		return []string{fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s", name, columnDefinition(p.new.Name, c.new, inlinePk(p.new)))}
 	case c.new == nil:
 		return []string{fmt.Sprintf("ALTER TABLE %s DROP COLUMN %s", name, escape(c.old.Name))}
 	case recreate(c):
@@ -225,7 +221,7 @@ func (r *renderer) alterColumn(p tablePair, c columnPair) []string {
 		}
 		return []string{
 			fmt.Sprintf("ALTER TABLE %s DROP COLUMN %s", name, escape(c.old.Name)),
-			fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s", name, columnDefinition(p.new.Name, &def)),
+			fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s", name, columnDefinition(p.new.Name, &def, inlinePk(p.new))),
 		}
 	}
 
@@ -275,7 +271,28 @@ func (r *renderer) alterColumn(p tablePair, c columnPair) []string {
 		alter("SET DEFAULT %s", c.new.Default)
 	}
 
+	sqls = append(sqls, alterUnique(p, c)...)
+
 	return append(sqls, r.alterFk(p, c)...)
+}
+
+// alterUnique — UNIQUE ставится и снимается по флагу; при переименовании таблицы или
+// колонки ограничение переименовывается (Postgres по умолчанию имени не меняет).
+func alterUnique(p tablePair, c columnPair) []string {
+	name := escape(p.new.Name)
+	oldKey, newKey := uniqueName(p.old.Name, c.old.Name), uniqueName(p.new.Name, c.new.Name)
+	switch {
+	case unique(c.old) && unique(c.new):
+		if oldKey != newKey {
+			return []string{fmt.Sprintf("ALTER TABLE %s RENAME CONSTRAINT %s TO %s", name, oldKey, newKey)}
+		}
+	case unique(c.old):
+		return []string{fmt.Sprintf("ALTER TABLE %s DROP CONSTRAINT %s", name, oldKey)}
+	case unique(c.new):
+		return []string{fmt.Sprintf("ALTER TABLE %s ADD CONSTRAINT %s UNIQUE (%s)", name, newKey, escape(c.new.Name))}
+	}
+
+	return nil
 }
 
 // alterFk — смена ссылки пересоздаёт ограничение; при той же ссылке и новом
@@ -354,6 +371,63 @@ func (r *renderer) addDetached(p tablePair) []string {
 	return sqls
 }
 
+// keyChanges — снятие и постановка ключа таблицы (одиночного или составного, FAQ 29).
+// Удаляемая или пересоздаваемая колонка ключа уносит ограничение с собой; одиночный ключ
+// новой или пересоздаваемой колонки ставится в её определении.
+func keyChanges(p tablePair) (drop, add []string) {
+	oldPk, newPk := pkColumns(p.old), pkColumns(p.new)
+	changed := !slices.Equal(columnIds(oldPk), columnIds(newPk))
+	oldGone := slices.ContainsFunc(p.columns, func(c columnPair) bool {
+		return c.old != nil && c.old.Pk && (c.new == nil || recreate(c))
+	})
+	inlined := len(newPk) == 1 && slices.ContainsFunc(p.columns, func(c columnPair) bool {
+		return c.new == newPk[0] && (c.old == nil || recreate(c))
+	})
+
+	name := escape(p.new.Name)
+	if len(oldPk) > 0 && changed && !oldGone {
+		drop = append(drop, fmt.Sprintf("ALTER TABLE %s DROP CONSTRAINT %s", name, pkeyName(p.new.Name)))
+	}
+	if len(newPk) > 0 && (changed || oldGone) && !inlined {
+		add = append(add, fmt.Sprintf("ALTER TABLE %s ADD %s", name, pkConstraint(p.new.Name, newPk)))
+	}
+	return drop, add
+}
+
+// pkColumns — колонки ключа таблицы в порядке таблицы; nil-таблица — без ключа.
+func pkColumns(t *Table) []*Column {
+	if t == nil {
+		return nil
+	}
+	var out []*Column
+	for i := range t.Columns {
+		if t.Columns[i].Pk {
+			out = append(out, &t.Columns[i])
+		}
+	}
+	return out
+}
+
+func columnIds(columns []*Column) []uuid.UUID {
+	out := make([]uuid.UUID, len(columns))
+	for i, c := range columns {
+		out[i] = c.Id
+	}
+	return out
+}
+
+// pkConstraint — табличное ограничение ключа: CONSTRAINT <t>_pkey PRIMARY KEY (a,b).
+func pkConstraint(table string, pk []*Column) string {
+	names := make([]string, len(pk))
+	for i, c := range pk {
+		names[i] = escape(c.Name)
+	}
+	return fmt.Sprintf("CONSTRAINT %s PRIMARY KEY (%s)", pkeyName(table), strings.Join(names, ","))
+}
+
+// inlinePk — ключ пишется в определении колонки: он одиночный.
+func inlinePk(t *Table) bool { return len(pkColumns(t)) == 1 }
+
 func hasPk(t *Table) bool {
 	return slices.ContainsFunc(t.Columns, func(c Column) bool { return c.Pk })
 }
@@ -381,21 +455,28 @@ func alterType(t string) string {
 func createTable(t *Table) string {
 	columns := make([]string, len(t.Columns))
 	for i := range t.Columns {
-		columns[i] = columnDefinition(t.Name, &t.Columns[i])
+		columns[i] = columnDefinition(t.Name, &t.Columns[i], inlinePk(t))
+	}
+	if pk := pkColumns(t); len(pk) > 1 {
+		columns = append(columns, pkConstraint(t.Name, pk))
 	}
 	return fmt.Sprintf("CREATE TABLE %s (%s)", escape(t.Name), strings.Join(columns, ","))
 }
 
-func columnDefinition(table string, c *Column) string {
+// columnDefinition — определение колонки; inline — одиночный ключ пишется здесь, составной — отдельно.
+func columnDefinition(table string, c *Column, inline bool) string {
 	var buf strings.Builder
 	buf.WriteString(escape(c.Name) + " " + c.Type)
 	if c.Default != "" {
 		buf.WriteString(" DEFAULT " + c.Default)
 	}
-	if c.Pk {
+	if c.Pk && inline {
 		buf.WriteString(" CONSTRAINT " + pkeyName(table) + " PRIMARY KEY")
 	} else if !c.Nullable {
 		buf.WriteString(" NOT NULL")
+	}
+	if unique(c) {
+		buf.WriteString(" CONSTRAINT " + uniqueName(table, c.Name) + " UNIQUE")
 	}
 	if c.FkTable != "" {
 		buf.WriteString(" CONSTRAINT " + fkeyName(table, c.Name) + " REFERENCES " + reference(c))
@@ -408,8 +489,9 @@ func reference(c *Column) string {
 }
 
 // pkeyName, fkeyName — имена ограничений, которые Postgres даёт по умолчанию.
-func pkeyName(table string) string         { return table + "_pkey" }
-func fkeyName(table, column string) string { return table + "_" + column + "_fkey" }
+func pkeyName(table string) string           { return table + "_pkey" }
+func fkeyName(table, column string) string   { return table + "_" + column + "_fkey" }
+func uniqueName(table, column string) string { return table + "_" + column + "_key" }
 
 // reserved — слова, которые в именах нужно брать в кавычки.
 var reserved = []string{"user", "default", "type", "order", "group", "table", "select", "limit"}

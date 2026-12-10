@@ -34,6 +34,15 @@ type EntityNode struct {
 	Entity      *models.Entity
 	DefaultName bool
 	Attributes  []*AttributeNode
+	// Relations — связи таблицы (FAQ 36), в том числе без имени
+	Relations []*RelationNode
+}
+
+// RelationNode — связь таблицы; Missing — [name], пока имя пусто (FAQ 45).
+type RelationNode struct {
+	Id       uuid.UUID
+	Relation models.Relation
+	Missing  []string
 }
 
 type AttributeNode struct {
@@ -142,6 +151,14 @@ func (b *treeBuilder) service(root *models.Root, s *models.Service) (*ServiceNod
 	}
 	sortByName(node.Entities, func(n *EntityNode) string { return n.Entity.Name() })
 
+	rels, err := s.ServiceRelations()
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range node.Entities {
+		e.Relations = relationNodes(s, rels, e.Entity.NameDb())
+	}
+
 	controllers, err := s.Controllers()
 	if err != nil {
 		return nil, err
@@ -167,14 +184,33 @@ func (b *treeBuilder) entity(e *models.Entity) (*EntityNode, error) {
 		return nil, err
 	}
 
-	node := &EntityNode{e, b.r.DefaultName(e.Id()), []*AttributeNode{}}
+	node := &EntityNode{e, b.r.DefaultName(e.Id()), []*AttributeNode{}, []*RelationNode{}}
 	for _, a := range attrs {
 		b.r.CreateAttribute(a)
+		if d := b.r.attrDrafts.find(a.Id()); d != nil {
+			// черновик поверх записанной колонки показывается вместо неё (FAQ 44)
+			node.Attributes = append(node.Attributes, &AttributeNode{d.Id, d.Values, true, d.Values.Missing(), "", b.r.DefaultName(d.Id)})
+			continue
+		}
 		node.Attributes = append(node.Attributes, b.r.newAttributeNode(a))
 	}
 	for _, d := range b.r.attrDrafts.children(e.Id()) {
+		if _, written := b.r.attributes[d.Id]; written {
+			continue
+		}
 		node.Attributes = append(node.Attributes, &AttributeNode{d.Id, d.Values, true, d.Values.Missing(), "", b.r.DefaultName(d.Id)})
 	}
+	pk, err := b.r.virtualPkRowNode(e)
+	if err != nil {
+		return nil, err
+	}
+	if pk != nil {
+		node.Attributes = append(node.Attributes, pk)
+	}
+	// строка PK первой, в том числе выключенная строка PK связки (FAQ 2, 40)
+	slices.SortStableFunc(node.Attributes, func(x, y *AttributeNode) int {
+		return boolOrder(y.Values.PkRow) - boolOrder(x.Values.PkRow)
+	})
 
 	return node, nil
 }
@@ -271,6 +307,23 @@ func (b *treeBuilder) draftFields(out []*FieldNode, parentId uuid.UUID, part mod
 	return out
 }
 
+// relationNodes — связи таблицы table из связей сервиса rels.
+func relationNodes(s *models.Service, rels []models.Relation, table string) []*RelationNode {
+	out := []*RelationNode{}
+	for _, rel := range rels {
+		if rel.Table != table {
+			continue
+		}
+		n := &RelationNode{Id: s.RelationId(rel), Relation: rel, Missing: []string{}}
+		if rel.Name == "" {
+			n.Missing = []string{"name"}
+		}
+		out = append(out, n)
+	}
+
+	return out
+}
+
 // sortByName — по имени в kebab-case, как имена в файловой системе.
 func sortByName[T any](items []T, name func(T) string) {
 	slices.SortStableFunc(items, func(a, b T) int {
@@ -285,4 +338,11 @@ func (r *Repository) newAttributeNode(a *models.Attribute) *AttributeNode {
 	}
 
 	return n
+}
+
+func boolOrder(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }

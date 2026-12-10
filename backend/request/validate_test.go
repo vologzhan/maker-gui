@@ -80,3 +80,18 @@ func TestDraftableFormat(t *testing.T) {
 	assert.NoError(t, ControllerUpdate{Name: "item", Path: "/api/item"}.Validate())
 	assert.Error(t, ControllerUpdate{Name: "item", Path: "api"}.Validate())
 }
+
+// Имя связи — экспортируемый идентификатор Go (FAQ 45); пустое — автоимя.
+func TestRelationNameIsGoExported(t *testing.T) {
+	for name, ok := range map[string]bool{
+		"Children": true,
+		"Up2":      true,
+		"":         true,
+		"children": false,
+		"Parent_1": false,
+		"2Parent":  false,
+		"Par ent":  false,
+	} {
+		assert.Equal(t, ok, RelationUpdate{Name: name}.Validate() == nil, "name %q", name)
+	}
+}

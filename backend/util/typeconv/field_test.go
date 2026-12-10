@@ -125,5 +125,5 @@ func TestColumnTypeDb(t *testing.T) {
 }
 
 func TestColumnTypes(t *testing.T) {
-	assert.Equal(t, []string{"int", "float", "bool", "string", "text", "uuid", "json", "datetime", "date", "time"}, ColumnTypes)
+	assert.Equal(t, []string{"int", "float", "bool", "string", "text", "uuid", "json", "datetime", "date", "time", "fk"}, ColumnTypes)
 }

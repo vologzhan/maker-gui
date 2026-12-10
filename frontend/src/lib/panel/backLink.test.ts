@@ -10,7 +10,7 @@ function tree(): TreeNode[] {
   const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
     id: 'svc', name: 'shop', template: 'go', has_entities: true, has_controllers: true,
     has_fields: false, fixed: false,
-    entities: [{ default_name: false, id: 'ent', name: 'product', attributes: [] }],
+    entities: [{ default_name: false, id: 'ent', name: 'product', attributes: [], m2m: false, relations: [] }],
     controllers: [{ default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [ep] }],
   }
   const data: TreeGet = { templates: [], field_types: [], column_types: [], services: [svc] }

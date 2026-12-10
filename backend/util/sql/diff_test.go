@@ -300,3 +300,53 @@ func TestDiffRecreateReferencedPkKeepsFk(t *testing.T) {
 			"ALTER TABLE category ADD COLUMN id uuid DEFAULT gen_random_uuid() CONSTRAINT category_pkey PRIMARY KEY;\n"+
 			"ALTER TABLE product ADD CONSTRAINT product_category_id_fkey FOREIGN KEY (category_id) REFERENCES category (id);", up)
 }
+
+// Unique (FAQ 34): ограничение с именем Postgres по умолчанию; снятие и ставка при смене флага.
+func TestDiffAddUnique(t *testing.T) {
+	base := schema(table("t", idColumn(), Column{Id: colId, Name: "c", Type: "text", Nullable: true}))
+	cur := schema(table("t", idColumn(), Column{Id: colId, Name: "c", Type: "text", Nullable: true, Unique: true}))
+	assertDiff(t, base, cur,
+		"ALTER TABLE t ADD CONSTRAINT t_c_key UNIQUE (c);",
+		"ALTER TABLE t DROP CONSTRAINT t_c_key;")
+}
+
+// Переименование колонки с UNIQUE переименовывает ограничение по умолчанию.
+func TestDiffRenameUnique(t *testing.T) {
+	base := schema(table("t", idColumn(), Column{Id: colId, Name: "c", Type: "text", Nullable: true, Unique: true}))
+	cur := schema(table("t", idColumn(), Column{Id: colId, Name: "d", Type: "text", Nullable: true, Unique: true}))
+	assertDiff(t, base, cur,
+		"ALTER TABLE t RENAME COLUMN c TO d;\nALTER TABLE t RENAME CONSTRAINT t_c_key TO t_d_key;",
+		"ALTER TABLE t RENAME COLUMN d TO c;\nALTER TABLE t RENAME CONSTRAINT t_d_key TO t_c_key;")
+}
+
+// Составной ключ (FAQ 29): при создании таблицы — табличное ограничение.
+func TestDiffCreateTableCompositePk(t *testing.T) {
+	a := Column{Id: colId, Name: "a", Type: "integer", Pk: true}
+	b := Column{Id: fkColId, Name: "b", Type: "integer", Pk: true}
+	assertDiff(t, Schema{}, schema(table("t", a, b)),
+		"CREATE TABLE t (a integer NOT NULL,b integer NOT NULL,CONSTRAINT t_pkey PRIMARY KEY (a,b));",
+		"DROP TABLE t;")
+}
+
+// Одиночный ключ id ↔ составной (a, b): ключ id уходит с колонкой, составной ставится после правок;
+// обратно — составной снимается до правок, id получает ключ в определении.
+func TestDiffSingleToCompositePk(t *testing.T) {
+	a := Column{Id: colId, Name: "a", Type: "integer"}
+	b := Column{Id: fkColId, Name: "b", Type: "integer"}
+	a2, b2 := a, b
+	a2.Pk, b2.Pk = true, true
+	assertDiff(t, schema(table("t", idColumn(), a, b)), schema(table("t", a2, b2)),
+		"ALTER TABLE t DROP COLUMN id;\nALTER TABLE t ADD CONSTRAINT t_pkey PRIMARY KEY (a,b);",
+		"ALTER TABLE t DROP CONSTRAINT t_pkey;\nALTER TABLE t ADD COLUMN id serial CONSTRAINT t_pkey PRIMARY KEY;")
+}
+
+// Колонка составного ключа пересоздаётся (integer → uuid): ограничение уходит с ней и ставится заново после правок.
+func TestDiffCompositePkColumnRecreated(t *testing.T) {
+	a := Column{Id: colId, Name: "a", Type: "integer", Pk: true}
+	b := Column{Id: fkColId, Name: "b", Type: "integer", Pk: true}
+	b2 := b
+	b2.Type = "uuid"
+	assertDiff(t, schema(table("t", a, b)), schema(table("t", a, b2)),
+		"ALTER TABLE t DROP COLUMN b;\nALTER TABLE t ADD COLUMN b uuid NOT NULL;\nALTER TABLE t ADD CONSTRAINT t_pkey PRIMARY KEY (a,b);",
+		"ALTER TABLE t DROP COLUMN b;\nALTER TABLE t ADD COLUMN b integer NOT NULL;\nALTER TABLE t ADD CONSTRAINT t_pkey PRIMARY KEY (a,b);")
+}

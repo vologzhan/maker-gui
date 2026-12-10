@@ -8,11 +8,11 @@ type AttributeCreate struct {
 	NameDb     string    `json:"name_db"`
 	Default    string    `json:"default"`
 	FkTable    string    `json:"fk_table"`
-	FkType     string    `json:"fk_type"`
 	Nullable   bool      `json:"nullable"`
 	PrimaryKey bool      `json:"primary_key"`
 	Type       string    `json:"type"`
 	Length     int       `json:"length"`
+	Unique     bool      `json:"unique"`
 }
 
 type AttributeUpdate struct {
@@ -20,11 +20,11 @@ type AttributeUpdate struct {
 	NameDb     string    `json:"name_db"`
 	Default    string    `json:"default"`
 	FkTable    string    `json:"fk_table"`
-	FkType     string    `json:"fk_type"`
 	Nullable   bool      `json:"nullable"`
 	PrimaryKey bool      `json:"primary_key"`
 	Type       string    `json:"type"`
 	Length     int       `json:"length"`
+	Unique     bool      `json:"unique"`
 }
 
 type AttributeDelete struct {

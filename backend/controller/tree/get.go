@@ -67,7 +67,20 @@ func newEntity(n *repository.EntityNode) response.TreeEntity {
 		Id:          n.Entity.Id(),
 		Name:        n.Entity.Name(),
 		DefaultName: n.DefaultName,
+		M2m:         n.Entity.M2m(),
 		Attributes:  mapSlice(n.Attributes, newAttribute),
+		Relations:   mapSlice(n.Relations, newRelation),
+	}
+}
+
+func newRelation(n *repository.RelationNode) response.TreeRelation {
+	return response.TreeRelation{
+		Id:      n.Id,
+		Name:    n.Relation.Name,
+		Kind:    n.Relation.Kind,
+		Table:   n.Relation.Target,
+		Via:     n.Relation.Via,
+		Missing: n.Missing,
 	}
 }
 
@@ -80,9 +93,13 @@ func newAttribute(n *repository.AttributeNode) response.TreeAttribute {
 		Length:      v.Type.Length,
 		Default:     v.Default,
 		FkTable:     v.FkTable,
+		FkColumn:    v.FkColumn,
 		FkType:      v.FkType,
 		Nullable:    v.Nullable,
 		PrimaryKey:  v.PrimaryKey,
+		Unique:      v.Unique,
+		Link:        v.Link,
+		PkRow:       v.PkRow,
 		Draft:       n.Draft,
 		Missing:     n.Missing,
 		Error:       n.Error,

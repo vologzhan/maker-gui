@@ -7,7 +7,7 @@ import Panel from './Panel.svelte'
 
 const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
   id: 'a', name: 'shop', template: 'go', has_entities: true, has_controllers: true, has_fields: false, fixed: false,
-  entities: [{ default_name: false, id: 'e', name: 'product', attributes: [] }],
+  entities: [{ default_name: false, id: 'e', name: 'product', attributes: [], m2m: false, relations: [] }],
   controllers: [{ default_name: false, id: 'c', name: 'item', path: '/api/item', dtos: [], endpoints: [] }],
 }
 const data: TreeGet = { templates: ['go'], field_types: [], column_types: [], services: [svc] }

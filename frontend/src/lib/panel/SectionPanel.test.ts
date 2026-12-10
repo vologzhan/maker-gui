@@ -5,7 +5,7 @@ import { buildTree, flatten, type TreeNode } from '../tree'
 import SectionPanel from './SectionPanel.svelte'
 
 function entitiesSection(): TreeNode {
-  const ent: TreeEntity = { default_name: false, id: 'ent', name: 'product', attributes: [] }
+  const ent: TreeEntity = { default_name: false, id: 'ent', name: 'product', attributes: [], m2m: false, relations: [] }
   const svc: TreeService = { default_name: false, has_migrations: true, migration: null,
     id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false,
     has_fields: false, fixed: false, entities: [ent], controllers: [],

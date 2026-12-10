@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import type { TreeAttribute, TreeController, TreeEndpoint, TreeField } from '../../api/response/tree'
-import { attributeUpdate, controllerUpdate, endpointUpdate, fieldUpdate, httpMethod } from './requests'
+import type { TreeAttribute, TreeController, TreeEndpoint, TreeField, TreeRelation } from '../../api/response/tree'
+import { attributeUpdate, controllerUpdate, endpointUpdate, fieldUpdate, httpMethod, relationUpdate } from './requests'
 
 const column: TreeAttribute = { default_name: false,
-  id: 'col', name_db: 'title', type: 'text', length: 0, error: '', default: '', fk_table: '', fk_type: '',
-  nullable: false, primary_key: false, draft: false, missing: [],
+  id: 'col', name_db: 'title', type: 'text', length: 0, error: '', default: '', fk_table: '', fk_column: '', fk_type: '',
+  nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, missing: [],
 }
 
 describe('attributeUpdate', () => {
   it('шлёт все поля колонки, меняется только указанное', () => {
     expect(attributeUpdate(column, { nullable: true })).toEqual({
-      id: 'col', name_db: 'title', type: 'text', length: 0, default: '', fk_table: '', fk_type: '',
-      nullable: true, primary_key: false,
+      id: 'col', name_db: 'title', type: 'text', length: 0, default: '', fk_table: '',
+      nullable: true, primary_key: false, unique: false,
     })
   })
 
@@ -83,5 +83,13 @@ describe('узел с именем по умолчанию (FAQ 4, 6)', () => {
   it('заданное имя уходит как есть', () => {
     expect(attributeUpdate({ ...column, default_name: true }, { name_db: 'title' }).name_db).toBe('title')
     expect(fieldUpdate({ ...bodyField, default_name: true }, { name: 'x' }).name).toBe('x')
+  })
+})
+
+describe('relationUpdate (FAQ 36, 45, 53)', () => {
+  it('шлёт id связи и новое имя; пустое имя — автоимя на бэкенде', () => {
+    const rel: TreeRelation = { id: 'rel', name: 'Parent', kind: 'belongs-to', table: 'category', via: 'parent_id', missing: [] }
+    expect(relationUpdate(rel, 'Up')).toEqual({ id: 'rel', name: 'Up' })
+    expect(relationUpdate(rel, '')).toEqual({ id: 'rel', name: '' })
   })
 })

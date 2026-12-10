@@ -209,3 +209,78 @@ func (s *Service) FindEndpoint(in *Controller, name string) (*Endpoint, error) {
 
 	return nil, nil
 }
+
+// FkTargets — цели FK-колонок сервиса до правки таблиц: id колонки → цель (FAQ 6).
+type FkTargets map[uuid.UUID]fkTarget
+
+type fkTarget struct {
+	table  string  // fk_table из файла
+	entity *Entity // таблица-цель; nil — таблицы с таким именем нет
+}
+
+// FkTargets — снимок целей FK-колонок по именам из файлов: после правки цель
+// опознаётся по таблице, а не по имени (переименование цели не рвёт ссылку).
+func (s *Service) FkTargets() (FkTargets, error) {
+	entities, err := s.Entities()
+	if err != nil {
+		return nil, err
+	}
+	out := FkTargets{}
+	err = eachFk(entities, func(a *Attribute) error {
+		out[a.Id()] = fkTarget{a.FkTable(), entityByName(entities, a.FkTable())}
+		return nil
+	})
+
+	return out, err
+}
+
+// SyncFks переписывает fk_table, fk_column и тип FK-колонок по текущему PK цели (FAQ 6).
+// Цель — из before, если fk_table колонки в этой правке не менялся, иначе по имени.
+// Цели нет или её PK не int/uuid — колонка остаётся как есть.
+func (s *Service) SyncFks(before FkTargets) error {
+	entities, err := s.Entities()
+	if err != nil {
+		return err
+	}
+
+	return eachFk(entities, func(a *Attribute) error {
+		target := entityByName(entities, a.FkTable())
+		if t, ok := before[a.Id()]; ok && t.table == a.FkTable() {
+			target = t.entity
+		}
+		if target == nil {
+			return nil
+		}
+		return a.followTarget(target)
+	})
+}
+
+// eachFk вызывает fn для каждой записанной FK-колонки таблиц.
+func eachFk(entities []*Entity, fn func(a *Attribute) error) error {
+	for _, e := range entities {
+		attrs, err := e.Attributes()
+		if err != nil {
+			return err
+		}
+		for _, a := range attrs {
+			if a.FkTable() == "" {
+				continue
+			}
+			if err := fn(a); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func entityByName(entities []*Entity, nameDb string) *Entity {
+	for _, e := range entities {
+		if e.NameDb() == nameDb {
+			return e
+		}
+	}
+
+	return nil
+}

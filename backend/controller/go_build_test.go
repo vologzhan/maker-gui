@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/google/uuid"
@@ -35,11 +36,43 @@ func TestGoServiceBuilds(t *testing.T) {
 		entityId := uuid.New().String()
 		a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": table})
 		for _, typ := range columnTypes(a) {
+			if typ == "fk" {
+				continue
+			}
 			a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{
 				"id": uuid.New().String(), "name_db": "c_" + typ, "type": typ, "nullable": typ == "json",
 			})
 		}
+		if table == "order_item" {
+			a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{
+				"id": uuid.New().String(), "name_db": "product_id", "type": "fk", "fk_table": "product",
+			})
+		}
 	}
+
+	// связка m2m: маркер и связующие колонки собираются
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "", "link_tables": []string{"product", "order_item"}})
+	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/repository/di.go")), "\tdb.RegisterModel((*entity.ProductOrderItem)(nil))\n")
+	// выключенный PK связки: составной ключ из связующих
+	pkId := attributeNamed(a, "product_order_item", "id")["id"].(string)
+	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "primary_key": false})
+
+	// все виды связей bun: has-one (unique FK), самоссылка, m2m с именами и регистрацией связки
+	tagId := uuid.New().String()
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": tagId, "name": "tag"})
+	a.ok("POST", "/api/attribute/entity/"+tagId, map[string]any{"id": uuid.New().String(), "name_db": "parent_id", "type": "fk", "fk_table": "tag"})
+	a.ok("POST", "/api/attribute/entity/"+tagId, map[string]any{"id": uuid.New().String(), "name_db": "product_id", "type": "fk", "fk_table": "product", "unique": true})
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "", "link_tables": []string{"order_item", "tag"}})
+	entityDir := filepath.Join(dir, "shop/entity")
+	// gofmt выравнивает поля: сравнение с одним пробелом
+	model := func(name string) string {
+		return regexp.MustCompile(` +`).ReplaceAllString(readFile(t, filepath.Join(entityDir, name)), " ")
+	}
+	assert.Contains(t, model("product.go"), "\tTag *Tag `bun:\"rel:has-one,join:id=product_id\"`")
+	assert.Contains(t, model("tag.go"), "\tParent *Tag `bun:\"rel:belongs-to,join:parent_id=id\"`")
+	assert.Contains(t, model("tag.go"), "\tOrderItems []OrderItem `bun:\"m2m:order_item_tag,join:Tag=OrderItem\"`")
+	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/repository/di.go")), "\tdb.RegisterModel((*entity.OrderItemTag)(nil))\n")
+	assert.NotContains(t, readFile(t, filepath.Join(dir, "shop/repository/di.go")), "(*entity.Tag)")
 
 	ctlId := uuid.New().String()
 	a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "product"})
@@ -130,4 +163,36 @@ func TestGoEndpointsRegisteredByHttpAdd(t *testing.T) {
 	assert.Contains(t, di, `http.MethodGet, "/:id"`, "после reload метод и путь прежние")
 	assert.Contains(t, di, `http.MethodPost, "/archive"`, "после reload метод и путь прежние")
 	goServiceBuild(t, filepath.Join(dir, "shop"))
+}
+
+// Связка регистрируется в di.go (FAQ 59): строка db.RegisterModel и импорт entity появляются с
+// первой связкой и уходят с последней; признак m2m таблицы читается из di.go. di.go сервиса без
+// связок (в том числе созданного до них) не меняется.
+func TestGoDiRegistersLinkTables(t *testing.T) {
+	dir := t.TempDir()
+	a := newAPI(t, dir)
+	sid := uuid.New().String()
+	a.ok("POST", "/api/service", map[string]any{"id": sid, "name": "shop", "template": "go"})
+	for _, name := range []string{"post", "tag"} {
+		a.ok("POST", "/api/entity/service/"+sid, map[string]any{"id": uuid.New().String(), "name": name})
+	}
+	di := filepath.Join(dir, "shop/repository/di.go")
+	plain := readFile(t, di)
+	require.NotContains(t, plain, "RegisterModel")
+	require.NotContains(t, plain, "shop/entity")
+
+	linkId := uuid.New().String()
+	a.ok("POST", "/api/entity/service/"+sid, map[string]any{"id": linkId, "name": "", "link_tables": []string{"post", "tag"}})
+	src := readFile(t, di)
+	assert.Contains(t, src, "\t\"shop/entity\"\n")
+	assert.Contains(t, src, "\t)\n\n\tdb.RegisterModel((*entity.PostTag)(nil))\n\n\treturn &Repositories{")
+	assert.NotContains(t, readFile(t, filepath.Join(dir, "shop/entity/post-tag.go")), "maker:m2m")
+
+	a.ok("POST", "/api/service/reload", nil)
+	assert.Equal(t, true, entityNamed(a, "post_tag")["m2m"])
+	assert.Equal(t, false, entityNamed(a, "post")["m2m"])
+	assert.Len(t, linkIds(a, "post_tag"), 2)
+
+	a.ok("DELETE", "/api/entity/"+entityIdNamed(a, "post_tag"), nil)
+	assert.Equal(t, plain, readFile(t, di))
 }

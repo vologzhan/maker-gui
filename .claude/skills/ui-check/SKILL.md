@@ -67,6 +67,7 @@ npm run ui-check -- <абсолютный путь папки для скрин�
 | 10-page-controller | страница контроллера: endpoints, типы DTO | 2–5, 9, 12, 14 |
 | 11-page-endpoint | страница endpoint: префикс пути, request/response, чекбоксы | 2–5, 9, 11, 12 |
 | 12-page-entities | страница раздела таблиц | 2, 3, 9 |
+| 12b-dialog-m2m | диалог «+ many-to-many»: выбор двух таблиц | fk-column FAQ 57 |
 | 13-page-entity | страница таблицы: колонки, чекбоксы NULL/PK | 2–5, 9, 12 |
 | 14-page-service-maker | фиксированный сервис maker-gui (шаблон maker) | 6, 7 |
 | 15-containers-up | «Контейнеры» после нажатия docker compose up -d | 8, 13 |

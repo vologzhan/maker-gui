@@ -4,6 +4,7 @@
   import { saveForm } from '../actions'
   import type { TreeNode } from '../tree'
   import ColumnTable from './ColumnTable.svelte'
+  import RelationTable from './RelationTable.svelte'
   import Field from './Field.svelte'
   import PageHeader from './PageHeader.svelte'
   import SectionHeader from './SectionHeader.svelte'
@@ -14,6 +15,8 @@
   let { node }: { node: TreeNode } = $props()
 
   const data = $derived(node.data as TreeEntity)
+  /** Все таблицы сервиса — варианты FK-таблицы (TASK). */
+  const tables = $derived((node.parent?.children ?? []).filter((c) => c.kind === 'entity').map((c) => (c.data as TreeEntity).name))
 </script>
 
 <div>
@@ -28,5 +31,7 @@
       <AddButton kind="column" onclick={() => addColumn(node.id)} />
     {/snippet}
   </SectionHeader>
-  <ColumnTable attributes={data.attributes} />
+  <ColumnTable attributes={data.attributes} {tables} m2m={data.m2m} />
+  <SectionHeader level="h3" heading="Связи" />
+  <RelationTable relations={data.relations} />
 </div>

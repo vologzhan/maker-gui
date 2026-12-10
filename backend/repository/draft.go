@@ -94,17 +94,44 @@ func requiredError(missing []string) error {
 // колонку. Пока не заполнены обязательные поля, колонка — черновик и результат nil;
 // когда заполнены — создаётся колонка с тем же id (записать на диск — Flush сервиса).
 func (r *Repository) PutAttribute(parentId, id uuid.UUID, v models.AttributeValues) (*models.Attribute, error) {
+	link, pkRow, err := r.attributeRole(id)
+	if err != nil {
+		return nil, err
+	}
+	v.Link, v.PkRow = link, pkRow
 	if err := v.Check(); err != nil {
 		return nil, err
 	}
+	if e, err := r.m2mPkRow(parentId, id, v); e != nil || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		return r.putPkRow(e, id, v)
+	}
 	if attr, ok := r.attributes[id]; ok {
+		if attr.PrimaryKey() != v.PrimaryKey {
+			return nil, echo.NewHTTPError(http.StatusBadRequest, "primary_key: flag can not be changed")
+		}
 		if m := v.Missing(); len(m) > 0 {
-			return nil, requiredError(m)
+			// FK без таблицы у записанной колонки — черновик поверх файла (FAQ 44): файл не меняется
+			if v.Type.Name != typeconv.ColumnFk {
+				return nil, requiredError(m)
+			}
+			r.attrDrafts.save(id, attr.Entity().Id(), v)
+			return nil, nil
+		}
+		if err := attr.Entity().ResolveFk(&v); err != nil {
+			return nil, err
 		}
 		if err := r.attributeName(attr.Entity(), id, &v); err != nil {
 			return nil, err
 		}
-		return attr, attr.Update(v)
+		if err := attr.Update(v); err != nil {
+			return nil, err
+		}
+		r.attrDrafts.remove(id)
+
+		return attr, nil
 	}
 
 	entity, err := r.attributeParent(parentId, id)
@@ -113,6 +140,12 @@ func (r *Repository) PutAttribute(parentId, id uuid.UUID, v models.AttributeValu
 	}
 	parentId = entity.Id()
 
+	if v.PrimaryKey {
+		return nil, echo.NewHTTPError(http.StatusBadRequest, "primary_key: new column can not be primary key")
+	}
+	if err := entity.ResolveFk(&v); err != nil {
+		return nil, err
+	}
 	if err := r.attributeName(entity, id, &v); err != nil {
 		return nil, err
 	}
@@ -145,8 +178,14 @@ func (r *Repository) AttributeService(parentId, id uuid.UUID) (*models.Service, 
 	return entity.Service(), nil
 }
 
-// attributeParent — таблица черновика колонки id или таблица parentId для новой колонки.
+// attributeParent — таблица черновика колонки id, связка виртуальной строки PK
+// или таблица parentId для новой колонки.
 func (r *Repository) attributeParent(parentId, id uuid.UUID) (*models.Entity, error) {
+	if r.attrDrafts.find(id) == nil {
+		if e, err := r.pkRowEntity(id); e != nil || err != nil {
+			return e, err
+		}
+	}
 	parentId, err := draftParent(r.attrDrafts.find(id), parentId)
 	if err != nil {
 		return nil, err
@@ -415,7 +454,14 @@ func (r *Repository) EndpointDrafts(controllerId uuid.UUID) []*Draft[models.Endp
 }
 
 // attributeName проверяет, что имя колонки свободно; пустое заменяет именем по умолчанию.
+// У FK-колонки с таблицей пустое имя — <таблица>_id, если оно свободно (FAQ 43).
 func (r *Repository) attributeName(entity *models.Entity, id uuid.UUID, v *models.AttributeValues) error {
+	if v.NameDb == "" && v.Type.Name == typeconv.ColumnFk && v.FkTable != "" {
+		if fkName := v.FkTable + "_id"; r.checkAttributeNameFree(entity, id, fkName) == nil {
+			v.NameDb = fkName
+			return nil
+		}
+	}
 	name, err := models.OrDefaultName(v.NameDb, models.DefaultAttributeName, func(name string) error {
 		return r.checkAttributeNameFree(entity, id, name)
 	})

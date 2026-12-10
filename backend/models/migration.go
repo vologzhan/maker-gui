@@ -153,7 +153,7 @@ func (s *Service) Schema() (sql.Schema, error) {
 func (a *Attribute) column() sql.Column {
 	typ := a.node.ValueString(attrTypeDb)
 	if ct, err := typeconv.ParseColumnType(typ); err == nil {
-		typ = ct.Db(a.PrimaryKey())
+		typ = ct.Db(a.pkRow())
 	}
 
 	return sql.Column{
@@ -162,8 +162,9 @@ func (a *Attribute) column() sql.Column {
 		Type:     typ,
 		Default:  a.Default(),
 		FkTable:  a.FkTable(),
-		FkColumn: a.FkType(),
+		FkColumn: a.FkColumn(),
 		Nullable: a.Nullable(),
 		Pk:       a.PrimaryKey(),
+		Unique:   a.Unique(),
 	}
 }

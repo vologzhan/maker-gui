@@ -41,7 +41,37 @@ func (r *Repository) MigrateUp(ctx context.Context, s *models.Service) error {
 // ChangeTables выполняет правку таблиц или колонок сервиса и перезаписывает
 // текущую миграцию: up/down — разница схемы до первой правки и после этой.
 // Пустая разница удаляет файлы миграции (FAQ 18). Изменения пишутся одним Flush.
-func (r *Repository) ChangeTables(s *models.Service, change func() error) error {
+// После правки FK-колонки сервиса следуют за своими целями (FAQ 6), связи bun в моделях
+// выводятся заново с сохранением ручных имён (FAQ 31, 39).
+func (r *Repository) ChangeTables(s *models.Service, edit func() error) error {
+	return r.changeTables(s, edit, nil)
+}
+
+// changeTables — правка таблиц; rename (если задан) меняет ручные имена связей до синхронизации файлов.
+func (r *Repository) changeTables(s *models.Service, edit func() error, rename func(models.RelationNames) error) error {
+	before, err := s.FkTargets()
+	if err != nil {
+		return err
+	}
+	names, err := s.ManualRelationNames()
+	if err != nil {
+		return err
+	}
+	change := func() error {
+		if err := edit(); err != nil {
+			return err
+		}
+		if err := s.SyncFks(before); err != nil {
+			return err
+		}
+		if rename != nil {
+			if err := rename(names); err != nil {
+				return err
+			}
+		}
+		return s.SyncRelations(names)
+	}
+
 	if !s.HasMigrations() {
 		if err := change(); err != nil {
 			return err

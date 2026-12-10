@@ -167,3 +167,44 @@ func TestEditKeepsDefaultName(t *testing.T) {
 	assert.Equal(t, true, col["default_name"])
 	assert.Equal(t, "int", col["type"])
 }
+
+// FK-колонка с пустым именем получает <таблица>_id, если имя свободно (FAQ 43); занятое — прежнее
+// правило имён по умолчанию; заданное вручную имя не меняется; смена FK-таблицы переименовывает.
+func TestFkColumnDefaultName(t *testing.T) {
+	dir := t.TempDir()
+	a := newAPI(t, dir)
+
+	serviceId := uuid.New().String()
+	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop"})
+	for _, table := range []string{"user", "tag", "post"} {
+		a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": table})
+	}
+	postId := attributeOwnerId(a, "post")
+
+	first := uuid.New().String()
+	a.ok("POST", "/api/attribute/entity/"+postId, map[string]any{"id": first, "name_db": "", "type": "fk", "fk_table": "user"})
+	assert.Equal(t, "user_id", attributeNamed(a, "post", "user_id")["name_db"])
+
+	a.ok("POST", "/api/attribute/entity/"+postId, map[string]any{"id": uuid.New().String(), "name_db": "", "type": "fk", "fk_table": "user"})
+	assert.Equal(t, "new_column", attributeNamed(a, "post", "new_column")["name_db"], "user_id занят — прежнее правило")
+
+	a.ok("POST", "/api/attribute/entity/"+postId, map[string]any{"id": uuid.New().String(), "name_db": "owner", "type": "fk", "fk_table": "user"})
+	assert.Equal(t, "owner", attributeNamed(a, "post", "owner")["name_db"])
+
+	a.ok("PUT", "/api/attribute/"+first, map[string]any{"name_db": "", "type": "fk", "fk_table": "tag"})
+	assert.Equal(t, "tag_id", attributeNamed(a, "post", "tag_id")["name_db"], "смена FK-таблицы переименовывает колонку по умолчанию")
+}
+
+// attributeOwnerId — id таблицы по имени из дерева.
+func attributeOwnerId(a *api, entity string) string {
+	a.t.Helper()
+	for _, s := range services(a) {
+		for _, e := range list(s["entities"]) {
+			if e["name"] == entity {
+				return e["id"].(string)
+			}
+		}
+	}
+	a.t.Fatalf("entity %s not found", entity)
+	return ""
+}

@@ -3,6 +3,7 @@ package repository
 import (
 	"database/sql"
 	"time"
+	"▶service-name◀/entity"
 
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/pgdialect"
@@ -35,6 +36,8 @@ func New(c Config) (*Repositories, *bun.DB) {
 		),
 		pgdialect.New(),
 	)
+
+⏩↵▶⬇Entity➡M2m↔	db.RegisterModel((*entity.▶EntityName◀)(nil))◀⏪
 
 	return &Repositories{
 		// maker:keep-di-repositories

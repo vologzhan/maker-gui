@@ -2,7 +2,8 @@ import type { AttributeUpdate } from '../../api/request/attribute'
 import type { ControllerUpdate } from '../../api/request/controller'
 import type { EndpointUpdate } from '../../api/request/endpoint'
 import type { FieldUpdate } from '../../api/request/field'
-import type { TreeAttribute, TreeController, TreeEndpoint, TreeField } from '../../api/response/tree'
+import type { RelationUpdate } from '../../api/request/relation'
+import type { TreeAttribute, TreeController, TreeEndpoint, TreeField, TreeRelation } from '../../api/response/tree'
 
 /**
  * Сборка запросов обновления из текущих данных узла (а не из снимка формы):
@@ -34,9 +35,9 @@ export function attributeUpdate(d: TreeAttribute, change: AttributeChange): Attr
     length: type === 'string' ? (change.length ?? d.length) : 0,
     default: change.default ?? d.default,
     fk_table: change.fk_table ?? d.fk_table,
-    fk_type: change.fk_type ?? d.fk_type,
     nullable: change.nullable ?? d.nullable,
     primary_key: change.primary_key ?? d.primary_key,
+    unique: change.unique ?? d.unique,
   }
 }
 
@@ -63,4 +64,9 @@ export function fieldUpdate(d: TreeField, change: FieldChange): FieldUpdate {
     optional: change.optional ?? d.optional,
     source: change.source ?? d.source,
   }
+}
+
+/** Связь: сохраняется только имя; пустое — автоимя на бэкенде (FAQ 45). */
+export function relationUpdate(d: TreeRelation, name: string): RelationUpdate {
+  return { id: d.id, name }
 }

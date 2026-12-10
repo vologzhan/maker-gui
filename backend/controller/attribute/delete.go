@@ -13,12 +13,15 @@ type Delete struct {
 }
 
 func (c *Delete) Handle(ctx context.Context, req request.AttributeDelete) (*response.AttributeDelete, error) {
-	if c.rep.DeleteDraft(req.Id) {
-		return &response.AttributeDelete{}, nil
-	}
-
 	attr, err := c.rep.Attribute(req.Id)
 	if err != nil {
+		deleted, draftErr := c.rep.DeleteAttributeDraft(req.Id)
+		if draftErr != nil {
+			return nil, draftErr
+		}
+		if deleted {
+			return &response.AttributeDelete{}, nil
+		}
 		return nil, err
 	}
 
@@ -27,6 +30,8 @@ func (c *Delete) Handle(ctx context.Context, req request.AttributeDelete) (*resp
 			return err
 		}
 
+		// черновик записанной колонки уходит вместе с ней (FAQ 44)
+		c.rep.DeleteDraft(req.Id)
 		c.rep.DeleteAttribute(attr)
 
 		return nil

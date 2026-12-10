@@ -35,3 +35,22 @@ describe('TreeNode: строка меню (FAQ 3)', () => {
     expect(html).not.toMatch(/class="row[^"]*\bselected\b/)
   })
 })
+
+describe('TreeNode: метка связки (FAQ 28)', () => {
+  function entityRow(m2m: boolean) {
+    const svc = { default_name: false, has_migrations: false, migration: null, id: 'go', name: 'shop', template: 'go',
+      has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [],
+      entities: [{ default_name: false, id: 'pt', name: 'post_tag', attributes: [], m2m, relations: [] }] }
+    const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'entity')
+    if (!node) throw new Error('нет таблицы')
+    return render(TreeNodeRow, { props: props({ node }) }).body
+  }
+
+  it('у связки в дереве серая метка m2m', () => {
+    expect(entityRow(true)).toContain('m2m')
+  })
+
+  it('у обычной таблицы метки нет', () => {
+    expect(entityRow(false)).not.toContain('m2m')
+  })
+})

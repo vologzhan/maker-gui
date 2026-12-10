@@ -21,9 +21,9 @@ func (c *Update) Handle(ctx context.Context, req request.AttributeUpdate) (*resp
 		Type:       typeconv.ColumnType{Name: req.Type, Length: req.Length},
 		Default:    req.Default,
 		FkTable:    req.FkTable,
-		FkType:     req.FkType,
 		Nullable:   req.Nullable,
 		PrimaryKey: req.PrimaryKey,
+		Unique:     req.Unique,
 	}
 
 	if err := put(c.rep, uuid.Nil, req.Id, values); err != nil {

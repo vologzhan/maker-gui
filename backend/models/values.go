@@ -17,21 +17,55 @@ type AttributeValues struct {
 	Type       typeconv.ColumnType
 	Default    string
 	FkTable    string
+	FkColumn   string
 	FkType     string
 	Nullable   bool
 	PrimaryKey bool
+	Unique     bool
+	// Link — связующая колонка связки m2m (по позиции, Attribute.Link); задаётся сервером, не запросом (FAQ 57)
+	Link bool
+	// PkRow — строка PK таблицы, в том числе выключенная строка PK связки; задаётся сервером (FAQ 40)
+	PkRow bool
 }
 
 const attrType = "type"
 
 func (v AttributeValues) Missing() []string {
-	return missing(map[string]bool{attrType: v.Type.Name == ""}, attrType)
+	return missing(map[string]bool{
+		attrType:    v.Type.Name == "",
+		attrFkTable: v.Type.Name == typeconv.ColumnFk && v.FkTable == "",
+	}, attrType, attrFkTable)
 }
 
 // Check — значения, которые нельзя записать ни в черновик, ни на диск (400).
 func (v AttributeValues) Check() error {
 	if err := v.Type.CheckLength(); err != nil {
 		return badRequest("%s", err.Error())
+	}
+	if v.FkTable != "" && v.Type.Name != typeconv.ColumnFk {
+		return badRequest("fk_table: only for type fk")
+	}
+	if v.Link && v.Type.Name != typeconv.ColumnFk {
+		return badRequest("type: link column of many-to-many table must be fk")
+	}
+	// у связующих колонок выключенного PK связки флаг PK — составной ключ, тип fk
+	if v.PrimaryKey && !v.Link || v.PkRow {
+		return v.checkPrimaryKey()
+	}
+
+	return nil
+}
+
+// checkPrimaryKey — у строки PK тип int или uuid, без NULL; Default только автоматический у uuid (FAQ 2, 8).
+func (v AttributeValues) checkPrimaryKey() error {
+	if v.Type.Name != "int" && v.Type.Name != "uuid" {
+		return badRequest("primary_key: type must be int or uuid")
+	}
+	if v.Nullable {
+		return badRequest("primary_key: nullable is not allowed")
+	}
+	if v.Default != "" && !(v.Type.Name == "uuid" && v.Default == genRandomUuid) {
+		return badRequest("primary_key: default is not allowed")
 	}
 
 	return nil
@@ -82,7 +116,19 @@ func missing(empty map[string]bool, order ...string) []string {
 // Values — значения колонки; тип из файла, который не разобран, пуст (ошибка — Column).
 func (a *Attribute) Values() AttributeValues {
 	ct, _ := a.Column()
-	return AttributeValues{a.NameDb(), ct, a.Default(), a.FkTable(), a.FkType(), a.Nullable(), a.PrimaryKey()}
+	return AttributeValues{
+		NameDb:     a.NameDb(),
+		Type:       ct,
+		Default:    a.Default(),
+		FkTable:    a.FkTable(),
+		FkColumn:   a.FkColumn(),
+		FkType:     a.fkType(),
+		Nullable:   a.Nullable(),
+		PrimaryKey: a.PrimaryKey(),
+		Unique:     a.Unique(),
+		Link:       a.Link(),
+		PkRow:      a.pkRow(),
+	}
 }
 
 func (e *Endpoint) Values() EndpointValues {

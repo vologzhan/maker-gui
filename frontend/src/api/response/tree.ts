@@ -29,6 +29,8 @@ export type TreeEntity = {
   name: string
   attributes: TreeAttribute[]
   default_name: boolean
+  m2m: boolean
+  relations: TreeRelation[]
 }
 
 // dto
@@ -37,6 +39,7 @@ export type TreeAttribute = {
   name_db: string
   default: string
   fk_table: string
+  fk_column: string
   fk_type: string
   nullable: boolean
   primary_key: boolean
@@ -46,6 +49,9 @@ export type TreeAttribute = {
   length: number
   error: string
   default_name: boolean
+  unique: boolean
+  link: boolean
+  pk_row: boolean
 }
 
 // dto
@@ -99,5 +105,15 @@ export type TreeMigration = {
   name: string
   up: string
   down: string
+}
+
+// dto
+export type TreeRelation = {
+  id: Uuid
+  name: string
+  kind: string
+  table: string
+  via: string
+  missing: string[]
 }
 

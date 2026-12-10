@@ -2,7 +2,7 @@
   import { icons } from './icons'
   import Icon from './Icon.svelte'
   import InlineRename from './InlineRename.svelte'
-  import type { TreeService } from '../api/response/tree'
+  import type { TreeEntity, TreeService } from '../api/response/tree'
   import type { TreeNode } from './tree'
   import { migrationOf } from './migration'
 
@@ -35,6 +35,8 @@
 
   const template = $derived(node.kind === 'service' ? (node.data as TreeService).template : null)
   const hasChildren = $derived(node.children.length > 0)
+  /** Таблица-связка: серая метка m2m (FAQ 41). */
+  const m2m = $derived(node.kind === 'entity' && (node.data as TreeEntity | null)?.m2m === true)
 </script>
 
 <div
@@ -66,6 +68,7 @@
     <button class="label" onclick={() => onselect(node)}>
       <span class="name" class:draft={node.draft}>{node.name}</span>
       {#if template}<span class="badge">{template}</span>{/if}
+      {#if m2m}<span class="m2m-mark">m2m</span>{/if}
       {#if node.kind === 'service' && migrationOf(node)}<span class="draft-mark" title="Есть незафиксированная миграция">миграция</span>{/if}
       {#if node.draft}<span class="draft-mark" title="Черновик: не заполнено {node.missing.join(', ')}">черновик</span>{/if}
     </button>
@@ -122,6 +125,10 @@
     padding: 0 5px;
     border-radius: 3px;
     background: var(--badge, #eee);
+  }
+  .m2m-mark {
+    font-size: 11px;
+    color: #7a8190;
   }
   .draft-mark {
     font-size: 11px;

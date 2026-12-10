@@ -15,11 +15,10 @@ const (
 	attrTypeGo   = "type_go"
 	attrDefault  = "default"
 	attrFkTable  = "fk_table"
-	attrFkType   = "fk_type"
+	attrFkColumn = "fk_column"
 	attrNullable = "nullable"
 	attrPk       = "primary_key"
-	// attrNullZero — тег bun nullzero: нулевое значение Go пишется как DEFAULT (nullZero)
-	attrNullZero = "null_zero"
+	attrUnique   = "unique"
 
 	genRandomUuid = "gen_random_uuid()"
 )
@@ -33,12 +32,45 @@ func (a *Attribute) Id() uuid.UUID    { return a.node.Id() }
 func (a *Attribute) NameDb() string   { return a.node.ValueString(attrNameDb) }
 func (a *Attribute) Default() string  { return a.node.ValueString(attrDefault) }
 func (a *Attribute) FkTable() string  { return a.node.ValueString(attrFkTable) }
-func (a *Attribute) FkType() string   { return a.node.ValueString(attrFkType) }
+func (a *Attribute) FkColumn() string { return a.node.ValueString(attrFkColumn) }
 func (a *Attribute) Nullable() bool   { return a.node.ValueBool(attrNullable) }
 func (a *Attribute) PrimaryKey() bool { return a.node.ValueBool(attrPk) }
-func (a *Attribute) Entity() *Entity  { return a.entity }
+func (a *Attribute) Unique() bool     { return a.node.ValueBool(attrUnique) }
 
+// Link — связующая колонка связки m2m: одна из первых двух FK-колонок связки (M2m)
+// в порядке файла (FAQ 57). Связка создаётся сразу с ними, новые колонки встают после.
+func (a *Attribute) Link() bool {
+	if !a.entity.M2m() || a.FkTable() == "" {
+		return false
+	}
+	n := 0
+	for _, x := range a.entity.attributes {
+		if x.FkTable() == "" {
+			continue
+		}
+		if x == a {
+			return true
+		}
+		if n++; n == LinkSlots {
+			return false
+		}
+	}
+
+	return false
+}
+
+// pkRow — колонка — строка PK (не связующая колонка составного ключа связки).
+func (a *Attribute) pkRow() bool     { return a.PrimaryKey() && !a.Link() }
+func (a *Attribute) Entity() *Entity { return a.entity }
+
+// Delete — колонка удаляется, кроме строки PK (409, FAQ 8) и связующих колонок связки (409, FAQ 28).
 func (a *Attribute) Delete() error {
+	if a.PrimaryKey() {
+		return conflict("primary key '%s' can't be deleted", a.NameDb())
+	}
+	if a.Link() {
+		return LinkNotDeletable()
+	}
 	err := a.node.Delete()
 	if err != nil {
 		return err
@@ -49,9 +81,84 @@ func (a *Attribute) Delete() error {
 	return nil
 }
 
-// Column — тип колонки из файла (type_db); ошибка — неизвестное написание типа.
+// Column — тип колонки из файла (type_db); при цели FK — fk. Ошибка — неизвестное написание типа.
 func (a *Attribute) Column() (typeconv.ColumnType, error) {
-	return typeconv.ParseColumnType(a.node.ValueString(attrTypeDb))
+	ct, err := typeconv.ParseColumnType(a.node.ValueString(attrTypeDb))
+	if a.FkTable() != "" {
+		return typeconv.ColumnType{Name: typeconv.ColumnFk}, err
+	}
+
+	return ct, err
+}
+
+// fkType — тип FK-колонки из файла (int/uuid по type_db); пусто, если колонка не FK или тип не разобран.
+func (a *Attribute) fkType() string {
+	if a.FkTable() == "" {
+		return ""
+	}
+	ct, err := typeconv.ParseColumnType(a.node.ValueString(attrTypeDb))
+	if err != nil {
+		return ""
+	}
+
+	return ct.Name
+}
+
+// ResolveFk — у FK-колонки с целью выводит колонку (PK таблицы-цели) и тип FK (int/uuid по типу PK, FAQ 1, 5, 9).
+// Цель — не таблица сервиса — 400 (№2); у цели нет PK или тип PK не int/uuid — 409.
+func (e *Entity) ResolveFk(v *AttributeValues) error {
+	if v.Type.Name != typeconv.ColumnFk || v.FkTable == "" {
+		return nil
+	}
+	entities, err := e.service.Entities()
+	if err != nil {
+		return err
+	}
+	for _, target := range entities {
+		if target.NameDb() == v.FkTable {
+			return target.fillFkFromPrimaryKey(v)
+		}
+	}
+
+	return badRequest("fk_table '%s' is not a table of this service", v.FkTable)
+}
+
+func (e *Entity) fillFkFromPrimaryKey(v *AttributeValues) error {
+	pk, typ, err := e.primaryKey()
+	if err != nil {
+		return err
+	}
+	if pk == nil {
+		return conflict("table '%s' has no single primary key", e.NameDb())
+	}
+	if typ != "int" && typ != "uuid" {
+		return conflict("primary key of table '%s' must be int or uuid", e.NameDb())
+	}
+	v.FkColumn = pk.NameDb()
+	v.FkType = typ
+
+	return nil
+}
+
+// primaryKey — строка PK таблицы и её логический тип; nil — одиночного PK нет (у связки с
+// выключенным PK ключ составной из связующих колонок, FAQ 29).
+func (e *Entity) primaryKey() (*Attribute, string, error) {
+	attrs, err := e.Attributes()
+	if err != nil {
+		return nil, "", err
+	}
+	for _, a := range attrs {
+		if !a.pkRow() {
+			continue
+		}
+		ct, err := a.Column()
+		if err != nil {
+			return nil, "", err
+		}
+		return a, ct.Name, nil
+	}
+
+	return nil, "", nil
 }
 
 func (a *Attribute) Update(v AttributeValues) error {
@@ -87,36 +194,25 @@ func newAttribute(node *maker.Node, entity *Entity) *Attribute {
 }
 
 // newAttributeValues — значения узла колонки; prev — тип до изменения (default первичного ключа).
+// FK-колонка хранится как int/uuid (тип PK цели), см. ResolveFk.
 func newAttributeValues(prev typeconv.ColumnType, v AttributeValues) map[string]string {
-	def := primaryKeyDefault(prev, v.Type, v.PrimaryKey, v.Default)
+	typ := v.Type
+	if typ.Name == typeconv.ColumnFk {
+		typ = typeconv.ColumnType{Name: v.FkType}
+	}
+	def := primaryKeyDefault(prev, typ, v.PrimaryKey && !v.Link, v.Default)
 	return map[string]string{
 		attrName:     v.NameDb,
 		attrNameDb:   v.NameDb,
-		attrTypeDb:   v.Type.Db(v.PrimaryKey),
-		attrTypeGo:   v.Type.Go(),
+		attrTypeDb:   typ.Db(v.PrimaryKey && !v.Link),
+		attrTypeGo:   typ.Go(),
 		attrDefault:  def,
 		attrFkTable:  v.FkTable,
-		attrFkType:   v.FkType,
+		attrFkColumn: v.FkColumn,
 		attrNullable: typeconv.BoolToString(v.Nullable),
 		attrPk:       typeconv.BoolToString(v.PrimaryKey),
-		attrNullZero: typeconv.BoolToString(nullZero(v, def)),
+		attrUnique:   typeconv.BoolToString(v.Unique),
 	}
-}
-
-// nullZero — ключ и колонки с default, у которых нулевое значение Go не бывает
-// настоящим (uuid, время): bun пишет вместо него DEFAULT. У bool/int/float/string
-// нулевое значение осмысленно и пишется как есть; nullable (указатель) bun и так
-// заменяет DEFAULT при nil.
-func nullZero(v AttributeValues, def string) bool {
-	if v.PrimaryKey {
-		return true
-	}
-	switch v.Type.Name {
-	case "uuid", "datetime", "date", "time":
-		return def != ""
-	}
-
-	return false
 }
 
 // primaryKeyDefault — default колонки. Первичный ключ, ставший uuid, получает gen_random_uuid();
@@ -147,10 +243,37 @@ func (e *Entity) CheckAttributeNameFree(nameDb string, self uuid.UUID) error {
 		}
 	}
 
-	return nil
+	return e.checkRelationNameFree(nameDb)
 }
 
 // AttributeNameTaken — ошибка 409 «колонка с таким именем уже есть».
 func AttributeNameTaken(nameDb, entity string) error {
 	return conflict("column '%s' already exists in table '%s'", nameDb, entity)
+}
+
+// followTarget — производные поля FK-колонки по PK таблицы-цели; PK нет или он не int/uuid — без изменений.
+func (a *Attribute) followTarget(target *Entity) error {
+	pk, typ, err := target.primaryKey()
+	if err != nil || pk == nil || typ != "int" && typ != "uuid" {
+		return err
+	}
+	ct := typeconv.ColumnType{Name: typ}
+	next := map[string]string{
+		attrFkTable:  target.NameDb(),
+		attrFkColumn: pk.NameDb(),
+		attrTypeDb:   ct.Db(a.pkRow()),
+		attrTypeGo:   ct.Go(),
+	}
+	for key, value := range next {
+		if a.node.ValueString(key) != value {
+			return a.node.SetValues(next)
+		}
+	}
+
+	return nil
+}
+
+// LinkNotDeletable — ошибка 409 «связующую колонку связки не удалить» (FAQ 28).
+func LinkNotDeletable() error {
+	return conflict("link column of many-to-many table can't be deleted")
 }

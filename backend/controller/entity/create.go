@@ -20,7 +20,7 @@ func (c *Create) Handle(ctx context.Context, req request.EntityCreate) (*respons
 	}
 
 	err = c.rep.ChangeTables(service, func() error {
-		entity, err := models.NewEntity(service, req.Id, req.Name)
+		entity, err := models.NewEntity(service, req.Id, req.Name, req.LinkTables)
 		if err != nil {
 			return err
 		}

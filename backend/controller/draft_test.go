@@ -145,3 +145,53 @@ func TestAttributeDraftApi(t *testing.T) {
 	a.ok("PUT", "/api/entity/"+entityId, map[string]any{"name": "goods"})
 	assert.Equal(t, "goods", list(services(a)[0]["entities"])[0]["name"])
 }
+
+// Записанная колонка, сменённая на fk без таблицы, — черновик поверх файла (FAQ 13, 44):
+// файл не меняется, в дереве черновые значения с missing; с таблицей колонка записывается и черновик снимается.
+func TestFkWithoutTableIsDraftOverWrittenColumn(t *testing.T) {
+	dir := t.TempDir()
+	a := newAPI(t, dir)
+
+	serviceId := uuid.New().String()
+	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop"})
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "product"})
+	entityId := uuid.New().String()
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "review"})
+	attrId := uuid.New().String()
+	a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": attrId, "name_db": "rating", "type": "int"})
+
+	file := filepath.Join(dir, "shop/entity/review.go")
+	before := readFile(t, file)
+
+	a.ok("PUT", "/api/attribute/"+attrId, map[string]any{"name_db": "rating", "type": "fk"})
+	assert.Equal(t, before, readFile(t, file), "файл не меняется")
+	attr := attributeNamed(a, "review", "rating")
+	assert.Equal(t, "fk", attr["type"])
+	assert.Equal(t, true, attr["draft"])
+	assert.Equal(t, []any{"fk_table"}, attr["missing"])
+
+	a.ok("PUT", "/api/attribute/"+attrId, map[string]any{"name_db": "rating", "type": "fk", "fk_table": "product"})
+	assert.Contains(t, readFile(t, file), "maker:type_db=integer,fk=product|id")
+	attr = attributeNamed(a, "review", "rating")
+	assert.Equal(t, false, attr["draft"])
+	assert.Equal(t, "product", attr["fk_table"])
+
+	// удаление колонки с черновиком удаляет и колонку, и черновик
+	a.ok("PUT", "/api/attribute/"+attrId, map[string]any{"name_db": "rating", "type": "fk"})
+	a.ok("DELETE", "/api/attribute/"+attrId, nil)
+	for _, attr := range attributesOf(a, "review") {
+		assert.NotEqual(t, "rating", attr["name_db"])
+	}
+}
+
+// attributesOf — колонки таблицы из дерева (без проверки наличия таблицы).
+func attributesOf(a *api, entity string) []map[string]any {
+	for _, s := range services(a) {
+		for _, e := range list(s["entities"]) {
+			if e["name"] == entity {
+				return list(e["attributes"])
+			}
+		}
+	}
+	return nil
+}

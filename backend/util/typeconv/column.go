@@ -6,9 +6,12 @@ import (
 	"strconv"
 )
 
-// ColumnTypes — логические типы колонок таблицы: типы полей и date, time, text (FAQ 8),
+// ColumnFk — логический тип внешнего ключа: цель — таблица (fk_table), колонка и тип выводятся из её PK.
+const ColumnFk = "fk"
+
+// ColumnTypes — логические типы колонок таблицы: типы полей и date, time, text (FAQ 8), fk последним (TASK),
 // в порядке списка в интерфейсе.
-var ColumnTypes = []string{"int", "float", "bool", "string", "text", "uuid", "json", "datetime", "date", "time"}
+var ColumnTypes = []string{"int", "float", "bool", "string", "text", "uuid", "json", "datetime", "date", "time", ColumnFk}
 
 // defaultVarcharLength — длина string-колонки, если не задана (FAQ 8).
 const defaultVarcharLength = 255

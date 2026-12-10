@@ -6,13 +6,14 @@
   import RemoveButton from '../RemoveButton.svelte'
   import { treeStore } from '../state.svelte'
   import Field from './Field.svelte'
-  import { columnRows } from './columnRows'
+  import { noSave } from './readonly'
+  import { canRemove, columnRows, fkTableOptions, rowInactive, rowTypeOptions, typeLocked } from './columnRows'
   import { attributeUpdate, type AttributeChange } from './requests'
   import { hasNameEdit, nameInput } from '../names'
 
-  let { attributes }: { attributes: TreeAttribute[] } = $props()
+  let { attributes, tables = [], m2m = false }: { attributes: TreeAttribute[]; tables?: string[]; m2m?: boolean } = $props()
 
-  const rows = $derived(columnRows(attributes))
+  const rows = $derived(columnRows(attributes, m2m))
 
   let confirm = $state<TreeAttribute | null>(null)
 
@@ -38,9 +39,10 @@
         <th>Тип</th>
         <th>Длина</th>
         <th>NULL</th>
-        <th>PK</th>
+        <th>Unique</th>
         <th>Default</th>
         <th>FK-таблица</th>
+        <th>FK-колонка</th>
         <th>FK-тип</th>
         <th></th>
       </tr>
@@ -55,35 +57,59 @@
               label="Имя"
               value={nameInput(a.default_name, a.name_db)}
               missing={a.missing.includes('name_db')}
+              disabled={rowInactive(row)}
               onsave={(v) => (hasNameEdit(a.default_name, v as string) ? save(a, { name_db: v as string }) : Promise.resolve())}
             />
             {#if a.error}<span class="error" role="alert">Тип в файле не распознан: {a.error}</span>{/if}
           </td>
           <td>
-            <Field hideLabel label="Тип" kind="select" options={treeStore.columnTypes} value={a.type} missing={a.missing.includes('type')} onsave={(v) => save(a, { type: v as string })} />
+            <Field hideLabel label="Тип" kind="select" options={rowTypeOptions(row, treeStore.columnTypes)} value={a.type} missing={a.missing.includes('type')} disabled={typeLocked(row) || rowInactive(row)} onsave={(v) => save(a, { type: v as string })} />
           </td>
           <td>
             {#if row.showLength}
-              <Field hideLabel label="Длина" value={String(a.length)} onsave={(v) => save(a, { length: Number(v) || 0 })} />
+              <Field hideLabel label="Длина" value={String(a.length)} disabled={rowInactive(row)} onsave={(v) => save(a, { length: Number(v) || 0 })} />
             {/if}
           </td>
           <td>
-            <Field hideLabel label="NULL" kind="checkbox" value={a.nullable} onsave={(v) => save(a, { nullable: v as boolean })} />
+            <Field hideLabel label="NULL" kind="checkbox" value={a.nullable} disabled={row.isPk || rowInactive(row)} onsave={(v) => save(a, { nullable: v as boolean })} />
           </td>
           <td>
-            <Field hideLabel label="PK" kind="checkbox" value={a.primary_key} onsave={(v) => save(a, { primary_key: v as boolean })} />
+            <Field hideLabel label="Unique" kind="checkbox" value={a.unique} disabled={rowInactive(row)} onsave={(v) => save(a, { unique: v as boolean })} />
           </td>
           <td>
-            <Field hideLabel label="Default" value={a.default} onsave={(v) => save(a, { default: v as string })} />
+            <Field hideLabel label="Default" value={a.default} disabled={row.isPk || rowInactive(row)} onsave={(v) => save(a, { default: v as string })} />
           </td>
-          <td>
-            <Field hideLabel label="FK-таблица" value={a.fk_table} onsave={(v) => save(a, { fk_table: v as string })} />
-          </td>
-          <td>
-            <Field hideLabel label="FK-тип" value={a.fk_type} onsave={(v) => save(a, { fk_type: v as string })} />
-          </td>
+          {#if row.isFk}
+            <td>
+              <Field
+                hideLabel
+                label="FK-таблица"
+                kind="select"
+                options={fkTableOptions(tables, a.fk_table)}
+                value={a.fk_table}
+                missing={a.missing.includes('fk_table')}
+                onsave={(v) => save(a, { fk_table: v as string })}
+              />
+            </td>
+            <td>
+              <Field hideLabel label="FK-колонка" value={a.fk_column} disabled onsave={noSave} />
+            </td>
+            <td>
+              <Field hideLabel label="FK-тип" value={a.fk_type} disabled onsave={noSave} />
+            </td>
+          {:else}
+            <td></td>
+            <td></td>
+            <td></td>
+          {/if}
           <td class="actions">
-            <RemoveButton kind="column" onclick={() => (confirm = a)} />
+            {#if row.isPkToggle}
+              <Field hideLabel label="Включить" kind="checkbox" value={a.primary_key} onsave={(v) => save(a, { primary_key: v as boolean })} />
+            {:else if row.isPk}
+              <span class="pk-label">Primary Key</span>
+            {:else if canRemove(row)}
+              <RemoveButton kind="column" onclick={() => (confirm = a)} />
+            {/if}
           </td>
         </tr>
       {/each}
@@ -121,11 +147,21 @@
   td :global(.field) {
     margin-bottom: 0;
   }
+  /* поля таблицы — по ширине колонки: таблица помещается в панель (FAQ 55) */
+  td :global(input[type='text']),
+  td :global(select) {
+    width: 120px;
+    max-width: 120px;
+  }
   td.actions {
     vertical-align: middle;
   }
   .error {
     display: block;
     color: var(--danger);
+  }
+  .pk-label {
+    color: #4a5263;
+    white-space: nowrap;
   }
 </style>

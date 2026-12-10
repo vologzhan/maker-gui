@@ -17,8 +17,8 @@ function field(id: string, name: string, draft = false): TreeField {
 
 function attribute(id: string, name: string): TreeAttribute {
   return { default_name: false,
-    id, name_db: name, type: 'text', length: 0, error: '', default: '', fk_table: '', fk_type: '',
-    nullable: false, primary_key: false, draft: false, missing: [],
+    id, name_db: name, type: 'text', length: 0, error: '', default: '', fk_table: '', fk_column: '', fk_type: '',
+    nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, missing: [],
   }
 }
 
@@ -34,7 +34,7 @@ const goService: TreeService = { default_name: false, has_migrations: true, migr
   has_controllers: true,
   has_fields: false,
   fixed: false,
-  entities: [{ default_name: false, id: 'ent', name: 'product', attributes: [attribute('col', 'title')] }],
+  entities: [{ default_name: false, id: 'ent', name: 'product', attributes: [attribute('col', 'title')], m2m: false, relations: [] }],
   controllers: [],
 }
 
