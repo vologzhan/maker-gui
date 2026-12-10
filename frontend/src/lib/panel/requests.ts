@@ -24,12 +24,14 @@ function keptName(d: { default_name: boolean }, current: string, changed: string
 
 export type AttributeChange = Partial<Omit<AttributeUpdate, 'id'>>
 
+/** Длина бывает только у string: при смене типа на другой она сбрасывается (иначе 400). */
 export function attributeUpdate(d: TreeAttribute, change: AttributeChange): AttributeUpdate {
+  const type = change.type ?? d.type
   return {
     id: d.id,
     name_db: keptName(d, d.name_db, change.name_db),
-    type: change.type ?? d.type,
-    length: change.length ?? d.length,
+    type,
+    length: type === 'string' ? (change.length ?? d.length) : 0,
     default: change.default ?? d.default,
     fk_table: change.fk_table ?? d.fk_table,
     fk_type: change.fk_type ?? d.fk_type,

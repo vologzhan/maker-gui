@@ -19,6 +19,12 @@ describe('attributeUpdate', () => {
     const fresh: TreeAttribute = { ...column, type: 'int' }
     expect(attributeUpdate(fresh, { default: '0' }).type).toBe('int')
   })
+
+  it('смена string на другой тип сбрасывает длину', () => {
+    const str: TreeAttribute = { ...column, type: 'string', length: 255 }
+    expect(attributeUpdate(str, { type: 'int' }).length).toBe(0)
+    expect(attributeUpdate(str, { nullable: true }).length).toBe(255)
+  })
 })
 
 const controller: TreeController = { default_name: false, id: 'ctl', name: 'field', path: '/api/field', endpoints: [], dtos: [] }

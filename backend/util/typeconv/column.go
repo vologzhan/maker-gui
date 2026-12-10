@@ -3,12 +3,12 @@ package typeconv
 import (
 	"fmt"
 	"regexp"
-	"slices"
 	"strconv"
 )
 
-// ColumnTypes — логические типы колонок таблицы: типы полей и date, time, text (FAQ 8).
-var ColumnTypes = append(slices.Clone(Scalars), "date", "time", "text")
+// ColumnTypes — логические типы колонок таблицы: типы полей и date, time, text (FAQ 8),
+// в порядке списка в интерфейсе.
+var ColumnTypes = []string{"int", "float", "bool", "string", "text", "uuid", "json", "datetime", "date", "time"}
 
 // defaultVarcharLength — длина string-колонки, если не задана (FAQ 8).
 const defaultVarcharLength = 255
