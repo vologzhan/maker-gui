@@ -5,6 +5,11 @@ export function nameInput(defaultName: boolean, name: string): string {
   return defaultName ? '' : name
 }
 
+/** Подсказка в пустом поле имени: имя по умолчанию видно серым, значение поля остаётся пустым. */
+export function namePlaceholder(defaultName: boolean, name: string): string {
+  return defaultName ? name : ''
+}
+
 /**
  * Есть ли правка имени (FAQ 4): пустое поле у узла с default_name — не правка, запрос не уходит.
  * У узла с обычным именем пустое значение — правка: бэкенд подберёт имя по умолчанию.

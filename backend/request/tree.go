@@ -107,10 +107,12 @@ type TreeMigration struct {
 
 // dto
 type TreeRelation struct {
-	Id      uuid.UUID `json:"id"`
-	Name    string    `json:"name"`
-	Kind    string    `json:"kind"`
-	Table   string    `json:"table"`
-	Via     string    `json:"via"`
-	Missing []string  `json:"missing"`
+	Id          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Kind        string    `json:"kind"`
+	Table       string    `json:"table"`
+	Via         string    `json:"via"`
+	Placeholder string    `json:"placeholder"`
+	Warn        bool      `json:"warn"`
+	Missing     []string  `json:"missing"`
 }

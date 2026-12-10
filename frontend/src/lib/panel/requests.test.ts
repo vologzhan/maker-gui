@@ -20,6 +20,31 @@ describe('attributeUpdate', () => {
     expect(attributeUpdate(fresh, { default: '0' }).type).toBe('int')
   })
 
+  it('смена fk на другой тип очищает FK-таблицу (иначе 400 «fk_table: only for type fk»)', () => {
+    const fk: TreeAttribute = { ...column, name_db: 'user_id', type: 'fk', fk_table: 'user', fk_column: 'id', fk_type: 'uuid' }
+    expect(attributeUpdate(fk, { type: 'int' }).fk_table).toBe('')
+    expect(attributeUpdate(fk, { nullable: true }).fk_table).toBe('user')
+  })
+
+  it('смена fk с таблицей на другой тип сохраняет имя по цели (user_id), остальное — как раньше', () => {
+    const fk: TreeAttribute = { ...column, default_name: true, name_db: 'user_id', type: 'fk', fk_table: 'user', fk_column: 'id', fk_type: 'int' }
+    expect(attributeUpdate(fk, { type: 'int' }).name_db).toBe('user_id')
+    expect(attributeUpdate(fk, { fk_table: 'tag' }).name_db).toBe('')
+    const draft: TreeAttribute = { ...column, default_name: true, name_db: 'new_column', type: 'fk' }
+    expect(attributeUpdate(draft, { type: 'int' }).name_db).toBe('')
+  })
+
+  it('смена типа PK очищает default: uuid → serial (иначе 400 «primary_key: default is not allowed»)', () => {
+    const pk: TreeAttribute = { ...column, name_db: 'uuid', type: 'uuid', default: 'gen_random_uuid()', primary_key: true, pk_row: true }
+    expect(attributeUpdate(pk, { type: 'int' }).default).toBe('')
+    expect(attributeUpdate(pk, { nullable: false }).default).toBe('gen_random_uuid()')
+  })
+
+  it('у обычной колонки смена типа default не трогает', () => {
+    const created: TreeAttribute = { ...column, name_db: 'created_at', type: 'datetime', default: 'now()' }
+    expect(attributeUpdate(created, { type: 'int' }).default).toBe('now()')
+  })
+
   it('смена string на другой тип сбрасывает длину', () => {
     const str: TreeAttribute = { ...column, type: 'string', length: 255 }
     expect(attributeUpdate(str, { type: 'int' }).length).toBe(0)
@@ -88,7 +113,7 @@ describe('узел с именем по умолчанию (FAQ 4, 6)', () => {
 
 describe('relationUpdate (FAQ 36, 45, 53)', () => {
   it('шлёт id связи и новое имя; пустое имя — автоимя на бэкенде', () => {
-    const rel: TreeRelation = { id: 'rel', name: 'Parent', kind: 'belongs-to', table: 'category', via: 'parent_id', missing: [] }
+    const rel: TreeRelation = { id: 'rel', name: 'Parent', kind: 'belongs-to', table: 'category', via: 'parent_id', placeholder: '', warn: '', missing: [] }
     expect(relationUpdate(rel, 'Up')).toEqual({ id: 'rel', name: 'Up' })
     expect(relationUpdate(rel, '')).toEqual({ id: 'rel', name: '' })
   })

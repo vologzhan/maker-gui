@@ -111,10 +111,13 @@ type TreeMigration struct {
 
 // dto
 type TreeRelation struct {
-	Id      uuid.UUID `json:"id"`
-	Name    string    `json:"name"`
-	Kind    string    `json:"kind"`
-	Table   string    `json:"table"`
-	Via     string    `json:"via"`
-	Missing []string  `json:"missing"`
+	Id          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Kind        string    `json:"kind"`
+	Table       string    `json:"table"`
+	Via         string    `json:"via"`
+	Placeholder string    `json:"placeholder"`
+	// Warn — причина предупреждения у условного автоимени: numbered, self, suffix, collision; пусто — нет
+	Warn    string   `json:"warn"`
+	Missing []string `json:"missing"`
 }

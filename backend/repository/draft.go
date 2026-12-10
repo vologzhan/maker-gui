@@ -454,10 +454,11 @@ func (r *Repository) EndpointDrafts(controllerId uuid.UUID) []*Draft[models.Endp
 }
 
 // attributeName проверяет, что имя колонки свободно; пустое заменяет именем по умолчанию.
-// У FK-колонки с таблицей пустое имя — <таблица>_id, если оно свободно (FAQ 43).
+// У FK-колонки с таблицей пустое имя — <таблица>_<PK таблицы> (ResolveFk уже вывел FkColumn),
+// если оно свободно (FAQ 43).
 func (r *Repository) attributeName(entity *models.Entity, id uuid.UUID, v *models.AttributeValues) error {
-	if v.NameDb == "" && v.Type.Name == typeconv.ColumnFk && v.FkTable != "" {
-		if fkName := v.FkTable + "_id"; r.checkAttributeNameFree(entity, id, fkName) == nil {
+	if v.NameDb == "" && v.Type.Name == typeconv.ColumnFk && v.FkTable != "" && v.FkColumn != "" {
+		if fkName := v.FkTable + "_" + v.FkColumn; r.checkAttributeNameFree(entity, id, fkName) == nil {
 			v.NameDb = fkName
 			return nil
 		}

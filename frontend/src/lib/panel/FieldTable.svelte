@@ -9,7 +9,7 @@
   import Field from './Field.svelte'
   import { fieldRows, type TablePart } from './fieldRows'
   import { fieldUpdate, type FieldChange } from './requests'
-  import { hasNameEdit, nameInput } from '../names'
+  import { hasNameEdit, nameInput, namePlaceholder } from '../names'
 
   let {
     part,
@@ -63,6 +63,7 @@
               hideLabel
               label="Имя"
               value={nameInput(f.default_name, f.name)}
+              placeholder={namePlaceholder(f.default_name, f.name)}
               disabled={row.locks.name}
               missing={f.missing.includes('name')}
               onsave={(v) => (hasNameEdit(f.default_name, v as string) ? save(f, { name: v as string }) : Promise.resolve())}

@@ -73,14 +73,24 @@ func newEntity(n *repository.EntityNode) response.TreeEntity {
 	}
 }
 
+// newRelation — связь для дерева. Заведомо условное автоимя (models.Warn*), пока не задано своё
+// имя, уходит подсказкой с причиной предупреждения: поле имени пустое, в коде — автоимя.
 func newRelation(n *repository.RelationNode) response.TreeRelation {
+	rel := n.Relation
+	name, placeholder, warn := rel.Name, "", ""
+	if rel.Warn != "" && rel.Name != "" && rel.Name == rel.AutoName {
+		name, placeholder, warn = "", rel.AutoName, rel.Warn
+	}
+
 	return response.TreeRelation{
-		Id:      n.Id,
-		Name:    n.Relation.Name,
-		Kind:    n.Relation.Kind,
-		Table:   n.Relation.Target,
-		Via:     n.Relation.Via,
-		Missing: n.Missing,
+		Id:          n.Id,
+		Name:        name,
+		Kind:        rel.Kind,
+		Table:       rel.Target,
+		Via:         rel.Via,
+		Placeholder: placeholder,
+		Warn:        warn,
+		Missing:     n.Missing,
 	}
 }
 

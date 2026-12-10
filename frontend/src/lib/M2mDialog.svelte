@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createM2m } from './actions'
+  import { confirmM2m } from './actions'
   import { linkTableOptions } from './m2mDialog.svelte'
   import type { TreeNode } from './tree'
 
@@ -13,8 +13,7 @@
 
   function submit() {
     if (!ready) return
-    onclose()
-    void createM2m(anchor, [first, second])
+    void confirmM2m([first, second])
   }
 
   function onkeydown(event: KeyboardEvent) {

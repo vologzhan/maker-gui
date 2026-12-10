@@ -10,6 +10,8 @@
     kind = 'text',
     value,
     options = [],
+    optionLabel = (option: string) => option,
+    placeholder = '',
     missing = false,
     disabled = false,
     hideLabel = false,
@@ -19,6 +21,10 @@
     kind?: FieldKind
     value: Value
     options?: string[]
+    /** Подпись варианта select; значение варианта не меняется. */
+    optionLabel?: (option: string) => string
+    /** Подсказка в пустом текстовом поле (имя по умолчанию). */
+    placeholder?: string
     missing?: boolean
     disabled?: boolean
     /** Ячейка таблицы: подпись не выводится, label остаётся aria-label. */
@@ -66,8 +72,12 @@
     />
   {:else if kind === 'select'}
     <select {disabled} aria-label={label} value={local} onchange={(e) => commit(e.currentTarget.value, 'change')}>
+      {#if !options.includes(local as string)}
+        <!-- значения нет среди вариантов (пусто у черновика): select пуст, выбрать его нельзя -->
+        <option value={local} disabled hidden></option>
+      {/if}
       {#each options as option (option)}
-        <option value={option}>{option}</option>
+        <option value={option}>{optionLabel(option)}</option>
       {/each}
     </select>
   {:else}
@@ -75,6 +85,7 @@
       type="text"
       aria-label={label}
       value={local}
+      placeholder={placeholder || undefined}
       {disabled}
       oninput={(e) => (local = e.currentTarget.value)}
       onblur={(e) => commit(e.currentTarget.value, 'blur')}

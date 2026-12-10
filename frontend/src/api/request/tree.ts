@@ -110,6 +110,8 @@ export type TreeRelation = {
   kind: string
   table: string
   via: string
+  placeholder: string
+  warn: boolean
   missing: string[]
 }
 

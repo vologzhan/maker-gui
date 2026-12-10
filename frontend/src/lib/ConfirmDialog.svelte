@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { confirmKey } from './confirmKey'
+
   let {
     title,
     text,
@@ -23,15 +25,24 @@
     node.focus()
   }
 
+  let dialog: HTMLDivElement
+
+  /** Escape — отмена, Enter — подтверждение (удаление), если оно доступно. */
   function onkeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') oncancel()
+    const target = event.target
+    const onButton = target instanceof HTMLButtonElement && dialog.contains(target)
+    const action = confirmKey(event.key, ready, onButton, event.isComposing)
+    // Enter не уходит дальше: кнопка вне окна (корзина) не нажимается повторно
+    if (event.key === 'Enter' && !onButton) event.preventDefault()
+    if (action === 'confirm') onconfirm()
+    else if (action === 'cancel') oncancel()
   }
 </script>
 
 <svelte:window onkeydown={onkeydown} />
 
 <div class="backdrop" role="presentation">
-  <div class="dialog" role="dialog" aria-modal="true" aria-label={title}>
+  <div class="dialog" role="dialog" bind:this={dialog} aria-modal="true" aria-label={title}>
     <h3>{title}</h3>
     <p>{text}</p>
     {#if requireName !== null}

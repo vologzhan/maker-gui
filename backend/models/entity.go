@@ -1,6 +1,7 @@
 package models
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -157,18 +158,26 @@ func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string) (*
 	return entity, nil
 }
 
-// newLink — связующая колонка связки: FK на target с именем <target>_id (занято — с номером).
+// newLink — связующая колонка связки: FK на target с именем <target>_id; занято (самоссылка) —
+// с номером от 2: user_id, user_id_2 (связи User, User2).
 func (e *Entity) newLink(target string) error {
 	v := AttributeValues{Type: typeconv.ColumnType{Name: typeconv.ColumnFk}, FkTable: target}
 	if err := e.ResolveFk(&v); err != nil {
 		return err
 	}
-	name, err := OrDefaultName("", target+"_id", func(n string) error { return e.CheckAttributeNameFree(n, uuid.Nil) })
-	if err != nil {
-		return err
+	name := target + "_id"
+	for i := 2; ; i++ {
+		err := e.CheckAttributeNameFree(name, uuid.Nil)
+		if !nameTaken(err) {
+			if err != nil {
+				return err
+			}
+			break
+		}
+		name = target + "_id_" + strconv.Itoa(i)
 	}
 	v.NameDb = name
-	_, err = NewAttribute(e, uuid.New(), v)
+	_, err := NewAttribute(e, uuid.New(), v)
 
 	return err
 }

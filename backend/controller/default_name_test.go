@@ -1,6 +1,7 @@
 package controller_test
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
@@ -168,7 +169,7 @@ func TestEditKeepsDefaultName(t *testing.T) {
 	assert.Equal(t, "int", col["type"])
 }
 
-// FK-колонка с пустым именем получает <таблица>_id, если имя свободно (FAQ 43); занятое — прежнее
+// FK-колонка с пустым именем получает <таблица>_<PK таблицы>, если имя свободно (FAQ 43); занятое — прежнее
 // правило имён по умолчанию; заданное вручную имя не меняется; смена FK-таблицы переименовывает.
 func TestFkColumnDefaultName(t *testing.T) {
 	dir := t.TempDir()
@@ -176,7 +177,7 @@ func TestFkColumnDefaultName(t *testing.T) {
 
 	serviceId := uuid.New().String()
 	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop"})
-	for _, table := range []string{"user", "tag", "post"} {
+	for _, table := range []string{"user", "tag", "post", "account"} {
 		a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": table})
 	}
 	postId := attributeOwnerId(a, "post")
@@ -193,6 +194,12 @@ func TestFkColumnDefaultName(t *testing.T) {
 
 	a.ok("PUT", "/api/attribute/"+first, map[string]any{"name_db": "", "type": "fk", "fk_table": "tag"})
 	assert.Equal(t, "tag_id", attributeNamed(a, "post", "tag_id")["name_db"], "смена FK-таблицы переименовывает колонку по умолчанию")
+
+	// имя — по PK таблицы-цели: у account ключ uid
+	accountPk := attributeNamed(a, "account", "id")["id"].(string)
+	a.ok("PUT", "/api/attribute/"+accountPk, map[string]any{"name_db": "uid", "type": "int", "primary_key": true})
+	a.ok("PUT", "/api/attribute/"+first, map[string]any{"name_db": "", "type": "fk", "fk_table": "account"})
+	assert.Equal(t, "account_uid", attributeNamed(a, "post", "account_uid")["name_db"])
 }
 
 // attributeOwnerId — id таблицы по имени из дерева.
@@ -207,4 +214,74 @@ func attributeOwnerId(a *api, entity string) string {
 	}
 	a.t.Fatalf("entity %s not found", entity)
 	return ""
+}
+
+// FK-колонка с именем <таблица>_<PK> следует за целью: переименование PK или таблицы-цели
+// переименовывает её (новое имя занято — остаётся прежнее); ручное имя не меняется.
+func TestFkColumnNameFollowsTarget(t *testing.T) {
+	dir := t.TempDir()
+	a := newAPI(t, dir)
+
+	serviceId := uuid.New().String()
+	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop"})
+	userId, profileId := uuid.New().String(), uuid.New().String()
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": userId, "name": "user"})
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": profileId, "name": "profile"})
+	userPk := attributeNamed(a, "user", "id")["id"].(string)
+	a.ok("PUT", "/api/attribute/"+userPk, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
+	a.ok("PUT", "/api/attribute/"+userPk, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true}) // вернуть имя id
+	a.ok("POST", "/api/attribute/entity/"+profileId, map[string]any{"id": uuid.New().String(), "name_db": "", "type": "fk", "fk_table": "user"})
+	a.ok("POST", "/api/attribute/entity/"+profileId, map[string]any{"id": uuid.New().String(), "name_db": "owner", "type": "fk", "fk_table": "user"})
+	a.ok("POST", "/api/service/reload", nil) // после перезапуска отметки имени по умолчанию нет — правило по имени
+
+	pk := attributeNamed(a, "user", "id")["id"].(string)
+	a.ok("PUT", "/api/attribute/"+pk, map[string]any{"name_db": "uuid", "type": "uuid", "primary_key": true})
+	up := currentMigrationUp(a)
+	assert.Contains(t, up, "ALTER TABLE profile RENAME COLUMN user_id TO user_uuid", "переименование, а не пересоздание")
+	col := attributeNamed(a, "profile", "user_uuid")
+	assert.Equal(t, "uuid", col["fk_column"])
+	assert.Equal(t, "uuid", attributeNamed(a, "profile", "owner")["fk_column"], "ручное имя не меняется")
+	src := readFile(t, filepath.Join(dir, "shop/entity/profile.go"))
+	assert.Contains(t, src, "`bun:\"user_uuid\"` // maker:type_db=uuid,fk=user|uuid")
+	assert.Contains(t, src, "rel:belongs-to,join:user_uuid=uuid")
+
+	a.ok("PUT", "/api/entity/"+attributeOwnerId(a, "user"), map[string]any{"name": "account"})
+	assert.Equal(t, "account", attributeNamed(a, "profile", "account_uuid")["fk_table"])
+
+	// новое имя занято — колонка остаётся с прежним
+	a.ok("POST", "/api/attribute/entity/"+attributeOwnerId(a, "profile"), map[string]any{"id": uuid.New().String(), "name_db": "account_key", "type": "string"})
+	pk = attributeNamed(a, "account", "uuid")["id"].(string)
+	a.ok("PUT", "/api/attribute/"+pk, map[string]any{"name_db": "key", "type": "uuid", "primary_key": true})
+	assert.Equal(t, "key", attributeNamed(a, "profile", "account_uuid")["fk_column"])
+}
+
+// Имя PK по типу: при смене типа PK с именем по прежнему типу (id у int, uuid у uuid) имя
+// меняется на имя по новому типу; FK на таблицу следуют за ним. Заданное вручную имя и
+// переименование в той же правке не меняются.
+func TestPkNameFollowsType(t *testing.T) {
+	dir := t.TempDir()
+	a := newAPI(t, dir)
+
+	serviceId := uuid.New().String()
+	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop"})
+	profileId := uuid.New().String()
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "user"})
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": profileId, "name": "profile"})
+	a.ok("POST", "/api/attribute/entity/"+profileId, map[string]any{"id": uuid.New().String(), "name_db": "", "type": "fk", "fk_table": "user"})
+
+	pk := attributeNamed(a, "user", "id")["id"].(string)
+	a.ok("PUT", "/api/attribute/"+pk, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
+	assert.Equal(t, "uuid", attributeNamed(a, "user", "uuid")["type"])
+	assert.Equal(t, "uuid", attributeNamed(a, "profile", "user_uuid")["fk_column"])
+
+	a.ok("PUT", "/api/attribute/"+pk, map[string]any{"name_db": "uuid", "type": "int", "primary_key": true})
+	assert.Equal(t, "int", attributeNamed(a, "user", "id")["type"])
+	assert.Equal(t, "id", attributeNamed(a, "profile", "user_id")["fk_column"])
+
+	// переименование в той же правке — имя из запроса
+	a.ok("PUT", "/api/attribute/"+pk, map[string]any{"name_db": "key", "type": "uuid", "primary_key": true})
+	assert.Equal(t, "uuid", attributeNamed(a, "user", "key")["type"])
+	// заданное вручную имя при смене типа остаётся
+	a.ok("PUT", "/api/attribute/"+pk, map[string]any{"name_db": "key", "type": "int", "primary_key": true})
+	assert.Equal(t, "int", attributeNamed(a, "user", "key")["type"])
 }

@@ -38,6 +38,11 @@ body {
   cursor: pointer;
 }
 
+/* Подсказка в пустом поле (имя по умолчанию) — серым. */
+input::placeholder {
+  color: var(--muted);
+}
+
 /* Общие размеры текстового поля, select и поля префикса пути: одна высота и шрифт (TASK 11). */
 input[type='text'],
 select {

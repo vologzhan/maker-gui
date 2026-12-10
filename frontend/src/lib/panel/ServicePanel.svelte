@@ -7,7 +7,7 @@
   import Field from './Field.svelte'
   import ComposeBlock from './ComposeBlock.svelte'
   import PageHeader from './PageHeader.svelte'
-  import { hasNameEdit, nameInput } from '../names'
+  import { hasNameEdit, nameInput, namePlaceholder } from '../names'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -28,6 +28,7 @@
   <Field
     label="Имя"
     value={nameInput(data.default_name, data.name)}
+    placeholder={namePlaceholder(data.default_name, data.name)}
     disabled={fixed}
     onsave={(v) => (hasNameEdit(data.default_name, v as string) ? saveForm(() => service.update({ id: node.id, name: v as string })) : Promise.resolve())}
   />

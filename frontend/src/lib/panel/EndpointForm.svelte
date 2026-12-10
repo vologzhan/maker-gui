@@ -12,7 +12,7 @@
   import { ancestor, endpointDtoNames, hasFieldsOf } from './fieldRows'
   import type { TreeController } from '../../api/response/tree'
   import { endpointUpdate, httpMethod } from './requests'
-  import { hasNameEdit, nameInput } from '../names'
+  import { hasNameEdit, nameInput, namePlaceholder } from '../names'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -30,6 +30,7 @@
   <Field
     label="Имя"
     value={nameInput(d.default_name, d.name)}
+    placeholder={namePlaceholder(d.default_name, d.name)}
     missing={node.missing.includes('name')}
     onsave={(v) => (hasNameEdit(d.default_name, v as string) ? saveForm(() => endpoint.update(endpointUpdate(d, { name: v as string }))) : Promise.resolve())}
   />

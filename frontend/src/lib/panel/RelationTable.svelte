@@ -8,6 +8,14 @@
 
   let { relations }: { relations: TreeRelation[] } = $props()
 
+  /** Пояснение к ⚠️ по причине предупреждения автоимени связи. */
+  const warnTitles: Record<string, string> = {
+    numbered: 'Имя с номером: несколько FK на одну таблицу. Задайте своё имя',
+    self: 'Имя по таблице: связь таблицы с самой собой. Задайте своё имя',
+    suffix: 'Имя по колонке с номером: связка таблицы с самой собой. Задайте своё имя',
+    collision: 'Имя с номером: имя занято колонкой или другой связью. Задайте своё имя',
+  }
+
   function save(r: TreeRelation, name: string) {
     return saveForm(() => relation.update(relationUpdate(r, name)))
   }
@@ -27,7 +35,10 @@
       {#each relations as r (r.id)}
         <tr>
           <td>
-            <Field hideLabel label="Имя" value={r.name} missing={r.missing.includes('name')} onsave={(v) => save(r, v as string)} />
+            <div class="name">
+              <Field hideLabel label="Имя" value={r.name} placeholder={r.placeholder} missing={r.missing.includes('name')} onsave={(v) => save(r, v as string)} />
+              {#if r.warn}<span class="warn" title={warnTitles[r.warn] ?? 'Имя по умолчанию. Задайте своё имя'}>⚠️</span>{/if}
+            </div>
             {#if r.missing.includes('name')}<span class="required">не заполнено</span>{/if}
           </td>
           <td><Field hideLabel label="Вид" value={r.kind} disabled onsave={noSave} /></td>
@@ -41,6 +52,14 @@
 </div>
 
 <style>
+  .name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .warn {
+    cursor: help;
+  }
   table {
     border-collapse: collapse;
     font-size: 13px;

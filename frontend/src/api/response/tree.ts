@@ -114,6 +114,9 @@ export type TreeRelation = {
   kind: string
   table: string
   via: string
+  placeholder: string
+  /** Причина предупреждения у условного автоимени: numbered, self, suffix, collision; пусто — нет. */
+  warn: string
   missing: string[]
 }
 

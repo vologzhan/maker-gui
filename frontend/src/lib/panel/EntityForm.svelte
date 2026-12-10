@@ -10,7 +10,7 @@
   import SectionHeader from './SectionHeader.svelte'
   import AddButton from '../AddButton.svelte'
   import { addColumn } from './create'
-  import { hasNameEdit, nameInput } from '../names'
+  import { hasNameEdit, nameInput, namePlaceholder } from '../names'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -24,6 +24,7 @@
   <Field
     label="Имя"
     value={nameInput(data.default_name, data.name)}
+    placeholder={namePlaceholder(data.default_name, data.name)}
     onsave={(v) => (hasNameEdit(data.default_name, v as string) ? saveForm(() => entity.update({ id: node.id, name: v as string })) : Promise.resolve())}
   />
   <SectionHeader level="h3" heading="Колонки">

@@ -162,12 +162,30 @@ func (e *Entity) primaryKey() (*Attribute, string, error) {
 }
 
 func (a *Attribute) Update(v AttributeValues) error {
+	prev := a.Values().Type
+	a.pkNameByType(prev, &v)
 	if err := a.entity.CheckAttributeNameFree(v.NameDb, a.Id()); err != nil {
 		return err
 	}
-	prev := a.Values().Type
 
 	return a.node.SetValues(newAttributeValues(prev, v))
+}
+
+// pkNames — имя PK по типу: id у int (serial), uuid у uuid.
+var pkNames = map[string]string{"int": "id", "uuid": "uuid"}
+
+// pkNameByType — PK с именем по прежнему типу (id/uuid), имя которого в этой правке не
+// меняется, при смене типа получает имя по новому типу, если оно свободно; заданное
+// вручную имя остаётся.
+func (a *Attribute) pkNameByType(prev typeconv.ColumnType, v *AttributeValues) {
+	if !a.pkRow() || !v.PrimaryKey || v.Link || prev.Name == v.Type.Name || v.NameDb != a.NameDb() {
+		return
+	}
+	next, ok := pkNames[v.Type.Name]
+	if !ok || v.NameDb != pkNames[prev.Name] || a.entity.CheckAttributeNameFree(next, a.Id()) != nil {
+		return
+	}
+	v.NameDb = next
 }
 
 func NewAttribute(entity *Entity, id uuid.UUID, v AttributeValues) (*Attribute, error) {
@@ -211,7 +229,8 @@ func newAttributeValues(prev typeconv.ColumnType, v AttributeValues) map[string]
 		attrFkColumn: v.FkColumn,
 		attrNullable: typeconv.BoolToString(v.Nullable),
 		attrPk:       typeconv.BoolToString(v.PrimaryKey),
-		attrUnique:   typeconv.BoolToString(v.Unique),
+		// у первичного ключа UNIQUE не ставится: ключ и так уникален
+		attrUnique: typeconv.BoolToString(v.Unique && !(v.PrimaryKey && !v.Link)),
 	}
 }
 
@@ -252,6 +271,8 @@ func AttributeNameTaken(nameDb, entity string) error {
 }
 
 // followTarget — производные поля FK-колонки по PK таблицы-цели; PK нет или он не int/uuid — без изменений.
+// Колонка с именем по цели (<таблица>_<PK>, FAQ 43) переименовывается вслед за таблицей и PK,
+// если новое имя свободно; другое имя (заданное вручную) не меняется.
 func (a *Attribute) followTarget(target *Entity) error {
 	pk, typ, err := target.primaryKey()
 	if err != nil || pk == nil || typ != "int" && typ != "uuid" {
@@ -264,6 +285,11 @@ func (a *Attribute) followTarget(target *Entity) error {
 		attrTypeDb:   ct.Db(a.pkRow()),
 		attrTypeGo:   ct.Go(),
 	}
+	if name, ok, err := a.targetName(target.NameDb(), pk.NameDb()); err != nil {
+		return err
+	} else if ok {
+		next[attrName], next[attrNameDb] = name, name
+	}
 	for key, value := range next {
 		if a.node.ValueString(key) != value {
 			return a.node.SetValues(next)
@@ -271,6 +297,26 @@ func (a *Attribute) followTarget(target *Entity) error {
 	}
 
 	return nil
+}
+
+// targetName — новое имя FK-колонки, названной по цели: <таблица>_<PK> от новой цели вместо
+// прежней. false — колонка названа иначе, имя не меняется или новое имя занято.
+func (a *Attribute) targetName(table, pk string) (string, bool, error) {
+	if a.NameDb() != a.FkTable()+"_"+a.FkColumn() {
+		return "", false, nil
+	}
+	name := table + "_" + pk
+	if name == a.NameDb() {
+		return "", false, nil
+	}
+	if err := a.entity.CheckAttributeNameFree(name, a.Id()); err != nil {
+		if nameTaken(err) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+
+	return name, true, nil
 }
 
 // LinkNotDeletable — ошибка 409 «связующую колонку связки не удалить» (FAQ 28).

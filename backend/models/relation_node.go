@@ -15,6 +15,8 @@ const (
 	relationName      = "name"
 	relationGoType    = "go_type"
 	relationTag       = "tag"
+	relationJoinFrom  = "join_from"
+	relationJoinTo    = "join_to"
 )
 
 // RelationNames — ручные имена связей сервиса, снятые до правки таблиц: идентичность → имя.
@@ -51,8 +53,13 @@ func (s *Service) RelSchema() (RelSchema, error) {
 
 // fileRelation — связь, записанная в struct модели.
 type fileRelation struct {
-	node              *maker.Node
-	name, goType, tag string
+	node                                *maker.Node
+	name, goType, tag, joinFrom, joinTo string
+}
+
+// same — поле связи то же: тип, вид и join (имя не сравнивается).
+func (f fileRelation) same(r Relation) bool {
+	return f.goType == r.GoType && f.tag == r.Tag && f.joinFrom == r.JoinFrom && f.joinTo == r.JoinTo
 }
 
 // fileRelations — записанные связи таблиц сервиса по имени таблицы.
@@ -73,6 +80,7 @@ func (s *Service) fileRelations() (map[string][]fileRelation, error) {
 		for _, n := range nodes {
 			out[e.NameDb()] = append(out[e.NameDb()], fileRelation{
 				n, n.ValueString(relationName), n.ValueString(relationGoType), n.ValueString(relationTag),
+				n.ValueString(relationJoinFrom), n.ValueString(relationJoinTo),
 			})
 		}
 	}
@@ -105,7 +113,7 @@ func (s *Service) manualRelations() ([]Relation, RelationNames, error) {
 		rels = Relations(schema, names)
 		for _, r := range rels {
 			for _, f := range files[r.Table] {
-				if f.goType == r.GoType && f.tag == r.Tag {
+				if f.same(r) {
 					names[r.Key] = f.name
 				}
 			}
@@ -167,7 +175,7 @@ func (s *Service) SyncRelations(manual RelationNames) error {
 		var want []fileRelation
 		for _, r := range rels {
 			if r.Table == e.NameDb() && r.Name != "" {
-				want = append(want, fileRelation{nil, r.Name, r.GoType, r.Tag})
+				want = append(want, fileRelation{nil, r.Name, r.GoType, r.Tag, r.JoinFrom, r.JoinTo})
 			}
 		}
 		if err := e.setRelations(files[e.NameDb()], want); err != nil {
@@ -189,7 +197,10 @@ func (e *Entity) setRelations(have, want []fileRelation) error {
 		}
 	}
 	for _, f := range want {
-		values := map[string]string{relationName: f.name, relationGoType: f.goType, relationTag: f.tag}
+		values := map[string]string{
+			relationName: f.name, relationGoType: f.goType, relationTag: f.tag,
+			relationJoinFrom: f.joinFrom, relationJoinTo: f.joinTo,
+		}
 		if _, err := e.node.CreateChild(relationNamespace, uuid.New(), values); err != nil {
 			return err
 		}
@@ -203,7 +214,8 @@ func sameRelations(have, want []fileRelation) bool {
 		return false
 	}
 	for i := range have {
-		if have[i].name != want[i].name || have[i].goType != want[i].goType || have[i].tag != want[i].tag {
+		if have[i].name != want[i].name || have[i].goType != want[i].goType || have[i].tag != want[i].tag ||
+			have[i].joinFrom != want[i].joinFrom || have[i].joinTo != want[i].joinTo {
 			return false
 		}
 	}

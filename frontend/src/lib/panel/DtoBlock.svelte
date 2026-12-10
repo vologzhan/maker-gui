@@ -9,7 +9,7 @@
   import FieldTable from './FieldTable.svelte'
   import { addField } from './create'
   import { dtoRemoveText } from './fieldRows'
-  import { hasNameEdit, nameInput } from '../names'
+  import { hasNameEdit, nameInput, namePlaceholder } from '../names'
 
   let {
     dto: d,
@@ -37,6 +37,7 @@
     <Field
       label="Имя"
       value={nameInput(d.default_name, d.name)}
+      placeholder={namePlaceholder(d.default_name, d.name)}
       onsave={(v) => (hasNameEdit(d.default_name, v as string) ? saveForm(() => dto.update({ id: d.id, name: v as string })) : Promise.resolve())}
     />
     <div class="actions">

@@ -14,7 +14,7 @@
   import PageHeader from './PageHeader.svelte'
   import { dtoNamesOfController, hasFieldsOf } from './fieldRows'
   import { controllerUpdate } from './requests'
-  import { hasNameEdit, nameInput } from '../names'
+  import { hasNameEdit, nameInput, namePlaceholder } from '../names'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -30,6 +30,7 @@
   <Field
     label="Имя"
     value={nameInput(d.default_name, d.name)}
+    placeholder={namePlaceholder(d.default_name, d.name)}
     missing={node.missing.includes('name')}
     onsave={(v) => (hasNameEdit(d.default_name, v as string) ? saveForm(() => controller.update(controllerUpdate(d, { name: v as string }))) : Promise.resolve())}
   />

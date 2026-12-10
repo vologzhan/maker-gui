@@ -25,16 +25,23 @@ function keptName(d: { default_name: boolean }, current: string, changed: string
 
 export type AttributeChange = Partial<Omit<AttributeUpdate, 'id'>>
 
-/** Длина бывает только у string: при смене типа на другой она сбрасывается (иначе 400). */
+/**
+ * Длина бывает только у string, FK-таблица — только у fk: при смене типа на другой они
+ * сбрасываются (иначе 400). У PK при смене типа default очищается: gen_random_uuid() у PK serial
+ * запрещён (400), default ключа uuid бэкенд ставит сам. FK с таблицей, ставшая другим типом, сохраняет имя (user_id):
+ * оно уходит явно, иначе бэкенд дал бы имя по умолчанию не-FK колонки.
+ */
 export function attributeUpdate(d: TreeAttribute, change: AttributeChange): AttributeUpdate {
   const type = change.type ?? d.type
+  const pkTypeChanged = d.pk_row && type !== d.type
+  const leavesFk = d.type === 'fk' && d.fk_table !== '' && type !== 'fk'
   return {
     id: d.id,
-    name_db: keptName(d, d.name_db, change.name_db),
+    name_db: leavesFk ? (change.name_db ?? d.name_db) : keptName(d, d.name_db, change.name_db),
     type,
     length: type === 'string' ? (change.length ?? d.length) : 0,
-    default: change.default ?? d.default,
-    fk_table: change.fk_table ?? d.fk_table,
+    default: pkTypeChanged ? '' : (change.default ?? d.default),
+    fk_table: type === 'fk' ? (change.fk_table ?? d.fk_table) : '',
     nullable: change.nullable ?? d.nullable,
     primary_key: change.primary_key ?? d.primary_key,
     unique: change.unique ?? d.unique,

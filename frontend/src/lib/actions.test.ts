@@ -25,7 +25,7 @@ vi.mock('../api/controller/controller', () => ({
 }))
 
 import { buildTree, flatten, type TreeNode } from './tree'
-import { createM2m, m2mCreateAction, menuItems, panelCreate, renameNode, runCreate, serviceMenuItems, type MenuItem } from './actions'
+import { confirmM2m, createM2m, m2mCreateAction, menuItems, panelCreate, renameNode, runCreate, serviceMenuItems, type MenuItem } from './actions'
 import { linkTableOptions, m2mDialog } from './m2mDialog.svelte'
 import { endpoint } from '../api/controller/endpoint'
 
@@ -87,12 +87,12 @@ describe('serviceMenuItems (кнопка «+ Сервис», FAQ 3, 15)', () => 
 })
 
 describe('menuItems', () => {
-  it('раздел таблиц: пункт «many-to-many» создаёт таблицу-связку (FAQ 56)', () => {
+  it('раздел таблиц: пункт «Добавить таблицу m2m» создаёт таблицу-связку (FAQ 56)', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
     expect(menuItems(section)).toEqual([
       expect.objectContaining({ label: 'Добавить таблицу', kind: 'entity' }),
-      expect.objectContaining({ label: 'many-to-many', op: 'create', kind: 'entity', m2m: true }),
+      expect.objectContaining({ label: 'Добавить таблицу m2m', op: 'create', kind: 'entity', m2m: true }),
     ])
   })
 
@@ -179,6 +179,13 @@ describe('создание связки m2m (FAQ 57)', () => {
   it('связка создаётся одним запросом с двумя таблицами, имя подбирает бэкенд', async () => {
     await createM2m(section(), ['product', 'product'])
     expect(mocks.entCreate).toHaveBeenCalledWith(expect.objectContaining({ service_id: 'go', name: '', link_tables: ['product', 'product'] }))
+  })
+
+  it('«Создать» закрывает диалог и создаёт связку в разделе, который был в диалоге (не пустой сервис → 405)', async () => {
+    m2mDialog.anchor = section()
+    await confirmM2m(['product', 'product'])
+    expect(m2mDialog.anchor).toBeNull()
+    expect(mocks.entCreate).toHaveBeenCalledWith(expect.objectContaining({ service_id: 'go', link_tables: ['product', 'product'] }))
   })
 
   it('в выборе — записанные таблицы раздела', () => {

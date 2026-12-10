@@ -1,5 +1,6 @@
 import type { AttributeCreate } from '../../api/request/attribute'
 import type { TreeAttribute } from '../../api/response/tree'
+import { hasNameEdit, nameInput } from '../names'
 
 export interface ColumnRow {
   attribute: TreeAttribute
@@ -9,7 +10,7 @@ export interface ColumnRow {
   isPkToggle: boolean
   /** Длина задаётся только у string (FAQ 10). */
   showLength: boolean
-  /** Колонка-ссылка: показываются FK-таблица, FK-колонка и FK-тип (TASK). */
+  /** Колонка-ссылка: показывается FK-таблица; тип FK — в подписи типа (FK int / FK uuid). */
   isFk: boolean
   /** Связующая колонка связки (`link`): без удаления, тип недоступен (FAQ 28). */
   isLink: boolean
@@ -45,17 +46,61 @@ export function rowInactive(row: ColumnRow): boolean {
   return row.isPkToggle && !row.attribute.primary_key
 }
 
+/**
+ * Unique у включённого первичного ключа: показывается отмеченным и заблокированным,
+ * хотя флаг не стоит, — ключ и так уникален (ограничение UNIQUE ему не нужно).
+ */
+export function uniqueByKey(row: ColumnRow): boolean {
+  return row.isPk && row.attribute.primary_key
+}
+
+/** Имя FK-колонки по умолчанию от бэкенда — <таблица>_<PK таблицы> (FAQ 43); null — не оно. */
+function fkDefaultName(a: TreeAttribute): string | null {
+  const name = `${a.fk_table}_${a.fk_column}`
+  return a.default_name && a.type === 'fk' && a.fk_table !== '' && a.fk_column !== '' && a.name_db === name ? name : null
+}
+
+/** Значение поля имени: имя по умолчанию FK-колонки видно, прочие имена по умолчанию — пустое поле (FAQ 4). */
+export function columnNameInput(a: TreeAttribute): string {
+  return fkDefaultName(a) ?? nameInput(a.default_name, a.name_db)
+}
+
+/** Правка имени: показанное имя FK-колонки по умолчанию, оставленное как есть, — не правка. */
+export function columnNameEdit(a: TreeAttribute, value: string): boolean {
+  return value !== fkDefaultName(a) && hasNameEdit(a.default_name, value)
+}
+
+/** Подпись типа колонки в списке: fk — «FK», значение остаётся fk. */
+export function typeLabel(type: string): string {
+  return type === 'fk' ? 'FK' : type
+}
+
+/** Подписи типов строки PK: int — serial, uuid — uuid (значения остаются int/uuid). */
+const pkTypeLabels: Record<string, string> = { int: 'PK serial', uuid: 'PK uuid' }
+
+/**
+ * Подпись типа в списке строки: у строки PK — pkTypeLabels; у FK-колонки с выбранной таблицей
+ * fk — «FK int» / «FK uuid» по типу PK цели; у прочих — typeLabel.
+ */
+export function rowTypeLabel(row: ColumnRow): (type: string) => string {
+  if (row.isPk) return (type) => pkTypeLabels[type] ?? type
+  const { type, fk_table, fk_type } = row.attribute
+  if (type === 'fk' && fk_table !== '' && fk_type !== '') return (t) => (t === 'fk' ? `FK ${fk_type}` : typeLabel(t))
+  return typeLabel
+}
+
 /** Варианты типа строки: у строки PK — int/uuid, у остальных — типы колонок. */
 export function rowTypeOptions(row: ColumnRow, columnTypes: string[]): string[] {
   return row.isPk ? pkTypes : columnTypes
 }
 
 /**
- * Варианты FK-таблицы: пустой выбор (черновик, FAQ 13), все таблицы сервиса вместе с текущей;
- * значение, которого нет в списке таблиц, добавляется, чтобы select его показал.
+ * Варианты FK-таблицы: все таблицы сервиса вместе с текущей, без пустого выбора; у черновика
+ * без таблицы (FAQ 13) select пуст за счёт скрытого варианта Field. Значение, которого нет
+ * в списке таблиц, добавляется, чтобы select его показал.
  */
 export function fkTableOptions(tables: string[], value: string): string[] {
-  const options = ['', ...tables]
+  const options = [...tables]
   if (value !== '' && !options.includes(value)) options.push(value)
 
   return options

@@ -65,7 +65,7 @@ export function panelCreate(node: TreeNode): CreateAction | null {
 
 /** «+ many-to-many» в разделе таблиц (FAQ 28, 57): открывает выбор двух таблиц связки. */
 export function m2mCreateAction(node: TreeNode): CreateAction {
-  return { label: 'many-to-many', op: 'create', kind: 'entity', anchor: node, m2m: true }
+  return { label: 'Добавить таблицу m2m', op: 'create', kind: 'entity', anchor: node, m2m: true }
 }
 
 /** Пункты кнопки «+ Сервис» над деревом: по одному на шаблон, даже если шаблон один (FAQ 3). */
@@ -120,6 +120,16 @@ async function create(kind: CreateKind, anchor: TreeNode | null, template?: stri
 /** Создание связки m2m сразу с двумя таблицами (FAQ 57): имена колонок и таблицы подбирает бэкенд. */
 export async function createM2m(anchor: TreeNode, links: [string, string]): Promise<void> {
   return create('entity', anchor, undefined, links)
+}
+
+/**
+ * «Создать» в диалоге m2m: раздел берётся до закрытия — закрытие обнуляет m2mDialog.anchor,
+ * и без раздела запрос ушёл бы с пустым service_id (405).
+ */
+export async function confirmM2m(links: [string, string]): Promise<void> {
+  const anchor = m2mDialog.anchor
+  m2mDialog.anchor = null
+  if (anchor) await createM2m(anchor, links)
 }
 
 /** Ошибка сохранения формы или дерева: тост; при 409 — перечитать дерево (FAQ 23). */

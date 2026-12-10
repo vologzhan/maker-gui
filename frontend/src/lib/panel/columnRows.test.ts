@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeAttribute } from '../../api/response/tree'
-import { canRemove, columnRows, createColumnBody, fkTableOptions, rowInactive, rowTypeOptions, typeLocked } from './columnRows'
+import { canRemove, columnNameEdit, columnNameInput, columnRows, createColumnBody, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLabel, typeLocked, uniqueByKey } from './columnRows'
 
 function column(name: string, type: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
   return { default_name: false,
@@ -24,6 +24,43 @@ describe('columnRows', () => {
     expect(rowTypeOptions(plain, ['int', 'uuid', 'string', 'fk'])).toEqual(['int', 'uuid', 'string', 'fk'])
   })
 
+  it('Unique у включённого PK — отмечен и заблокирован, хотя флага нет (ключ и так уникален)', () => {
+    const [pk, off, plain] = columnRows([
+      column('id', 'int', { pk_row: true, primary_key: true }),
+      column('id', 'int', { pk_row: true }),
+      column('title', 'string', { unique: true }),
+    ], true)
+    expect(pk.attribute.unique).toBe(false)
+    expect(uniqueByKey(pk)).toBe(true)
+    expect(uniqueByKey(off)).toBe(false)
+    expect(uniqueByKey(plain)).toBe(false)
+  })
+
+  it('тип fk в списке подписан как FK, остальные — как есть', () => {
+    expect(typeLabel('fk')).toBe('FK')
+    expect(['int', 'uuid', 'string'].map(typeLabel)).toEqual(['int', 'uuid', 'string'])
+  })
+
+  it('у строки PK типы подписаны PK serial и PK uuid, у прочих строк — как есть', () => {
+    const [pk, plain] = columnRows([column('id', 'int', { pk_row: true }), column('title', 'string')])
+    expect(['int', 'uuid'].map(rowTypeLabel(pk))).toEqual(['PK serial', 'PK uuid'])
+    expect(['int', 'uuid', 'fk'].map(rowTypeLabel(plain))).toEqual(['int', 'uuid', 'FK'])
+  })
+
+  it('FK с выбранной таблицей подписан FK int / FK uuid по типу PK цели, без таблицы и у других типов — FK', () => {
+    const [intFk, uuidFk, draft, plain] = columnRows([
+      column('user_id', 'fk', { fk_table: 'user', fk_column: 'id', fk_type: 'int' }),
+      column('tag_id', 'fk', { fk_table: 'tag', fk_column: 'id', fk_type: 'uuid' }),
+      column('new_column', 'fk'),
+      column('title', 'string'),
+    ])
+    expect(rowTypeLabel(intFk)('fk')).toBe('FK int')
+    expect(rowTypeLabel(uuidFk)('fk')).toBe('FK uuid')
+    expect(rowTypeLabel(draft)('fk')).toBe('FK')
+    expect(rowTypeLabel(plain)('fk')).toBe('FK')
+    expect(rowTypeLabel(intFk)('string')).toBe('string')
+  })
+
   it('FK-строка — isFk и без длины', () => {
     const [fk] = columnRows([column('user_id', 'fk', { fk_table: 'user', fk_column: 'id', fk_type: 'integer' })])
     expect(fk.isFk).toBe(true)
@@ -32,10 +69,9 @@ describe('columnRows', () => {
 })
 
 describe('fkTableOptions', () => {
-  it('список содержит текущую таблицу и пустой выбор для черновика', () => {
-    const options = fkTableOptions(['user', 'post'], 'post')
-    expect(options).toContain('post')
-    expect(options[0]).toBe('')
+  it('список — таблицы сервиса, без пустого варианта (у черновика select пуст за счёт скрытого варианта Field)', () => {
+    expect(fkTableOptions(['user', 'post'], 'post')).toEqual(['user', 'post'])
+    expect(fkTableOptions(['user', 'post'], '')).toEqual(['user', 'post'])
   })
 
   it('значение вне списка таблиц тоже попадает в варианты', () => {
@@ -76,5 +112,24 @@ describe('columnRows: связка (FAQ 28, 40, 41)', () => {
   it('строка PK обычной таблицы — без переключателя', () => {
     const [pk] = columnRows([column('id', 'int', { pk_row: true, primary_key: true })], false)
     expect(pk.isPkToggle).toBe(false)
+  })
+})
+
+describe('имя FK-колонки по умолчанию (FAQ 43)', () => {
+  const fk = { type: 'fk', fk_table: 'user', fk_column: 'id', default_name: true }
+
+  it('<таблица>_<PK> видно в поле, имя по умолчанию другое — поле пустое', () => {
+    expect(columnNameInput(column('user_id', 'fk', fk))).toBe('user_id')
+    expect(columnNameInput(column('new_column', 'fk', fk))).toBe('')
+    expect(columnNameInput(column('new_column', 'int', { default_name: true }))).toBe('')
+    expect(columnNameInput(column('owner', 'fk', { ...fk, default_name: false }))).toBe('owner')
+  })
+
+  it('показанное имя и пустое поле — не правка: имя остаётся по умолчанию и следует за FK-таблицей', () => {
+    const a = column('user_id', 'fk', fk)
+    expect(columnNameEdit(a, 'user_id')).toBe(false)
+    expect(columnNameEdit(a, '')).toBe(false)
+    expect(columnNameEdit(a, 'owner_id')).toBe(true)
+    expect(columnNameEdit(column('owner', 'fk', { ...fk, default_name: false }), '')).toBe(true)
   })
 })
