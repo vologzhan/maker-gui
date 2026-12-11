@@ -1,43 +1,26 @@
 <script lang="ts">
-  import ListAdd from './ListAdd.svelte'
-  import { panelCreate } from '../actions'
+  import { TEXT } from '../dictionary'
+  import RowActions from '../ui/RowActions.svelte'
   import type { TreeNode } from '../tree'
-  import EndpointList from './EndpointList.svelte'
-  import CreateButton from './CreateButton.svelte'
-  import ListRow from './ListRow.svelte'
+  import CollapseBlock from './CollapseBlock.svelte'
+  import ControllerHead from './ControllerHead.svelte'
+  import EndpointTable from './EndpointTable.svelte'
   import RemoveNodeButton from './RemoveNodeButton.svelte'
-  import RowGrid from './RowGrid.svelte'
-  import { groupRows } from './controllerRows'
+  import { nodeTarget } from './goTo'
 
   let { node }: { node: TreeNode } = $props()
 
-  const groups = $derived(groupRows(node))
-
-  let removingKey = $state<string | null>(null)
+  const groups = $derived(node.children.filter((c) => c.kind === 'controller'))
 </script>
 
-<RowGrid columns={4} empty={groups.length === 0}>
-  {#each groups as group (group.node.key)}
-    {@const endpointCreate = panelCreate(group.node)}
-    <ListRow node={group.node} onremovehover={(on) => (removingKey = on ? group.node.key : null)}>
-      {#snippet cells()}
-        <span class="cell"></span>
-        <span class="cell path">{group.path}</span>
-      {/snippet}
-      {#snippet actions()}
-        <RemoveNodeButton node={group.node} />
-      {/snippet}
-    </ListRow>
-    <EndpointList group={group.node} nested removing={removingKey === group.node.key} />
-    {#if endpointCreate}
-      <ListAdd nested><CreateButton action={endpointCreate} /></ListAdd>
-    {/if}
-  {/each}
-</RowGrid>
-
-<style>
-  .path {
-    color: var(--muted);
-    font-size: var(--font-base);
-  }
-</style>
+{#each groups as group (group.key)}
+  <CollapseBlock>
+    {#snippet head()}<ControllerHead node={group} />{/snippet}
+    {#snippet actions()}
+      <RowActions goTo={nodeTarget(group, TEXT.goToController)}><RemoveNodeButton node={group} /></RowActions>
+    {/snippet}
+    <EndpointTable controller={group} />
+  </CollapseBlock>
+{:else}
+  <p class="hint">{TEXT.empty}</p>
+{/each}

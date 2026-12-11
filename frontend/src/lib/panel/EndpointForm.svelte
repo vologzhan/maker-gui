@@ -1,5 +1,4 @@
 <script lang="ts">
-  import TextInput from '../ui/TextInput.svelte'
   import ListAdd from './ListAdd.svelte'
   import type { TreeEndpoint } from '../../api/response/tree'
   import { endpoint } from '../../api/controller/endpoint'
@@ -7,6 +6,7 @@
   import type { TreeNode } from '../tree'
   import Field from './Field.svelte'
   import FieldTable from './FieldTable.svelte'
+  import PathPair from './PathPair.svelte'
   import PageHeader from './PageHeader.svelte'
   import SectionHeader from './SectionHeader.svelte'
   import AddButton from '../ui/AddButton.svelte'
@@ -48,17 +48,7 @@
     />
     <div class="path-pair">
       <span class="title">{FIELD.path}</span>
-      <div class="pair">
-        <TextInput disabled value={groupPath} label={FIELD.groupPath} width={`calc(${groupPath.length}ch + var(--input-chrome))`} />
-        <div class="suffix">
-          <Field
-            hideLabel
-            label={FIELD.path}
-            value={path.target}
-            onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v as string })))}
-          />
-        </div>
-      </div>
+      <PathPair prefix={groupPath} value={path.target} onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v })))} />
     </div>
   </div>
   {#if withFields}
@@ -82,10 +72,5 @@
   }
   .title {
     color: var(--label);
-  }
-  .pair {
-    display: flex;
-    align-items: flex-start;
-    gap: 4px;
   }
 </style>

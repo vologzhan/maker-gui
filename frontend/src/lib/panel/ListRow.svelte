@@ -2,22 +2,15 @@
   import type { Snippet } from 'svelte'
   import { treeStore } from '../state.svelte'
   import { hashFromPath, type TreeNode } from '../tree'
-  import { isRemoveTarget } from '../removeHover'
   import { rowClickOpens } from './rowClick'
 
   let {
     node,
-    nested = false,
-    removing = false,
-    onremovehover,
     onopen,
     cells,
     actions,
   }: {
     node: TreeNode
-    nested?: boolean
-    removing?: boolean
-    onremovehover?: (on: boolean) => void
     onopen?: () => void
     cells?: Snippet
     actions?: Snippet
@@ -36,16 +29,10 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<li class="list-row" class:removing onclick={onrowclick}>
-  <a class="link cell name" class:nested href={hashFromPath(node.path)} draggable="false">{node.name}</a>
+<li class="list-row" onclick={onrowclick}>
+  <a class="link cell name" href={hashFromPath(node.path)} draggable="false">{node.name}</a>
   {@render cells?.()}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    class="cell actions"
-    bind:this={actionsCell}
-    onpointerover={(e) => isRemoveTarget(e.target) && onremovehover?.(true)}
-    onpointerout={(e) => isRemoveTarget(e.target) && onremovehover?.(false)}
-  >
+  <div class="cell actions" bind:this={actionsCell}>
     {@render actions?.()}
   </div>
 </li>
@@ -69,9 +56,6 @@
     justify-self: start;
     text-decoration: none;
     user-select: text;
-  }
-  .nested {
-    margin-left: 18px;
   }
   .actions {
     position: relative;

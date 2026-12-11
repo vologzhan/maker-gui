@@ -65,8 +65,9 @@ npm run ui-check -- <абсолютный путь папки для скрин�
 | 06-menu-endpoint | меню endpoint | 15 |
 | 07-menu-entities | меню раздела «Таблицы» | 15 |
 | 08-menu-entity | меню таблицы | 15 |
-| 09-page-controllers | страница раздела контроллеров | 2, 3, 9, 14 |
-| 09b-hover-remove-controller | наведение на корзину контроллера: подсвечены он и его endpoint | — |
+| 09-page-controllers | страница раздела контроллеров: у контроллера поля name и path, под ним таблица endpoint (name, method, префикс контроллера + path) | 2, 3, 9, 14 |
+| 09b-hover-remove-controller | наведение на корзину контроллера: подсвечен весь блок с его endpoint | — |
+| 09c-hover-remove-endpoint | наведение на корзину endpoint: подсвечена его строка | — |
 | 09d-dialog-controller-path | окно создания контроллера: путь `/api/order-item` заполняется при вводе имени | — |
 | 10-page-controller | страница контроллера: endpoints, типы DTO | 2–5, 9, 12, 14 |
 | 10e-page-controller-path-follows | страница контроллера: путь меняется при вводе имени, до сохранения | — |

@@ -4,21 +4,14 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import IconButton from '../IconButton.svelte'
-  import { icons } from '../icons'
+  import GoToButton from './GoToButton.svelte'
 
   let { target, children }: { target: GoTarget; children: Snippet } = $props()
 </script>
 
 <span class="go-to-field">
   {@render children()}
-  <IconButton
-    icon={icons.goTo}
-    label={'go' in target ? target.label : target.reason}
-    variant="neutral"
-    disabled={!('go' in target)}
-    onclick={() => 'go' in target && target.go()}
-  />
+  <GoToButton {target} />
 </span>
 
 <style>

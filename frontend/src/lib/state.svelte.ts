@@ -80,8 +80,10 @@ export class TreeStore {
 
   toggle(node: TreeNode): void {
     const key = JSON.stringify(node.path)
-    this.expanded = { ...this.expanded, [key]: !this.expanded[key] }
-    writeExpanded(this.expanded)
+    const next = { ...this.expanded, [key]: !this.expanded[key] }
+    if (!next[key]) for (const child of flatten(node.children)) delete next[JSON.stringify(child.path)]
+    this.expanded = next
+    writeExpanded(next)
   }
 }
 

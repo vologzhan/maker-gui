@@ -268,6 +268,11 @@ async function shoot(page, base, out, svc, self) {
     log(`снят ${file}.png`)
   }
   const row = (/** @type {string} */ text) => page.getByRole('treeitem').filter({ has: page.getByText(text, { exact: true }) }).first()
+  const clickRowEnd = async (/** @type {import('playwright').Locator} */ row) => {
+    const box = await row.boundingBox()
+    if (!box) throw new Error('строка блока не видна')
+    await row.click({ position: { x: box.width - 4, y: 10 } })
+  }
   const hover = async (/** @type {import('playwright').Locator} */ trash, /** @type {string} */ file) => {
     await trash.hover()
     await page.waitForTimeout(100)
@@ -310,7 +315,8 @@ async function shoot(page, base, out, svc, self) {
 
   await open(page, base, [svc, 'controllers'])
   await shot('09-page-controllers')
-  await hover(page.locator('.list-row').first().getByRole('button', { name: 'Delete controller' }), '09b-hover-remove-controller')
+  await hover(page.locator('.collapse-head').first().getByRole('button', { name: 'Delete controller' }), '09b-hover-remove-controller')
+  await hover(page.locator('tbody tr').first().getByRole('button', { name: 'Delete endpoint' }), '09c-hover-remove-endpoint')
   await page.getByRole('button', { name: 'Add controller' }).last().click()
   const ctlDlg = page.getByRole('dialog', { name: 'Add controller' })
   await ctlDlg.locator('input').nth(0).pressSequentially('order_item')
@@ -362,10 +368,10 @@ async function shoot(page, base, out, svc, self) {
   await page.getByRole('button', { name: 'Delete table' }).first().hover()
   await shot('12c-hover-remove-entity')
   await page.mouse.move(0, 0)
-  await page.locator('.entity-head').first().click({ position: { x: 600, y: 10 } })
+  await clickRowEnd(page.locator('.collapse-row').first())
   await page.waitForTimeout(300)
   await shot('12d-entity-collapsed')
-  await page.locator('.entity-head').first().click({ position: { x: 600, y: 10 } })
+  await clickRowEnd(page.locator('.collapse-row').first())
   await page.locator('button', { hasText: 'Many-to-many table' }).first().click()
   const dlg = page.getByRole('dialog', { name: 'Many-to-many relation' })
   await dlg.locator('input').fill('product_tag')

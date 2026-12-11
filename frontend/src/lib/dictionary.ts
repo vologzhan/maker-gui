@@ -79,6 +79,8 @@ export const TEXT = {
   choose: '— choose —',
   linkColumn: (index: number) => `Link column ${index}`,
   goToTable: 'Go to table',
+  goToController: 'Go to controller',
+  goToEndpoint: 'Go to endpoint',
   tableNotChosen: 'Table not selected',
   tableNotFound: 'Table not found',
   typeUnknownInFile: (error: string) => `Type in file not recognized: ${error}`,

@@ -43,7 +43,7 @@
   data-key={node.key}
   class:selected
   class:menu-open={menuOpen}
-  style:padding-left={`calc(${depth} * var(--tree-indent) + 4px)`}
+  style:--indent={`calc(${depth} * var(--tree-indent) + 4px)`}
   role="treeitem"
   tabindex="-1"
   aria-selected={selected}
@@ -91,11 +91,17 @@
   .chevron,
   .chevron-gap {
     flex: none;
+    box-sizing: content-box;
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
     width: var(--icon-base);
-    height: var(--icon-base);
     border: none;
     background: none;
-    padding: 0;
+    padding: 0 0 0 var(--indent);
+  }
+  .chevron {
+    cursor: pointer;
   }
   .chevron :global(svg) {
     transition: transform 0.1s;

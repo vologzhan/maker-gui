@@ -32,7 +32,7 @@ describe('ControllerForm: типы DTO', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true) } }).body
     expect(html).toContain('Dto types')
     expect(html).toContain('ItemDto')
-    expect(html.match(/<table/g)?.length).toBe(1)
+    expect(html.match(/<table/g)?.length).toBe(2)
     expect(html).not.toContain('Source')
   })
 
@@ -82,26 +82,20 @@ describe('ControllerForm: раздел «Endpoints» с «+ Endpoint» под с
   it('заголовок «Endpoints», «+ Endpoint» после строк endpoint', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true, 'maker', [ep]) } }).body
     expect(html).toMatch(/<h3>Endpoints(?:<!--[^>]*-->)*<\/h3>/)
-    expect(listAddAt(html, 'Add endpoint', 'Endpoint')).toBeGreaterThan(html.indexOf('/api/item/list'))
+    expect(listAddAt(html, 'Add endpoint', 'Endpoint')).toBeGreaterThan(html.indexOf('value="list"'))
   })
 })
 
-describe('ControllerForm: endpoint — строки общей сетки (TASK 8, 9, 10, FAQ 7, 8, 10)', () => {
-  const ep = (id: string, name: string, method: string, full_path: string) =>
-    ({ id, name, method, path: '', full_path, draft: false, missing: [], request: [], response: [] })
-  const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '')
-  const ROW = (name: string, method: string, path: string) => new RegExp(
-    `<li class="list-row[^"]*">\\s*<a class="link cell[^"]*"[^>]*>${name}</a>\\s*` +
-    `<span class="cell[^"]*"(?: style="[^"]*")?>${method}</span>\\s*<span class="cell[^"]*">${path}</span>\\s*` +
-    `<div class="cell actions[^"]*">(?:(?!</li>)[\\s\\S])*aria-label="Delete endpoint"`)
+describe('ControllerForm: endpoint — та же таблица, что на странице Controllers', () => {
+  const ep = (id: string, name: string, method: string) =>
+    ({ id, name, method, path: '/' + name, full_path: '', draft: false, missing: [], request: [], response: [] })
 
-  it('имя, метод и путь — отдельные ячейки, корзина в ячейке кнопок, без « · »; сетка из 4 колонок', () => {
-    const node = controllerNode(true, 'maker', [ep('e1', 'list', 'Get', '/api/item/list'), ep('e2', 'create', 'Post', '/api/item')])
-    const html = strip(render(ControllerForm, { props: { node } }).body)
-    expect(html).toMatch(ROW('list', 'GET', '/api/item/list'))
-    expect(html).toMatch(ROW('create', 'POST', '/api/item'))
-    expect(html).not.toContain(' · ')
-    expect(html).toMatch(/<ul class="row-grid[^"]*" style="grid-template-columns: repeat\(4, max-content\);?">/)
+  it('строки таблицы: name, method, префикс контроллера и path, затем переход и корзина', () => {
+    const node = controllerNode(true, 'maker', [ep('e1', 'list', 'Get'), ep('e2', 'create', 'Post')])
+    const html = render(ControllerForm, { props: { node } }).body
+    expect(html).toMatch(/<th[^>]*>Name<\/th>\s*<th[^>]*>Method<\/th>\s*<th[^>]*>Path<\/th>/)
+    expect(html).toMatch(/value="list"[\s\S]*?<option value="GET"[^>]*selected[\s\S]*?value="\/api\/item"[\s\S]*?value="\/list"[\s\S]*?aria-label="Go to endpoint"[\s\S]*?aria-label="Delete endpoint"/)
+    expect(html).toMatch(/value="create"[\s\S]*?<option value="POST"[^>]*selected/)
   })
 })
 

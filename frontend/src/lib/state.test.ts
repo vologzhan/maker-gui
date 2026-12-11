@@ -92,4 +92,20 @@ describe('TreeStore.toggle', () => {
     store.toggle(svc)
     expect(store.isExpanded(svc)).toBe(false)
   })
+
+  it('свёрнутый узел при повторном раскрытии показывает детей свёрнутыми', async () => {
+    const store = new TreeStore()
+    get.mockResolvedValueOnce(response(service('c1', 'e1')))
+    await store.reload()
+    const svc = store.roots[0]
+    const section = svc.children[0]
+
+    store.toggle(svc)
+    store.toggle(section)
+    expect(store.isExpanded(section)).toBe(true)
+    store.toggle(svc)
+    store.toggle(svc)
+    expect(store.isExpanded(svc)).toBe(true)
+    expect(store.isExpanded(section)).toBe(false)
+  })
 })

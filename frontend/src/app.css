@@ -23,11 +23,6 @@
   --add: #2e7d32;
   --muted: #7a8294;
   --label: #4a5263;
-  --method-get: #1d5fb8;
-  --method-post: var(--add);
-  --method-change: #b35c00;
-  --method-delete: var(--danger);
-  --method-other: var(--label);
   --content-width: 720px;
   --control-height: 26px;
   --checkbox-size: 16px;
@@ -79,10 +74,9 @@ body {
 }
 
 .list-row:has(.icon-button.danger:hover),
-.list-row.removing,
 tr:has(> td .icon-button.danger:hover),
 .dto:has(> .head .icon-button.danger:hover),
-.entity:has(> .entity-head .icon-button.danger:hover),
+.collapse-block:has(> .collapse-head .icon-button.danger:hover),
 .page:has(.page-header .icon-button.danger:hover) {
   background: var(--danger-bg);
 }

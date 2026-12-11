@@ -2,15 +2,13 @@
   import ListAdd from './ListAdd.svelte'
   import type { TreeController } from '../../api/response/tree'
   import { controller } from '../../api/controller/controller'
-  import { panelCreate, saveForm } from '../actions'
+  import { saveForm } from '../actions'
   import AddButton from '../ui/AddButton.svelte'
   import { ENTITY, FIELD, addProps } from '../dictionary'
-  import CreateButton from './CreateButton.svelte'
   import SectionHeader from './SectionHeader.svelte'
   import { addDto } from './create'
   import type { TreeNode } from '../tree'
-  import EndpointList from './EndpointList.svelte'
-  import RowGrid from './RowGrid.svelte'
+  import EndpointTable from './EndpointTable.svelte'
   import DtoBlock from './DtoBlock.svelte'
   import Field from './Field.svelte'
   import PageHeader from './PageHeader.svelte'
@@ -24,7 +22,6 @@
   const d = $derived(node.data as TreeController)
   const withFields = $derived(hasFieldsOf(node))
   const dtoNames = $derived(dtoNamesOfController(d))
-  const endpointCreate = $derived(panelCreate(node))
   const path = follower(CONTROLLER_PATH, () => d.name, () => d.path)
 </script>
 
@@ -45,10 +42,7 @@
     onsave={(v) => saveForm(() => controller.update(controllerUpdate(d, { path: v as string })))}
   />
   <SectionHeader level="h3" heading={ENTITY.endpoint.many} />
-  <RowGrid columns={4}>
-    <EndpointList group={node} />
-  </RowGrid>
-  {#if endpointCreate}<ListAdd><CreateButton action={endpointCreate} /></ListAdd>{/if}
+  <EndpointTable controller={node} />
   {#if withFields}
     <SectionHeader level="h3" heading={ENTITY.dto.many} />
     {#each d.dtos as t (t.id)}
