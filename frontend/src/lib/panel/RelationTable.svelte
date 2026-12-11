@@ -47,8 +47,8 @@
 <style>
   td :global(input[type='text']),
   td :global(select) {
-    width: 120px;
-    max-width: 120px;
+    width: var(--input-width);
+    max-width: var(--input-width);
   }
   .required {
     margin-left: 6px;

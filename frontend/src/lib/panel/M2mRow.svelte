@@ -71,8 +71,8 @@
     gap: 6px;
   }
   .check input[type='checkbox'] {
-    width: 16px;
-    height: 16px;
+    width: var(--checkbox-size);
+    height: var(--checkbox-size);
     margin: 0;
   }
   .hint {

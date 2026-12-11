@@ -36,7 +36,7 @@
 
 <style>
   select {
-    max-width: 360px;
+    max-width: var(--field-max-width);
   }
   .missing {
     background: #fff4e0;

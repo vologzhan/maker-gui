@@ -11,4 +11,4 @@
   }: { kind: ItemKind; text?: string; label?: string; onclick?: (event: MouseEvent) => void } = $props()
 </script>
 
-<IconButton icon={icons.plus} label={label ?? addLabel(kind)} variant="add" size={20} strokeWidth={2.5} text={text ?? addText(kind)} {onclick} />
+<IconButton icon={icons.plus} label={label ?? addLabel(kind)} variant="add" size="large" strokeWidth={2.5} text={text ?? addText(kind)} {onclick} />

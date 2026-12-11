@@ -9,7 +9,7 @@
     <div class="toast" role="alert">
       <span>{toast.text}</span>
       <button aria-label="Закрыть" onclick={() => dismiss(toast.id)}>
-        <Icon icon={icons.close} size={12} />
+        <Icon icon={icons.close} size="small" />
       </button>
     </div>
   {/each}
@@ -29,7 +29,7 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    max-width: 380px;
+    max-width: var(--dialog-width);
     padding: 8px 10px;
     border-radius: 4px;
     background: #7a1f1f;

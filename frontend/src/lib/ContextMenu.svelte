@@ -51,7 +51,7 @@
   }
   .menu {
     position: fixed;
-    min-width: 180px;
+    min-width: var(--menu-min-width);
     padding: 4px 0;
     background: #fff;
     border: 1px solid var(--border, #ccc);

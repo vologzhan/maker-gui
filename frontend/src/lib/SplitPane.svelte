@@ -4,28 +4,29 @@
   let { left, right }: { left: Snippet; right: Snippet } = $props()
 
   const KEY = 'maker-gui:split'
-  const MIN = 160
 
-  function readWidth(): number {
+  function readWidth(): number | null {
     try {
       const n = Number(localStorage.getItem(KEY))
-      return Number.isFinite(n) && n >= MIN ? n : 320
+      return Number.isFinite(n) && n > 0 ? n : null
     } catch {
-      return 320
+      return null
     }
   }
 
   let width = $state(readWidth())
+  let leftEl: HTMLDivElement
 
   function startDrag(event: PointerEvent) {
     const startX = event.clientX
-    const startWidth = width
+    const startWidth = leftEl.offsetWidth
     const move = (e: PointerEvent) => {
-      width = Math.max(MIN, startWidth + e.clientX - startX)
+      width = startWidth + e.clientX - startX
     }
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      width = leftEl.offsetWidth
       try {
         localStorage.setItem(KEY, String(width))
       } catch {
@@ -37,7 +38,7 @@
 </script>
 
 <div class="split">
-  <div class="pane left" style:width="{width}px">
+  <div class="pane left" bind:this={leftEl} style:width={width === null ? undefined : `${width}px`}>
     {@render left()}
   </div>
   <div class="handle" role="separator" aria-orientation="vertical" onpointerdown={startDrag}></div>
@@ -57,13 +58,15 @@
   }
   .left {
     flex: none;
+    width: var(--split-width);
+    min-width: var(--split-min-width);
   }
   .right {
     flex: 1;
   }
   .handle {
     flex: none;
-    width: 4px;
+    width: var(--split-handle-width);
     cursor: col-resize;
     background: var(--border, #ddd);
   }

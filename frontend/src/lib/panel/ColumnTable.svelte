@@ -132,16 +132,16 @@
 <style>
   td :global(input[type='text']),
   td :global(select) {
-    width: 120px;
-    max-width: 120px;
+    width: var(--input-width);
+    max-width: var(--input-width);
   }
   td.type :global(select) {
-    width: 100px;
-    max-width: 100px;
+    width: var(--input-width-narrow);
+    max-width: var(--input-width-narrow);
   }
   td.default :global(input[type='text']) {
-    width: 150px;
-    max-width: 150px;
+    width: var(--input-width-wide);
+    max-width: var(--input-width-wide);
   }
   .default-cell {
     display: flex;

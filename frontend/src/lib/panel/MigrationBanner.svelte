@@ -79,8 +79,8 @@
     top: 100%;
     left: 0;
     z-index: 20;
-    width: min(800px, 70vw);
-    max-height: 60vh;
+    width: var(--popup-width);
+    max-height: var(--popup-max-height);
     overflow: auto;
     margin-top: 4px;
     border: 1px solid #e0b860;

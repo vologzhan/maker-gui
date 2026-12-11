@@ -13,7 +13,7 @@ describe('RemoveButton (FAQ 3, 5, 13)', () => {
 
   it('красная корзина 20px, линия 1.5', () => {
     const html = render(RemoveButton, { props: { kind: 'column' } }).body
-    expect(html).toContain('width="20"')
+    expect(html).toContain('width: var(--icon-large)')
     expect(html).toContain('stroke-width="1.5"')
     expect(html).toMatch(/class="[^"]*\bdanger\b/)
   })

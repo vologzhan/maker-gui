@@ -53,7 +53,7 @@
           value={groupPath}
           aria-label="Путь группы"
           class="prefix"
-          style:width={`calc(${groupPath.length}ch + 16px)`}
+          style:width={`calc(${groupPath.length}ch + var(--input-chrome))`}
         />
         <div class="suffix">
           <Field

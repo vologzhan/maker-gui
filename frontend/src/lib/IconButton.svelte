@@ -1,12 +1,12 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
-  import type { IconDef } from './icons'
+  import type { IconDef, IconSize } from './icons'
 
   let {
     icon,
     label,
     variant,
-    size = 16,
+    size = 'base',
     strokeWidth = 1.5,
     text,
     disabled = false,
@@ -15,7 +15,7 @@
     icon: IconDef
     label: string
     variant: 'add' | 'danger' | 'neutral'
-    size?: number
+    size?: IconSize
     strokeWidth?: number
     text?: string
     disabled?: boolean

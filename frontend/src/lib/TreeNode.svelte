@@ -42,7 +42,7 @@
   data-key={node.key}
   class:selected
   class:menu-open={menuOpen}
-  style:padding-left="{depth * 14 + 4}px"
+  style:padding-left={`calc(${depth} * var(--tree-indent) + 4px)`}
   role="treeitem"
   tabindex="-1"
   aria-selected={selected}
@@ -55,7 +55,7 @@
 >
   {#if hasChildren}
     <button class="chevron" class:open={expanded} aria-label={expanded ? 'Свернуть' : 'Раскрыть'} onclick={() => ontoggle(node)}>
-      <Icon icon={icons.chevron} size={12} />
+      <Icon icon={icons.chevron} size="small" />
     </button>
   {:else}
     <span class="chevron-gap"></span>
@@ -78,7 +78,7 @@
     display: flex;
     align-items: center;
     gap: 2px;
-    min-height: 24px;
+    min-height: var(--tree-row-height);
     white-space: nowrap;
   }
   .row.selected {
@@ -90,8 +90,8 @@
   .chevron,
   .chevron-gap {
     flex: none;
-    width: 16px;
-    height: 16px;
+    width: var(--icon-base);
+    height: var(--icon-base);
     border: none;
     background: none;
     padding: 0;

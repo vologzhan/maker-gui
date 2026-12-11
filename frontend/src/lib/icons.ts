@@ -1,5 +1,7 @@
 export type IconDef = { viewBox: string; d: string }
 
+export type IconSize = 'small' | 'base' | 'large'
+
 /**
  * trash, plus и goTo (arrow-top-right-on-square) — Heroicons outline 24px, лицензия MIT (https://github.com/tailwindlabs/heroicons).
  * Copyright (c) Tailwind Labs, Inc. — MIT.

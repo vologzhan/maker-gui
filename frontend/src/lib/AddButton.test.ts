@@ -14,7 +14,7 @@ describe('AddButton (FAQ 2, 4, 13, 15)', () => {
   it('зелёная иконка плюс 20px, толщина линии 2.5', () => {
     const html = render(AddButton, { props: { kind: 'endpoint' } }).body
     expect(html).toContain(icons.plus.d)
-    expect(html).toContain('width="20"')
+    expect(html).toContain('width: var(--icon-large)')
     expect(html).toContain('stroke-width="2.5"')
     expect(html).toMatch(/class="[^"]*\badd\b/)
   })

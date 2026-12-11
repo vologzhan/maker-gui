@@ -15,6 +15,26 @@
   --method-delete: #a12020;
   --method-other: #4a5263;
   --content-width: 720px;
+  --control-height: 26px;
+  --checkbox-size: 16px;
+  --icon-small: 12px;
+  --icon-base: 16px;
+  --icon-large: 20px;
+  --field-max-width: 360px;
+  --input-width: 120px;
+  --input-width-narrow: 100px;
+  --input-width-wide: 150px;
+  --input-chrome: 16px;
+  --dialog-width: 380px;
+  --menu-min-width: 180px;
+  --header-height: 32px;
+  --tree-row-height: 24px;
+  --tree-indent: 14px;
+  --popup-width: min(800px, 70vw);
+  --popup-max-height: 60vh;
+  --split-width: 320px;
+  --split-min-width: 160px;
+  --split-handle-width: 4px;
   --font-small: 11px;
   --font-base: 13px;
   --font-large: 14px;
@@ -73,7 +93,7 @@ input[type='text'],
 select {
   font: inherit;
   box-sizing: border-box;
-  height: 26px;
+  height: var(--control-height);
   padding: 2px 6px;
 }
 

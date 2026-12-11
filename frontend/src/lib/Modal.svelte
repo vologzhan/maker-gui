@@ -66,7 +66,7 @@
   }
   .dialog {
     font-size: var(--font-base);
-    width: 380px;
+    width: var(--dialog-width);
     padding: 16px;
     background: #fff;
     border-radius: 6px;

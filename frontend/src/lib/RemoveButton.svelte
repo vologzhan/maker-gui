@@ -6,4 +6,4 @@
   let { kind, onclick }: { kind: ItemKind; onclick?: (event: MouseEvent) => void } = $props()
 </script>
 
-<IconButton icon={icons.trash} label={removeLabel(kind)} variant="danger" size={20} {onclick} />
+<IconButton icon={icons.trash} label={removeLabel(kind)} variant="danger" size="large" {onclick} />

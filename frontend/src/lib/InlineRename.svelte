@@ -40,6 +40,6 @@
   .rename {
     font: inherit;
     padding: 1px 4px;
-    min-width: 120px;
+    min-width: var(--input-width);
   }
 </style>

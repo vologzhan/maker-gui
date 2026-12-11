@@ -117,17 +117,17 @@
     color: var(--warn, #b26a00);
   }
   input[type='text'] {
-    max-width: 360px;
+    max-width: var(--field-max-width);
   }
   .checkbox {
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    height: 26px;
+    height: var(--control-height);
   }
   .checkbox input[type='checkbox'] {
-    width: 16px;
-    height: 16px;
+    width: var(--checkbox-size);
+    height: var(--checkbox-size);
     margin: 0;
   }
   .missing input[type='text'],

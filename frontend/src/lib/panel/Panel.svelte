@@ -56,7 +56,7 @@
     display: flex;
     align-items: center;
     gap: 16px;
-    height: 32px;
+    height: var(--header-height);
     margin-bottom: 8px;
   }
   .back {
