@@ -1,5 +1,6 @@
 <script lang="ts">
   import Modal from './Modal.svelte'
+  import Select from './ui/Select.svelte'
   import { untrack } from 'svelte'
   import { submitCreate } from './actions'
   import { createTitle, emptyValues, isReady, linkTableOptions, withName, type CreateRequest } from './createDialog'
@@ -34,13 +35,6 @@
   }
 </script>
 
-{#snippet choices()}
-  <option value="" disabled>— выберите —</option>
-  {#each options as name (name)}
-    <option value={name}>{name}</option>
-  {/each}
-{/snippet}
-
 {#snippet fields()}
   {#if kind === 'm2m'}
     <p>Выберите две таблицы: связка получит FK-колонки на них.</p>
@@ -52,21 +46,13 @@
   {#if kind === 'service'}
     <label>
       Шаблон
-      <select bind:value={values.template}>
-        {#each templates as template (template)}
-          <option value={template}>{template}</option>
-        {/each}
-      </select>
+      <Select bind:value={values.template} options={templates} />
     </label>
   {/if}
   {#if kind === 'endpoint'}
     <label>
       Метод
-      <select bind:value={values.method}>
-        {#each HTTP_METHODS as method (method)}
-          <option value={method}>{method}</option>
-        {/each}
-      </select>
+      <Select bind:value={values.method} options={HTTP_METHODS} />
     </label>
   {/if}
   {#if kind === 'controller' || kind === 'endpoint'}
@@ -78,11 +64,11 @@
   {#if kind === 'm2m'}
     <label>
       Первая таблица
-      <select bind:value={values.links[0]}>{@render choices()}</select>
+      <Select bind:value={values.links[0]} {options} placeholder="— выберите —" />
     </label>
     <label>
       Вторая таблица
-      <select bind:value={values.links[1]}>{@render choices()}</select>
+      <Select bind:value={values.links[1]} {options} placeholder="— выберите —" />
     </label>
   {/if}
 {/snippet}
@@ -98,10 +84,9 @@
     flex-direction: column;
     gap: 4px;
     margin-bottom: 12px;
-    font-size: 13px;
+    font-size: var(--font-base);
   }
-  input,
-  select {
+  input {
     font: inherit;
     padding: 4px 6px;
   }

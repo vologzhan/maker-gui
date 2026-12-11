@@ -18,9 +18,23 @@
   --method-other: #4a5263;
   /** Общая ширина содержимого страницы: строки списков растянуты на неё (решение 2). */
   --content-width: 720px;
+  --font-small: 11px;
+  --font-base: 13px;
+  --font-large: 14px;
+  --font-h3: 18px;
+  --font-h2: 24px;
   font-family: system-ui, sans-serif;
+  font-size: var(--font-base);
   color: #1d2330;
   background: #fff;
+}
+
+h2 {
+  font-size: var(--font-h2);
+}
+
+h3 {
+  font-size: var(--font-h3);
 }
 
 html,

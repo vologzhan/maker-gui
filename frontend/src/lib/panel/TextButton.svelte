@@ -27,7 +27,7 @@
   .text-button {
     flex: none;
     font: inherit;
-    font-size: 12px;
+    font-size: var(--font-small);
     padding: 2px 6px;
     border: 1px solid var(--border);
     border-radius: 3px;

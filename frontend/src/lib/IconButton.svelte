@@ -63,6 +63,6 @@
     color: var(--accent);
   }
   .text {
-    font-size: 14px;
+    font-size: var(--font-large);
   }
 </style>

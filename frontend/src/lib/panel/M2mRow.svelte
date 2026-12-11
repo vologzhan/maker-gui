@@ -3,6 +3,7 @@
   import type { TreeNode } from '../tree'
   import { entity } from '../../api/controller/entity'
   import { saveForm } from '../actions'
+  import Select from '../ui/Select.svelte'
   import GoToTableButton from './GoToTableButton.svelte'
   import { m2mRowState, pickLinkColumn, toggleM2m } from './m2mRow'
 
@@ -46,19 +47,14 @@
   {#if row.checked}
     {#each row.selects as select, i (i)}
       <span class="pair">
-        <select
-          aria-label={`Связующая колонка ${i + 1}`}
-          class:missing={select.empty}
+        <Select
+          label={`Связующая колонка ${i + 1}`}
+          missing={select.empty}
           value={select.value ?? ''}
-          onchange={(e) => pick(i as 0 | 1, e.currentTarget.value)}
-        >
-          {#if select.value === null}
-            <option value="" disabled hidden></option>
-          {/if}
-          {#each select.options as option (option.id)}
-            <option value={option.id}>{option.name_db}</option>
-          {/each}
-        </select>
+          options={select.options.map((option) => option.id)}
+          optionLabel={(id) => select.options.find((option) => option.id === id)?.name_db ?? id}
+          onchange={(column) => pick(i as 0 | 1, column)}
+        />
         <GoToTableButton {section} table={select.fkTable} />
       </span>
     {/each}
@@ -85,14 +81,10 @@
   }
   .hint {
     color: var(--muted, #666);
-    font-size: 0.9em;
+    font-size: var(--font-small);
   }
   .pair {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-  }
-  select.missing {
-    border-color: var(--warn, #c60);
-  }
-</style>
+  }</style>

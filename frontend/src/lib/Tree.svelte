@@ -162,7 +162,7 @@
   .tree {
     padding: 8px 4px;
     outline: none;
-    font-size: 14px;
+    font-size: var(--font-large);
   }
   .tree:focus-visible {
     box-shadow: inset 0 0 0 1px var(--accent, #4a7bd0);

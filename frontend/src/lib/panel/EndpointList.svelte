@@ -29,11 +29,11 @@
 
 <style>
   .method {
-    font-size: 12px;
+    font-size: var(--font-small);
     font-weight: 600;
   }
   .path {
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-base);
   }
 </style>

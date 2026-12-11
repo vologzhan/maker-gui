@@ -34,7 +34,7 @@
     border-radius: 4px;
     background: #7a1f1f;
     color: #fff;
-    font-size: 13px;
+    font-size: var(--font-base);
   }
   .toast button {
     border: none;

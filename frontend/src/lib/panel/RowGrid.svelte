@@ -23,7 +23,7 @@
     width: fit-content;
     max-width: 100%;
     column-gap: 16px;
-    font-size: 14px;
+    font-size: var(--font-large);
     align-items: center;
     margin: 4px 0 8px;
     padding-left: 0;

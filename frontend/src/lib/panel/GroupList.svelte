@@ -44,6 +44,6 @@
 <style>
   .path {
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-base);
   }
 </style>

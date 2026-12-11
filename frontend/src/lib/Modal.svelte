@@ -82,7 +82,7 @@
   .error {
     margin: 0 0 12px;
     color: var(--danger);
-    font-size: 13px;
+    font-size: var(--font-base);
   }
   .actions {
     display: flex;

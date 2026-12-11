@@ -60,7 +60,7 @@
   }
   .required {
     margin-left: 6px;
-    font-size: 11px;
+    font-size: var(--font-small);
     color: var(--warn, #b26a00);
   }
 </style>

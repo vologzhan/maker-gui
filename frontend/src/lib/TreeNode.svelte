@@ -121,17 +121,17 @@
     opacity: 0.7;
   }
   .badge {
-    font-size: 11px;
+    font-size: var(--font-small);
     padding: 0 5px;
     border-radius: 3px;
     background: var(--badge, #eee);
   }
   .m2m-mark {
-    font-size: 11px;
+    font-size: var(--font-small);
     color: #7a8190;
   }
   .draft-mark {
-    font-size: 11px;
+    font-size: var(--font-small);
     color: var(--warn, #b26a00);
   }
 </style>

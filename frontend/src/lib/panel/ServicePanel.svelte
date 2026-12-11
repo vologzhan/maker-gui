@@ -48,10 +48,10 @@
 <style>
   .template {
     color: var(--muted);
-    font-size: 14px;
+    font-size: var(--font-large);
   }
   .count {
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-base);
   }
 </style>

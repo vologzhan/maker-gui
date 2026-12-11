@@ -65,7 +65,7 @@
     background: #fff8e6;
     border-radius: 6px;
     padding: 2px 10px;
-    font-size: 13px;
+    font-size: var(--font-base);
     white-space: nowrap;
   }
   .name {
@@ -93,7 +93,7 @@
     background: #fff8e6;
     border-radius: 6px;
     padding: 8px 12px;
-    font-size: 14px;
+    font-size: var(--font-large);
     box-shadow: 0 6px 16px rgb(0 0 0 / 0.12);
   }
   .sql + .sql {
@@ -102,14 +102,14 @@
     border-top: 1px dashed #e0b860;
   }
   .label {
-    font-size: 11px;
+    font-size: var(--font-small);
     font-weight: 600;
     letter-spacing: 0.05em;
     color: #8a6d1f;
   }
   pre {
     white-space: pre-wrap;
-    font-size: 12px;
+    font-size: var(--font-small);
     margin: 2px 0 0;
   }
   .error {

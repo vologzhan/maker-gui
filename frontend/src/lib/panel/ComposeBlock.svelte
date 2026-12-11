@@ -76,11 +76,11 @@
 <style>
   .compose {
     margin: 8px 0 12px;
-    font-size: 14px;
+    font-size: var(--font-large);
   }
   pre {
     white-space: pre-wrap;
-    font-size: 12px;
+    font-size: var(--font-small);
   }
   .error {
     color: var(--danger);

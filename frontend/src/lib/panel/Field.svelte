@@ -2,6 +2,7 @@
   import { untrack } from 'svelte'
   import { adoptIncoming, autosave, commitPolicy, type FieldKind } from '../autosave'
   import { reportSaveError } from '../actions'
+  import Select from '../ui/Select.svelte'
 
   type Value = string | boolean
 
@@ -84,15 +85,7 @@
       onchange={(e) => commit(e.currentTarget.checked, 'change')}
     />
   {:else if kind === 'select'}
-    <select {disabled} aria-label={label} value={local} onchange={(e) => commit(e.currentTarget.value, 'change')}>
-      {#if !options.includes(local as string)}
-        <!-- значения нет среди вариантов (пусто у черновика): select пуст, выбрать его нельзя -->
-        <option value={local} disabled hidden></option>
-      {/if}
-      {#each options as option (option)}
-        <option value={option}>{optionLabel(option)}</option>
-      {/each}
-    </select>
+    <Select {label} {options} {optionLabel} {disabled} missing={needsValue} value={local as string} onchange={(v) => commit(v, 'change')} />
   {:else}
     <input
       type="text"
@@ -123,18 +116,17 @@
     flex-direction: column;
     gap: 4px;
     margin-bottom: var(--field-gap, 12px);
-    font-size: 13px;
+    font-size: var(--font-base);
   }
   .title {
     color: var(--label);
   }
   .required {
     margin-left: 6px;
-    font-size: 11px;
+    font-size: var(--font-small);
     color: var(--warn, #b26a00);
   }
-  input[type='text'],
-  select {
+  input[type='text'] {
     max-width: 360px;
   }
   /* Чекбокс: обёртка той же высоты, что текстовое поле; сам чекбокс по центру и крупнее (TASK 12). */
@@ -150,7 +142,6 @@
     margin: 0;
   }
   .missing input[type='text'],
-  .missing select,
   .warned input[type='text'] {
     background: #fff4e0;
     border-color: var(--warn, #b26a00);
@@ -163,7 +154,7 @@
     color: var(--danger);
   }
   .warning {
-    font-size: 11px;
+    font-size: var(--font-small);
     color: var(--warn);
   }
 </style>
