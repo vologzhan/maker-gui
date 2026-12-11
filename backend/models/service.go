@@ -107,8 +107,7 @@ func NewService(root *Root, id uuid.UUID, name string) (*Service, error) {
 	if root.Fixed() {
 		return nil, forbidden("template set '%s' has a fixed service", root.Name())
 	}
-	name, err := OrDefaultName(name, DefaultServiceName, func(n string) error { return root.checkServiceNameFree(n, nil) })
-	if err != nil {
+	if err := root.checkServiceNameFree(name, nil); err != nil {
 		return nil, err
 	}
 
@@ -131,8 +130,7 @@ func (s *Service) Rename(name string) error {
 	if s.root.Fixed() {
 		return forbidden("service '%s' is fixed in template set '%s'", s.Name(), s.root.Name())
 	}
-	name, err := OrDefaultName(name, DefaultServiceName, func(n string) error { return s.root.checkServiceNameFree(n, s) })
-	if err != nil {
+	if err := s.root.checkServiceNameFree(name, s); err != nil {
 		return err
 	}
 

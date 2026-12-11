@@ -10,6 +10,12 @@
   --add: #2e7d32;
   --muted: #7a8294;
   --label: #4a5263;
+  /** Цвета HTTP-методов в списках endpoint (FAQ 28): читаемы на белом фоне. */
+  --method-get: #1d5fb8;
+  --method-post: #2e7d32;
+  --method-change: #b35c00;
+  --method-delete: #a12020;
+  --method-other: #4a5263;
   /** Общая ширина содержимого страницы: строки списков растянуты на неё (решение 2). */
   --content-width: 720px;
   font-family: system-ui, sans-serif;

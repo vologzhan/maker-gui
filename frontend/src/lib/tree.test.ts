@@ -23,10 +23,10 @@ function attribute(id: string, name: string): TreeAttribute {
 }
 
 function endpoint(id: string, name: string, request: TreeField[] = [], response: TreeField[] = []): TreeEndpoint {
-  return { default_name: false, id, name, method: 'Post', path: '/x', full_path: '/api/x/x', draft: false, missing: [], request, response }
+  return { id, name, method: 'Post', path: '/x', full_path: '/api/x/x', draft: false, missing: [], request, response }
 }
 
-const goService: TreeService = { default_name: false, has_migrations: true, migration: null,
+const goService: TreeService = { has_migrations: true, migration: null,
   id: 'go-id',
   name: 'shop',
   template: 'go',
@@ -34,11 +34,11 @@ const goService: TreeService = { default_name: false, has_migrations: true, migr
   has_controllers: true,
   has_fields: false,
   fixed: false,
-  entities: [{ default_name: false, id: 'ent', name: 'product', attributes: [attribute('col', 'title')], m2m: false, relations: [] }],
+  entities: [{ id: 'ent', name: 'product', attributes: [attribute('col', 'title')], m2m: false, relations: [] }],
   controllers: [],
 }
 
-const makerService: TreeService = { default_name: false, has_migrations: false, migration: null,
+const makerService: TreeService = { has_migrations: false, migration: null,
   id: 'maker-id',
   name: 'maker-gui',
   template: 'maker',
@@ -48,7 +48,7 @@ const makerService: TreeService = { default_name: false, has_migrations: false, 
   fixed: true,
   entities: [],
   controllers: [
-    { default_name: false,
+    { 
       id: 'ctl',
       name: 'field',
       path: '/api/field',

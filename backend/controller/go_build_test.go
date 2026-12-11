@@ -51,7 +51,7 @@ func TestGoServiceBuilds(t *testing.T) {
 	}
 
 	// связка m2m: маркер и связующие колонки собираются
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "", "link_tables": []string{"product", "order_item"}})
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "product_order_item", "link_tables": []string{"product", "order_item"}})
 	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/repository/di.go")), "\tdb.RegisterModel((*entity.ProductOrderItem)(nil))\n")
 	// выключенный PK связки: составной ключ из связующих
 	pkId := attributeNamed(a, "product_order_item", "id")["id"].(string)
@@ -62,7 +62,7 @@ func TestGoServiceBuilds(t *testing.T) {
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": tagId, "name": "tag"})
 	a.ok("POST", "/api/attribute/entity/"+tagId, map[string]any{"id": uuid.New().String(), "name_db": "parent_id", "type": "fk", "fk_table": "tag"})
 	a.ok("POST", "/api/attribute/entity/"+tagId, map[string]any{"id": uuid.New().String(), "name_db": "product_id", "type": "fk", "fk_table": "product", "unique": true})
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "", "link_tables": []string{"order_item", "tag"}})
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "order_item_tag", "link_tables": []string{"order_item", "tag"}})
 	entityDir := filepath.Join(dir, "shop/entity")
 	// gofmt выравнивает поля: сравнение с одним пробелом
 	model := func(name string) string {
@@ -182,7 +182,7 @@ func TestGoDiRegistersLinkTables(t *testing.T) {
 	require.NotContains(t, plain, "shop/entity")
 
 	linkId := uuid.New().String()
-	a.ok("POST", "/api/entity/service/"+sid, map[string]any{"id": linkId, "name": "", "link_tables": []string{"post", "tag"}})
+	a.ok("POST", "/api/entity/service/"+sid, map[string]any{"id": linkId, "name": "post_tag", "link_tables": []string{"post", "tag"}})
 	src := readFile(t, di)
 	assert.Contains(t, src, "\t\"shop/entity\"\n")
 	assert.Contains(t, src, "\t)\n\n\tdb.RegisterModel((*entity.PostTag)(nil))\n\n\treturn &Repositories{")

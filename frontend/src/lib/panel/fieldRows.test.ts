@@ -50,13 +50,13 @@ describe('createFieldBody', () => {
 
 describe('endpointDtoNames', () => {
   const data: TreeGet = {
-    templates: [], field_types: [], column_types: [], services: [{ default_name: false, has_migrations: false, migration: null,
+    templates: [], field_types: [], column_types: [], services: [{ has_migrations: false, migration: null,
       id: 'svc', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
       has_fields: true, fixed: true, entities: [],
-      controllers: [{ default_name: false,
+      controllers: [{ 
         id: 'ctl', name: 'item', path: '/api/item',
         dtos: [{ default_name: false, id: 'd1', name: 'ItemDto', fields: [] }],
-        endpoints: [{ default_name: false, id: 'ep', name: 'list', method: 'Get', path: '', full_path: '', draft: false, missing: [], request: [], response: [] }],
+        endpoints: [{ id: 'ep', name: 'list', method: 'Get', path: '', full_path: '', draft: false, missing: [], request: [], response: [] }],
       }],
     }],
   }

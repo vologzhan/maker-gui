@@ -25,7 +25,7 @@ func TestFieldsAndDtosForgottenWithParents(t *testing.T) {
 
 	svc, err := models.NewService(root, uuid.New(), "shop")
 	require.NoError(t, err)
-	ctl, err := models.NewController(svc, uuid.New(), "item")
+	ctl, err := models.NewController(svc, uuid.New(), "item", "")
 	require.NoError(t, err)
 	ep, err := models.NewEndpoint(ctl, uuid.New(), "get", "GET", "/:id")
 	require.NoError(t, err)

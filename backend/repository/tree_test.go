@@ -116,7 +116,7 @@ func makerShop(t *testing.T) (string, *Repository, *models.Service, *models.Cont
 	require.NoError(t, err)
 	svc, err := models.NewService(root, uuid.New(), "shop")
 	require.NoError(t, err)
-	ctl, err := models.NewController(svc, uuid.New(), "item")
+	ctl, err := models.NewController(svc, uuid.New(), "item", "")
 	require.NoError(t, err)
 	require.NoError(t, svc.Flush())
 	mustTree(t, rep)
@@ -133,7 +133,7 @@ func TestEndpointAndFieldDrafts(t *testing.T) {
 
 	eps := mustTree(t, rep).Services[0].Controllers[0].Endpoints
 	require.Len(t, eps, 1)
-	assert.Equal(t, &EndpointNode{epId, models.EndpointValues{Name: "get", Path: "/:id"}, "/api/item/:id", true, []string{"method"}, false, []*FieldNode{}, []*FieldNode{}}, eps[0])
+	assert.Equal(t, &EndpointNode{epId, models.EndpointValues{Name: "get", Path: "/:id"}, "/api/item/:id", true, []string{"method"}, []*FieldNode{}, []*FieldNode{}}, eps[0])
 
 	e, err = rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get", Method: "GET", Path: "/:id"})
 	require.NoError(t, err)

@@ -1,6 +1,7 @@
 package controller_test
 
 import (
+	"net/http"
 	"path/filepath"
 	"testing"
 
@@ -20,65 +21,45 @@ func byName(t *testing.T, nodes []map[string]any, key, name string) map[string]a
 	return nil
 }
 
-// Пустое имя таблицы — свободное имя по умолчанию; отметка переживает
-// переименование сервиса и перечитывание, снимается непустым именем.
-func TestEntityDefaultName(t *testing.T) {
+// Имя сервиса, таблицы (и связки m2m), контроллера и endpoint обязательно (FAQ 18, 19):
+// пустое в create и update — 400, узел не создаётся и не переименовывается.
+func TestNameRequired(t *testing.T) {
 	a := newAPI(t, t.TempDir())
 
 	serviceId := uuid.New().String()
 	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop", "template": "go"})
-	firstId := uuid.New().String()
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": firstId, "name": ""})
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": ""})
+	entityId, ctlId, epId := uuid.New().String(), uuid.New().String(), uuid.New().String()
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "user"})
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "tag"})
+	a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "user"})
+	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": epId, "name": "get", "method": "GET", "path": "/:id"})
 
-	entities := entitiesOf(a, serviceId)
-	assert.Equal(t, []any{"new_table", "new_table_1"}, names(entities, "name"))
-	assert.Equal(t, []any{true, true}, names(entities, "default_name"))
+	for _, req := range []struct {
+		method, path string
+		body         map[string]any
+	}{
+		{"POST", "/api/service", map[string]any{"id": uuid.New().String(), "name": "", "template": "go"}},
+		{"PUT", "/api/service/" + serviceId, map[string]any{"name": ""}},
+		{"POST", "/api/entity/service/" + serviceId, map[string]any{"id": uuid.New().String(), "name": ""}},
+		{"POST", "/api/entity/service/" + serviceId, map[string]any{"id": uuid.New().String(), "name": "", "link_tables": []string{"user", "tag"}}},
+		{"PUT", "/api/entity/" + entityId, map[string]any{"name": ""}},
+		{"POST", "/api/controller/service/" + serviceId, map[string]any{"id": uuid.New().String(), "name": "", "path": "/api/item"}},
+		{"PUT", "/api/controller/" + ctlId, map[string]any{"name": "", "path": "/api/user"}},
+		{"POST", "/api/endpoint/controller/" + ctlId, map[string]any{"id": uuid.New().String(), "name": "", "method": "GET", "path": "/"}},
+		{"PUT", "/api/endpoint/" + epId, map[string]any{"name": "", "method": "GET", "path": "/:id"}},
+	} {
+		code, out := a.do(req.method, req.path, req.body)
+		assert.Equal(t, http.StatusBadRequest, code, "%s %s %v: %v", req.method, req.path, req.body, out)
+	}
 
-	a.ok("PUT", "/api/service/"+serviceId, map[string]any{"name": "market"})
-	assert.Equal(t, []any{true, true}, names(entitiesOf(a, serviceId), "default_name"))
-
-	a.ok("PUT", "/api/entity/"+firstId, map[string]any{"name": "users"})
-	entities = entitiesOf(a, serviceId)
-	assert.Equal(t, false, byName(t, entities, "name", "users")["default_name"])
-	assert.Equal(t, true, byName(t, entities, "name", "new_table_1")["default_name"])
-
-	a.ok("POST", "/api/service/reload", nil)
-	sid := services(a)[0]["id"].(string)
-	assert.NotEqual(t, serviceId, sid, "перечитывание меняет id")
-	entities = entitiesOf(a, sid)
-	assert.Equal(t, false, byName(t, entities, "name", "users")["default_name"])
-	assert.Equal(t, true, byName(t, entities, "name", "new_table_1")["default_name"])
+	assert.Equal(t, []any{"shop"}, names(services(a), "name"))
+	assert.ElementsMatch(t, []any{"user", "tag"}, names(entitiesOf(a, serviceId), "name"))
+	assert.Equal(t, []any{"user"}, names(controllersOf(a, serviceId), "name"))
+	assert.Equal(t, []any{"get"}, names(list(controllerNode(a, ctlId)["endpoints"]), "name"))
 }
 
-// Сервис по умолчанию — new-service, new-service-1 (kebab, FAQ 29).
-func TestServiceDefaultName(t *testing.T) {
-	a := newAPI(t, t.TempDir())
-
-	firstId := uuid.New().String()
-	a.ok("POST", "/api/service", map[string]any{"id": firstId, "name": "", "template": "go"})
-	a.ok("POST", "/api/service", map[string]any{"id": uuid.New().String(), "name": "", "template": "go"})
-
-	list := services(a)
-	assert.Equal(t, []any{"new-service", "new-service-1"}, names(list, "name"))
-	assert.Equal(t, []any{true, true}, names(list, "default_name"))
-
-	// пустое имя у узла с именем по умолчанию — имя не меняется
-	a.ok("PUT", "/api/service/"+firstId, map[string]any{"name": ""})
-	assert.Equal(t, "new-service", serviceNode(a, firstId)["name"])
-
-	a.ok("PUT", "/api/service/"+firstId, map[string]any{"name": "shop"})
-	assert.Equal(t, false, serviceNode(a, firstId)["default_name"])
-
-	// очищенное имя — снова имя по умолчанию
-	a.ok("PUT", "/api/service/"+firstId, map[string]any{"name": ""})
-	node := serviceNode(a, firstId)
-	assert.Equal(t, "new-service", node["name"])
-	assert.Equal(t, true, node["default_name"])
-}
-
-// Имена по умолчанию остальных узлов: колонка (и черновик), контроллер, endpoint
-// (и черновик), DTO-тип, поле (и черновик) — с учётом занятых имён и черновиков.
+// Имена по умолчанию: колонка (и черновик), DTO-тип, поле (и черновик) — с учётом
+// занятых имён и черновиков.
 func TestNodesDefaultName(t *testing.T) {
 	a := newAPI(t, t.TempDir())
 
@@ -94,21 +75,10 @@ func TestNodesDefaultName(t *testing.T) {
 	assert.Equal(t, []any{"id", "new_column", "new_column_1"}, names(attrs, "name_db"))
 	assert.Equal(t, []any{false, true, true}, names(attrs, "default_name"))
 
-	ctlPath := "/api/controller/service/" + serviceId
 	ctlId := uuid.New().String()
-	a.ok("POST", ctlPath, map[string]any{"id": ctlId, "name": ""})
-	a.ok("POST", ctlPath, map[string]any{"id": uuid.New().String(), "name": ""})
-	ctls := controllersOf(a, serviceId)
-	assert.Equal(t, []any{"new_controller", "new_controller_1"}, names(ctls, "name"))
-	assert.Equal(t, []any{true, true}, names(ctls, "default_name"))
-
-	epPath := "/api/endpoint/controller/" + ctlId
+	a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "user"})
 	epId := uuid.New().String()
-	a.ok("POST", epPath, map[string]any{"id": epId, "name": "", "method": "GET"})
-	a.ok("POST", epPath, map[string]any{"id": uuid.New().String(), "name": ""})
-	eps := list(controllerNode(a, ctlId)["endpoints"])
-	assert.Equal(t, []any{"new_endpoint", "new_endpoint_1"}, names(eps, "name"))
-	assert.Equal(t, []any{true, true}, names(eps, "default_name"))
+	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": epId, "name": "list", "method": "GET", "path": "/items"})
 
 	dtoPath := "/api/dto/controller/" + ctlId
 	dtoId := uuid.New().String()
@@ -134,12 +104,8 @@ func TestNodesDefaultName(t *testing.T) {
 	attrs = list(entitiesOf(a, sid)[0]["attributes"])
 	assert.Equal(t, []any{"id", "new_column"}, names(attrs, "name_db"))
 	assert.Equal(t, []any{false, true}, names(attrs, "default_name"))
-	ctls = controllersOf(a, sid)
-	assert.Equal(t, []any{true, true}, names(ctls, "default_name"))
-	ctl := byName(t, ctls, "name", "new_controller")
-	eps = list(ctl["endpoints"])
-	assert.Equal(t, []any{"new_endpoint"}, names(eps, "name"))
-	assert.Equal(t, []any{true}, names(eps, "default_name"))
+	ctl := byName(t, controllersOf(a, sid), "name", "user")
+	eps := list(ctl["endpoints"])
 	response = list(eps[0]["response"])
 	assert.Equal(t, []any{"new_field"}, names(response, "name"))
 	assert.Equal(t, []any{true}, names(response, "default_name"))

@@ -4,14 +4,14 @@ import { buildTree, flatten, type TreeNode } from './tree'
 import { navigate, visibleNodes } from './keys'
 
 function service(): TreeService {
-  return { default_name: false, has_migrations: false, migration: null,
+  return { has_migrations: false, migration: null,
     id: 's', name: 'svc', template: 'maker', has_entities: false, has_controllers: true,
     has_fields: false, fixed: true, entities: [],
     controllers: [
-      { default_name: false, id: 'c1', name: 'a', path: '/a', dtos: [], endpoints: [
-        { default_name: false, id: 'e1', name: 'one', method: 'Get', path: '/', full_path: '/a', draft: false, missing: [], request: [], response: [] },
+      { id: 'c1', name: 'a', path: '/a', dtos: [], endpoints: [
+        { id: 'e1', name: 'one', method: 'Get', path: '/', full_path: '/a', draft: false, missing: [], request: [], response: [] },
       ] },
-      { default_name: false, id: 'c2', name: 'b', path: '/b', dtos: [], endpoints: [] },
+      { id: 'c2', name: 'b', path: '/b', dtos: [], endpoints: [] },
     ],
   }
 }

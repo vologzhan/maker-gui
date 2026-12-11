@@ -1,8 +1,6 @@
 <script lang="ts">
   import ListAdd from './ListAdd.svelte'
-  import { m2mCreateAction, panelCreate, runCreate } from '../actions'
-  import AddButton from '../AddButton.svelte'
-  import { M2M_ADD_TEXT } from '../labels'
+  import { m2mCreateAction, panelCreate } from '../actions'
   import type { TreeNode } from '../tree'
   import ChildList from './ChildList.svelte'
   import CreateButton from './CreateButton.svelte'
@@ -25,7 +23,7 @@
   {#if create || m2m}
     <ListAdd>
       <CreateButton action={create} />
-      {#if m2m}<AddButton kind="entity" text={M2M_ADD_TEXT} onclick={() => runCreate(m2m)} />{/if}
+      <CreateButton action={m2m} />
     </ListAdd>
   {/if}
 </div>

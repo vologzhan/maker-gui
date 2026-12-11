@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   attrUpdate: vi.fn(),
   ctlUpdate: vi.fn(),
   entCreate: vi.fn(),
+  epCreate: vi.fn(),
+  ctlCreate: vi.fn(),
+  svcCreate: vi.fn(),
 }))
 
 vi.mock('../api/controller/tree', () => ({ tree: { get: mocks.get } }))
@@ -15,24 +18,30 @@ vi.mock('../api/controller/attribute', () => ({
   attribute: { create: mocks.attrCreate, update: mocks.attrUpdate, delete: vi.fn() },
 }))
 vi.mock('../api/controller/endpoint', () => ({
-  endpoint: { create: vi.fn(), update: mocks.epUpdate, delete: vi.fn() },
+  endpoint: { create: mocks.epCreate, update: mocks.epUpdate, delete: vi.fn() },
 }))
 vi.mock('../api/controller/entity', () => ({
   entity: { create: mocks.entCreate, update: vi.fn(), delete: vi.fn() },
 }))
+vi.mock('../api/controller/service', () => ({
+  service: { create: mocks.svcCreate, update: vi.fn(), delete: vi.fn() },
+}))
 vi.mock('../api/controller/controller', () => ({
-  controller: { create: vi.fn(), update: mocks.ctlUpdate, delete: vi.fn() },
+  controller: { create: mocks.ctlCreate, update: mocks.ctlUpdate, delete: vi.fn() },
 }))
 
 import { buildTree, flatten, type TreeNode } from './tree'
-import { confirmM2m, createM2m, m2mCreateAction, menuItems, panelCreate, renameNode, runCreate, serviceMenuItems, type MenuItem } from './actions'
-import { linkTableOptions, m2mDialog } from './m2mDialog.svelte'
-import { endpoint } from '../api/controller/endpoint'
+import { m2mCreateAction, menuItems, panelCreate, renameNode, openServiceDialog, runCreate, submitCreate, type CreateAction } from './actions'
+import { createDialog } from './createDialog.svelte'
+import { emptyValues, type CreateValues } from './createDialog'
+import { HttpError } from '../api/http'
+import { toasts } from './toasts.svelte'
+import { treeStore } from './state.svelte'
 
-const goService: TreeService = { default_name: false, has_migrations: true, migration: null,
+const goService: TreeService = { has_migrations: true, migration: null,
   id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false,
   has_fields: false, fixed: false,
-  entities: [{ default_name: false,
+  entities: [{ 
     id: 'ent', name: 'product', m2m: false, relations: [],
     attributes: [{ default_name: false,
       id: 'col', name_db: 'column', type: 'text', length: 0, error: '', default: '', fk_table: '', fk_column: '', fk_type: '',
@@ -42,12 +51,12 @@ const goService: TreeService = { default_name: false, has_migrations: true, migr
   controllers: [],
 }
 
-const makerService: TreeService = { default_name: false, has_migrations: false, migration: null,
+const makerService: TreeService = { has_migrations: false, migration: null,
   id: 'mk', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
   has_fields: true, fixed: true, entities: [],
-  controllers: [{ default_name: false,
+  controllers: [{ 
     id: 'ctl', name: 'field', path: '/api/field', dtos: [{ default_name: false, id: 'dto', name: 'FieldItem', fields: [] }],
-    endpoints: [{ default_name: false,
+    endpoints: [{ 
       id: 'ep', name: 'create', method: 'Post', path: '/create', full_path: '/api/field/create',
       draft: false, missing: [], request: [], response: [],
     }],
@@ -70,42 +79,41 @@ beforeEach(() => {
   mocks.ctlUpdate.mockResolvedValue({})
   mocks.entCreate.mockResolvedValue({})
   mocks.epUpdate.mockResolvedValue({})
+  mocks.epCreate.mockResolvedValue({})
+  mocks.ctlCreate.mockResolvedValue({})
+  createDialog.request = null
+  toasts.splice(0)
 })
 
-describe('serviceMenuItems (кнопка «+ Сервис», FAQ 3, 15)', () => {
-  it('один шаблон — всё равно один пункт создания сервиса', () => {
-    expect(serviceMenuItems(['go'])).toEqual([{ label: 'Добавить сервис: go', op: 'createService', template: 'go' }])
-  })
-
-  it('по пункту на каждый шаблон', () => {
-    expect(serviceMenuItems(['go', 'other']).map((i) => i.op)).toEqual(['createService', 'createService'])
-  })
-
-  it('без шаблонов пунктов нет', () => {
-    expect(serviceMenuItems([])).toEqual([])
+describe('openServiceDialog («+ Сервис», №20)', () => {
+  it('открывает окно сервиса с шаблонами дерева, без запроса к API', async () => {
+    await treeStore.reload()
+    openServiceDialog()
+    expect(createDialog.request).toEqual({ kind: 'service', templates: treeStore.templates })
+    expect(mocks.svcCreate).not.toHaveBeenCalled()
   })
 })
 
 describe('menuItems', () => {
-  it('раздел таблиц: пункт «Добавить таблицу m2m» создаёт таблицу-связку (FAQ 56)', () => {
+  it('раздел таблиц: пункт «Добавить таблицу many-to-many» создаёт таблицу-связку (FAQ 56)', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
     expect(menuItems(section)).toEqual([
-      expect.objectContaining({ label: 'Добавить таблицу', kind: 'entity' }),
-      expect.objectContaining({ label: 'Добавить таблицу m2m', op: 'create', kind: 'entity', m2m: true }),
+      expect.objectContaining({ label: 'Добавить таблицу', request: { kind: 'entity', anchor: section } }),
+      expect.objectContaining({ label: 'Добавить таблицу many-to-many', op: 'create', request: { kind: 'm2m', anchor: section } }),
     ])
   })
 
   it('раздел контроллеров: пункт «Добавить контроллер» (TASK 16, FAQ 8)', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'controllers')
     if (!section) throw new Error('нет раздела контроллеров')
-    expect(menuItems(section)).toEqual([expect.objectContaining({ label: 'Добавить контроллер', kind: 'controller' })])
+    expect(menuItems(section)).toEqual([expect.objectContaining({ label: 'Добавить контроллер', request: { kind: 'controller', anchor: section } })])
   })
 
   it('раздел контроллеров: плюс «Добавить контроллер» (TASK 15, FAQ 13)', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'controllers')
     if (!section) throw new Error('нет раздела контроллеров')
-    expect(panelCreate(section)).toEqual(expect.objectContaining({ label: 'Добавить контроллер', kind: 'controller' }))
+    expect(panelCreate(section)).toEqual(expect.objectContaining({ label: 'Добавить контроллер', request: { kind: 'controller', anchor: section } }))
   })
 
   it('endpoint — только «Переименовать» и «Удалить» (FAQ 9)', () => {
@@ -116,7 +124,7 @@ describe('menuItems', () => {
   it('контроллер — пункт «Добавить endpoint» и только он (FAQ 9)', () => {
     const ctl = find(buildTree(data), 'field')
     const creates = menuItems(ctl).filter((i) => i.op === 'create')
-    expect(creates).toEqual([expect.objectContaining({ kind: 'endpoint' })])
+    expect(creates).toEqual([expect.objectContaining({ request: { kind: 'endpoint', anchor: ctl } })])
   })
 
   it('фиксированный сервис maker — меню пустое', () => {
@@ -135,16 +143,18 @@ describe('panelCreate (правая панель, FAQ 5, 13)', () => {
   it('контроллер — создание endpoint с якорем-контроллером, подпись «Endpoint»', () => {
     const ctl = find(buildTree(data), 'field')
     const create = panelCreate(ctl)
-    expect(create).toEqual(expect.objectContaining({ op: 'create', kind: 'endpoint', label: 'Добавить endpoint' }))
-    expect(create?.anchor).toBe(ctl)
+    expect(create).toEqual(expect.objectContaining({ op: 'create', label: 'Добавить endpoint' }))
+    expect(create?.request.kind).toBe('endpoint')
+    expect(create?.request).toHaveProperty('anchor', ctl)
   })
 
   it('раздел таблиц — создание таблицы с якорем-разделом, подпись «Добавить таблицу»', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
     const create = panelCreate(section)
-    expect(create).toEqual(expect.objectContaining({ kind: 'entity', label: 'Добавить таблицу' }))
-    expect(create?.anchor).toBe(section)
+    expect(create).toEqual(expect.objectContaining({ label: 'Добавить таблицу' }))
+    expect(create?.request.kind).toBe('entity')
+    expect(create?.request).toHaveProperty('anchor', section)
   })
 
   it('узел без создания в панели (таблица) — ничего', () => {
@@ -152,44 +162,92 @@ describe('panelCreate (правая панель, FAQ 5, 13)', () => {
   })
 })
 
-describe('создание без имени (FAQ 4)', () => {
-  it('таблица уходит с пустым именем — подбор имени делает бэкенд', async () => {
-    const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
-    if (!section) throw new Error('нет раздела таблиц')
-    await runCreate({ label: 'Добавить таблицу', op: 'create', kind: 'entity', anchor: section })
-    expect(mocks.entCreate).toHaveBeenCalledWith(expect.objectContaining({ service_id: 'go', name: '', link_tables: [] }))
-  })
-})
-
-describe('создание связки m2m (FAQ 57)', () => {
-  function section(): TreeNode {
-    const node = flatten(buildTree(data)).find((n) => n.kind === 'entities')
-    if (!node) throw new Error('нет раздела таблиц')
+describe('окно создания (TASK 3, №5, №7)', () => {
+  function section(kind: 'entities' | 'controllers'): TreeNode {
+    const node = flatten(treeStore.roots).find((n) => n.kind === kind)
+    if (!node) throw new Error(`нет раздела ${kind}`)
     return node
   }
 
-  it('«many-to-many» открывает выбор таблиц и ничего не создаёт', async () => {
-    m2mDialog.anchor = null
-    await runCreate(m2mCreateAction(section()))
-    expect((m2mDialog.anchor as TreeNode | null)?.kind).toBe('entities')
+  function values(change: Partial<CreateValues>): CreateValues {
+    return { ...emptyValues(), ...change }
+  }
+
+  beforeEach(async () => {
+    await treeStore.reload()
+  })
+
+  it('«Добавить контроллер» открывает окно с запросом controller и якорем-разделом, без запроса к API', async () => {
+    const ctlData: TreeGet = { ...data, services: [{ ...goService, has_controllers: true }] }
+    const ctlSection = flatten(buildTree(ctlData)).find((n) => n.kind === 'controllers')
+    if (!ctlSection) throw new Error('нет раздела контроллеров')
+    const item = menuItems(ctlSection)[0] as CreateAction
+    await runCreate(item)
+    expect(createDialog.request).toEqual({ kind: 'controller', anchor: ctlSection })
+    expect(mocks.ctlCreate).not.toHaveBeenCalled()
+  })
+
+  it('«many-to-many» открывает окно связки и ничего не создаёт', async () => {
+    await runCreate(m2mCreateAction(section('entities')))
+    expect(createDialog.request?.kind).toBe('m2m')
     expect(mocks.entCreate).not.toHaveBeenCalled()
-    m2mDialog.anchor = null
   })
 
-  it('связка создаётся одним запросом с двумя таблицами, имя подбирает бэкенд', async () => {
-    await createM2m(section(), ['product', 'product'])
-    expect(mocks.entCreate).toHaveBeenCalledWith(expect.objectContaining({ service_id: 'go', name: '', link_tables: ['product', 'product'] }))
+  it('«Создать» endpoint: один запрос с введёнными полями, окно закрыто, выбран созданный endpoint', async () => {
+    const ctl = find(treeStore.roots, 'field')
+    createDialog.request = { kind: 'endpoint', anchor: ctl }
+    mocks.epCreate.mockImplementation(async (body: { id: string }) => {
+      const ep = { ...makerService.controllers[0].endpoints[0], id: body.id, name: 'list' }
+      const ctlWithNew = { ...makerService.controllers[0], endpoints: [...makerService.controllers[0].endpoints, ep] }
+      mocks.get.mockResolvedValue({ ...data, services: [goService, { ...makerService, controllers: [ctlWithNew] }] })
+      return {}
+    })
+    await submitCreate({ kind: 'endpoint', anchor: ctl }, values({ name: 'list', method: 'POST', path: '/list' }))
+    const body = mocks.epCreate.mock.calls[0][0]
+    expect(body).toEqual({ controller_id: 'ctl', id: expect.any(String), name: 'list', method: 'POST', path: '/list' })
+    expect(createDialog.request).toBeNull()
+    expect(treeStore.selected?.key).toBe(`endpoint:${body.id}`)
+    expect(treeStore.isExpanded(ctl)).toBe(true)
   })
 
-  it('«Создать» закрывает диалог и создаёт связку в разделе, который был в диалоге (не пустой сервис → 405)', async () => {
-    m2mDialog.anchor = section()
-    await confirmM2m(['product', 'product'])
-    expect(m2mDialog.anchor).toBeNull()
-    expect(mocks.entCreate).toHaveBeenCalledWith(expect.objectContaining({ service_id: 'go', link_tables: ['product', 'product'] }))
+  it('«Создать» сервис: запрос с именем и шаблоном, выбран созданный сервис', async () => {
+    createDialog.request = { kind: 'service', templates: ['go'] }
+    mocks.svcCreate.mockImplementation(async (body: { id: string }) => {
+      mocks.get.mockResolvedValue({ ...data, services: [goService, { ...makerService, id: body.id, name: 'shop' }] })
+      return {}
+    })
+    await submitCreate({ kind: 'service', templates: ['go'] }, values({ name: 'shop', template: 'go' }))
+    const body = mocks.svcCreate.mock.calls[0][0]
+    expect(body).toEqual({ id: expect.any(String), name: 'shop', template: 'go' })
+    expect(createDialog.request).toBeNull()
+    expect(treeStore.selected?.key).toBe(`service:${body.id}`)
   })
 
-  it('в выборе — записанные таблицы раздела', () => {
-    expect(linkTableOptions(section())).toEqual(['product'])
+  it('«Создать» контроллер шлёт имя и путь', async () => {
+    const ctlData: TreeGet = { ...data, services: [{ ...goService, has_controllers: true }] }
+    const ctlSection = flatten(buildTree(ctlData)).find((n) => n.kind === 'controllers')
+    if (!ctlSection) throw new Error('нет раздела контроллеров')
+    await submitCreate({ kind: 'controller', anchor: ctlSection }, values({ name: 'user', path: '/api/user' }))
+    expect(mocks.ctlCreate).toHaveBeenCalledWith({ service_id: 'go', id: expect.any(String), name: 'user', path: '/api/user' })
+  })
+
+  it('таблица уходит с введённым именем, без таблиц связки', async () => {
+    await submitCreate({ kind: 'entity', anchor: section('entities') }, values({ name: 'order' }))
+    expect(mocks.entCreate).toHaveBeenCalledWith({ service_id: 'go', id: expect.any(String), name: 'order', link_tables: [] })
+  })
+
+  it('связка m2m — одним запросом с именем и двумя таблицами', async () => {
+    await submitCreate({ kind: 'm2m', anchor: section('entities') }, values({ name: 'pp', links: ['product', 'product'] }))
+    expect(mocks.entCreate).toHaveBeenCalledWith(expect.objectContaining({ service_id: 'go', name: 'pp', link_tables: ['product', 'product'] }))
+  })
+
+  it('ошибка бэкенда (409): уходит вызывающему, окно открыто, тоста нет (№7)', async () => {
+    const request = { kind: 'entity' as const, anchor: section('entities') }
+    createDialog.request = request
+    mocks.entCreate.mockRejectedValue(new HttpError('name taken', 409))
+    await expect(submitCreate(request, values({ name: 'product' }))).rejects.toThrow('name taken')
+    expect(createDialog.request).toBe(request)
+    expect(toasts).toHaveLength(0)
   })
 })
 
@@ -217,20 +275,20 @@ describe('подписи меню сервиса и раздела таблиц 
   it('раздел таблиц: пункт «Добавить таблицу» (FAQ 8)', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
-    expect(menuItems(section)[0]).toEqual(expect.objectContaining({ label: 'Добавить таблицу', kind: 'entity' }))
+    expect(menuItems(section)[0]).toEqual(expect.objectContaining({ label: 'Добавить таблицу', request: { kind: 'entity', anchor: section } }))
   })
 
   it('контроллер: пункт «Добавить endpoint»', () => {
     const ctl = find(buildTree(data), 'field')
-    expect(menuItems(ctl)).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Добавить endpoint', kind: 'endpoint' })]))
+    expect(menuItems(ctl)).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Добавить endpoint', request: { kind: 'endpoint', anchor: ctl } })]))
   })
 })
 
 describe('m2mCreateAction (FAQ 28)', () => {
   it('«many-to-many» в разделе таблиц — пункт создания связки (m2m: true)', () => {
-    const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [{ default_name: false, has_migrations: false, migration: null, id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [], entities: [] } as unknown as TreeService] }))
+    const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [{ has_migrations: false, migration: null, id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [], entities: [] } as unknown as TreeService] }))
       .find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
-    expect(m2mCreateAction(section)).toMatchObject({ op: 'create', kind: 'entity', m2m: true, anchor: section })
+    expect(m2mCreateAction(section)).toMatchObject({ op: 'create', request: { kind: 'm2m', anchor: section } })
   })
 })

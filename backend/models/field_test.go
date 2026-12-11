@@ -31,7 +31,7 @@ func newShop(t *testing.T) (dir string, svc *models.Service, ctl *models.Control
 	dir = t.TempDir()
 	svc, err := models.NewService(newMakerRoot(t, dir), uuid.New(), "shop")
 	require.NoError(t, err)
-	ctl, err = models.NewController(svc, uuid.New(), "item")
+	ctl, err = models.NewController(svc, uuid.New(), "item", "")
 	require.NoError(t, err)
 	return dir, svc, ctl
 }

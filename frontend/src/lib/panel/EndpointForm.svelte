@@ -1,5 +1,4 @@
 <script lang="ts">
-  import NameField from './NameField.svelte'
   import ListAdd from './ListAdd.svelte'
   import type { TreeEndpoint } from '../../api/response/tree'
   import { endpoint } from '../../api/controller/endpoint'
@@ -13,11 +12,9 @@
   import { addField } from './create'
   import { ancestor, endpointDtoNames, hasFieldsOf } from './fieldRows'
   import type { TreeController } from '../../api/response/tree'
-  import { endpointUpdate, httpMethod } from './requests'
+  import { endpointUpdate, httpMethod, HTTP_METHODS } from './requests'
 
   let { node }: { node: TreeNode } = $props()
-
-  const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
   const d = $derived(node.data as TreeEndpoint)
   const withFields = $derived(hasFieldsOf(node))
@@ -28,17 +25,18 @@
 
 <div>
   <PageHeader {node} />
-  <NameField
-    name={d.name}
-    defaultName={d.default_name}
+  <Field
+    label="Имя"
+    value={d.name}
+    required
     missing={node.missing.includes('name')}
-    onsave={(name) => saveForm(() => endpoint.update(endpointUpdate(d, { name })))}
+    onsave={(name) => saveForm(() => endpoint.update(endpointUpdate(d, { name: name as string })))}
   />
   <div class="field-row route">
     <Field
       label="Метод"
       kind="select"
-      options={METHODS}
+      options={HTTP_METHODS}
       value={httpMethod(d.method)}
       missing={node.missing.includes('method')}
       onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { method: v as string })))}
@@ -46,13 +44,22 @@
     <div class="path-pair">
       <span class="title">Путь</span>
       <div class="pair">
-        <input type="text" disabled value={groupPath} aria-label="Путь группы" class="prefix" />
-        <Field
-          hideLabel
-          label="Путь"
-          value={d.path}
-          onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v as string })))}
+        <input
+          type="text"
+          disabled
+          value={groupPath}
+          aria-label="Путь группы"
+          class="prefix"
+          style:width={`calc(${groupPath.length}ch + 16px)`}
         />
+        <div class="suffix">
+          <Field
+            hideLabel
+            label="Путь"
+            value={d.path}
+            onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v as string })))}
+          />
+        </div>
       </div>
     </div>
   </div>
@@ -79,13 +86,26 @@
   .title {
     color: var(--label);
   }
+  /* Верх префикса и суффикса на одной линии; текст ошибки суффикса уходит вниз и строку не сдвигает. */
   .pair {
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
   }
+  /* Рамки заданы явно (без браузерного inset): префикс и суффикс — одна рамка без разделителя (FAQ 26). */
   .prefix {
     background: var(--badge);
     color: var(--muted);
+    border: 1px solid var(--border);
     border-right: none;
+  }
+  /* Суффикс без левой рамки: префикс и суффикс выглядят одним полем (FAQ 26). */
+  /* Без цвета рамки: цвет задаёт Field (ошибка, предупреждение, «не заполнено») — см. правило ниже (FAQ 26, ревью №5). */
+  .suffix :global(input[type='text']) {
+    border-style: solid;
+    border-width: 1px;
+    border-left: none;
+  }
+  .suffix :global(.field:not(.invalid):not(.warned):not(.missing) input[type='text']) {
+    border-color: var(--border);
   }
 </style>

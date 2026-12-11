@@ -1,5 +1,5 @@
 <script lang="ts">
-  import NameField from './NameField.svelte'
+  import Field from './Field.svelte'
   import type { TreeService } from '../../api/response/tree'
   import { service } from '../../api/controller/service'
   import { saveForm } from '../actions'
@@ -26,11 +26,12 @@
   <PageHeader {node}>
     {#snippet meta()}<span class="template">{data.template}</span>{/snippet}
   </PageHeader>
-  <NameField
-    name={data.name}
-    defaultName={data.default_name}
+  <Field
+    label="Имя"
+    value={data.name}
+    required
     disabled={fixed}
-    onsave={(name) => saveForm(() => service.update({ id: node.id, name }))}
+    onsave={(name) => saveForm(() => service.update({ id: node.id, name: name as string }))}
   />
   <RowGrid columns={3}>
     {#each sections as section (section.key)}

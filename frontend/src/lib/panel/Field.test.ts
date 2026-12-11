@@ -30,3 +30,22 @@ describe('Field: предупреждение warning', () => {
     expect(plain).not.toContain('title=')
   })
 })
+
+describe('Field: обязательное поле (№21)', () => {
+  it('пустое обязательное поле — «не заполнено» под подписью', () => {
+    const html = render(Field, { props: { label: 'Путь', value: '', required: true, onsave: noop } }).body
+    expect(html).toContain('не заполнено')
+  })
+
+  it('при hideLabel подсказка выводится рядом с полем', () => {
+    const html = render(Field, { props: { label: 'Путь', value: '', required: true, hideLabel: true, onsave: noop } }).body
+    expect(html).toContain('не заполнено')
+  })
+
+  it('заполненное обязательное поле и необязательное пустое — подсказки нет', () => {
+    const filled = render(Field, { props: { label: 'Путь', value: '/x', required: true, onsave: noop } }).body
+    expect(filled).not.toContain('не заполнено')
+    const optional = render(Field, { props: { label: 'Путь', value: '', onsave: noop } }).body
+    expect(optional).not.toContain('не заполнено')
+  })
+})

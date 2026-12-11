@@ -22,12 +22,25 @@ func validateName(field, value string) error {
 	return nil
 }
 
+// validateRequiredName — обязательное имя в snake_case: у таблицы, контроллера и
+// endpoint имени по умолчанию нет (FAQ 19).
+func validateRequiredName(value string) error {
+	if value == "" {
+		return errNameRequired
+	}
+	return validateName("name", value)
+}
+
+var errNameRequired = errors.New("name: required")
+
 var kebabName = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
-// validateServiceName — имя сервиса в kebab-case (FAQ 5, 37), e.g. service-1;
-// пустое — имя по умолчанию (FAQ 4).
+// validateServiceName — обязательное имя сервиса в kebab-case (FAQ 5, 37, 19), e.g. service-1.
 func validateServiceName(value string) error {
-	if value != "" && !kebabName.MatchString(value) {
+	if value == "" {
+		return errNameRequired
+	}
+	if !kebabName.MatchString(value) {
 		return fmt.Errorf("name: '%s' must be kebab-case (a-z, 0-9, -), e.g. service-1", value)
 	}
 	return nil
@@ -84,23 +97,25 @@ func validateField(name, typeName, source string) error {
 	return errors.Join(errs...)
 }
 
-func (r EntityCreate) Validate() error { return validateName("name", r.Name) }
-func (r EntityUpdate) Validate() error { return validateName("name", r.Name) }
+func (r EntityCreate) Validate() error { return validateRequiredName(r.Name) }
+func (r EntityUpdate) Validate() error { return validateRequiredName(r.Name) }
 
 // у колонки type может быть пустым — черновик (FAQ 13)
 func (r AttributeCreate) Validate() error { return validateName("name_db", r.NameDb) }
 func (r AttributeUpdate) Validate() error { return validateName("name_db", r.NameDb) }
 
-func (r ControllerCreate) Validate() error { return validateName("name", r.Name) }
+func (r ControllerCreate) Validate() error {
+	return errors.Join(validateRequiredName(r.Name), validatePath(r.Path))
+}
 func (r ControllerUpdate) Validate() error {
-	return errors.Join(validateName("name", r.Name), validatePath(r.Path))
+	return errors.Join(validateRequiredName(r.Name), validatePath(r.Path))
 }
 
 func (r EndpointCreate) Validate() error { return validateEndpoint(r.Name, r.Method, r.Path) }
 func (r EndpointUpdate) Validate() error { return validateEndpoint(r.Name, r.Method, r.Path) }
 
 func validateEndpoint(name, method, path string) error {
-	return errors.Join(validateName("name", name), validateMethod(method), validatePath(path))
+	return errors.Join(validateRequiredName(name), validateMethod(method), validatePath(path))
 }
 
 // goExported — идентификатор Go, экспортируемый: имя поля struct модели (FAQ 45).

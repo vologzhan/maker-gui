@@ -29,7 +29,10 @@ export function addText(kind: ItemKind): string {
 }
 
 /** Текст плюса связки m2m под списком таблиц. */
-export const M2M_ADD_TEXT = 'Таблица m2m'
+export const M2M_ADD_TEXT = 'Таблица many-to-many'
+
+/** Подпись пункта меню создания связки m2m. */
+export const M2M_ADD_LABEL = 'Добавить таблицу many-to-many'
 
 /** Подпись плюса и пункта меню создания. */
 export function addLabel(kind: ItemKind): string {

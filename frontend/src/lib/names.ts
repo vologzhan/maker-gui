@@ -11,6 +11,13 @@ export function namePlaceholder(defaultName: boolean, name: string): string {
 }
 
 /**
+ * Inline-переименование в дереве (№21): пустое имя — отмена, запрос не уходит.
+ */
+export function hasRenameValue(name: string): boolean {
+  return name !== ''
+}
+
+/**
  * Есть ли правка имени (FAQ 4): пустое поле у узла с default_name — не правка, запрос не уходит.
  * У узла с обычным именем пустое значение — правка: бэкенд подберёт имя по умолчанию.
  */

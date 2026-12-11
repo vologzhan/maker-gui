@@ -5,19 +5,17 @@
    * Таблица строк с полями ввода (колонки, поля, связи): шапка heads, строки — children (tr),
    * при empty — подсказка emptyText. Строка подсвечивается при наведении, как строка списка (ListRow).
    * Ширины полей задаёт сама таблица (td :global(input)).
-   * alignTop — ячейки по верху: подпись под полем (warning у Field) не сдвигает поля соседних ячеек;
-   * годится, когда в строках только поля ввода (без чекбоксов, которые ниже поля).
+   * Ячейки по верху: подпись под полем (ошибка, «не заполнено», warning) растягивает строку вниз и не сдвигает поля (FAQ 27).
    */
   let {
     heads,
     empty,
     emptyText,
-    alignTop = false,
     children,
-  }: { heads: string[]; empty: boolean; emptyText: string; alignTop?: boolean; children: Snippet } = $props()
+  }: { heads: string[]; empty: boolean; emptyText: string; children: Snippet } = $props()
 </script>
 
-<div class="table" class:align-top={alignTop}>
+<div class="table">
   <table>
     <thead>
       <tr>
@@ -53,11 +51,8 @@
   }
   /* строки и ячейки рендерит страница (snippet), поэтому стили — :global внутри tbody */
   tbody :global(td) {
-    vertical-align: middle;
-    padding: 4px 8px 4px 0;
-  }
-  .align-top tbody :global(td) {
     vertical-align: top;
+    padding: 4px 8px 4px 0;
   }
   tbody :global(tr:hover) {
     background: var(--badge);

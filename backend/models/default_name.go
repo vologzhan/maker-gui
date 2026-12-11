@@ -4,19 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 )
 
-// Основы имён по умолчанию (FAQ 4, 29): узел, созданный без имени, получает
-// первое свободное из основа, основа_1, основа_2… (у сервиса — через дефис).
+// Основы имён по умолчанию (FAQ 4): колонка, DTO-тип и поле, созданные без имени,
+// получают первое свободное из основа, основа_1, основа_2… Сервис, таблица,
+// контроллер и endpoint без имени не создаются (FAQ 19).
 const (
-	DefaultServiceName    = "new-service"
-	DefaultEntityName     = "new_table"
-	DefaultAttributeName  = "new_column"
-	DefaultControllerName = "new_controller"
-	DefaultEndpointName   = "new_endpoint"
-	DefaultDtoName        = "new_dto"
-	DefaultFieldName      = "new_field"
+	DefaultAttributeName = "new_column"
+	DefaultDtoName       = "new_dto"
+	DefaultFieldName     = "new_field"
 )
 
 // OrDefaultName — name, если оно задано и free его принимает, иначе (пустое name)
@@ -27,15 +23,10 @@ func OrDefaultName(name, base string, free func(string) error) (string, error) {
 		return name, free(name)
 	}
 
-	sep := "_"
-	if strings.Contains(base, "-") {
-		sep = "-"
-	}
-
 	for i := 0; ; i++ {
 		candidate := base
 		if i > 0 {
-			candidate = fmt.Sprintf("%s%s%d", base, sep, i)
+			candidate = fmt.Sprintf("%s_%d", base, i)
 		}
 
 		err := free(candidate)

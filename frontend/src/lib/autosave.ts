@@ -17,6 +17,11 @@ export function commitPolicy(kind: FieldKind): 'blur' | 'change' {
   return kind === 'text' ? 'blur' : 'change'
 }
 
+/** Пустое значение обязательного поля не отправляется (№21): поле остаётся пустым, сохранённое не меняется. */
+export function isUnsendable<V>(next: V, required: boolean): boolean {
+  return required && (next as unknown) === ''
+}
+
 /**
  * Сохраняет поле, если значение изменилось. Ошибка 400 — неверный формат: значение
  * не сохраняется, поле получает текст ошибки. Прочие ошибки уходят в onOtherError.
@@ -26,8 +31,9 @@ export async function autosave<V>(
   next: V,
   send: (value: V) => Promise<unknown>,
   onOtherError: (error: unknown) => void,
+  required = false,
 ): Promise<SaveOutcome<V>> {
-  if (next === saved) return { saved, error: null }
+  if (next === saved || isUnsendable(next, required)) return { saved, error: null }
   try {
     await send(next)
     return { saved: next, error: null }

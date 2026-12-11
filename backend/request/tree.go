@@ -16,19 +16,17 @@ type TreeService struct {
 	Fixed          bool             `json:"fixed"`
 	Entities       []TreeEntity     `json:"entities"`
 	Controllers    []TreeController `json:"controllers"`
-	DefaultName    bool             `json:"default_name"`
 	Migration      *TreeMigration   `json:"migration"`
 	HasMigrations  bool             `json:"has_migrations"`
 }
 
 // dto
 type TreeEntity struct {
-	Id          uuid.UUID       `json:"id"`
-	Name        string          `json:"name"`
-	Attributes  []TreeAttribute `json:"attributes"`
-	DefaultName bool            `json:"default_name"`
-	M2m         bool            `json:"m2m"`
-	Relations   []TreeRelation  `json:"relations"`
+	Id         uuid.UUID       `json:"id"`
+	Name       string          `json:"name"`
+	Attributes []TreeAttribute `json:"attributes"`
+	M2m        bool            `json:"m2m"`
+	Relations  []TreeRelation  `json:"relations"`
 }
 
 // dto
@@ -54,26 +52,24 @@ type TreeAttribute struct {
 
 // dto
 type TreeController struct {
-	Id          uuid.UUID      `json:"id"`
-	Name        string         `json:"name"`
-	Path        string         `json:"path"`
-	Endpoints   []TreeEndpoint `json:"endpoints"`
-	Dtos        []TreeDto      `json:"dtos"`
-	DefaultName bool           `json:"default_name"`
+	Id        uuid.UUID      `json:"id"`
+	Name      string         `json:"name"`
+	Path      string         `json:"path"`
+	Endpoints []TreeEndpoint `json:"endpoints"`
+	Dtos      []TreeDto      `json:"dtos"`
 }
 
 // dto
 type TreeEndpoint struct {
-	Id          uuid.UUID   `json:"id"`
-	Name        string      `json:"name"`
-	Method      string      `json:"method"`
-	Path        string      `json:"path"`
-	FullPath    string      `json:"full_path"`
-	Draft       bool        `json:"draft"`
-	Missing     []string    `json:"missing"`
-	Request     []TreeField `json:"request"`
-	Response    []TreeField `json:"response"`
-	DefaultName bool        `json:"default_name"`
+	Id       uuid.UUID   `json:"id"`
+	Name     string      `json:"name"`
+	Method   string      `json:"method"`
+	Path     string      `json:"path"`
+	FullPath string      `json:"full_path"`
+	Draft    bool        `json:"draft"`
+	Missing  []string    `json:"missing"`
+	Request  []TreeField `json:"request"`
+	Response []TreeField `json:"response"`
 }
 
 // dto

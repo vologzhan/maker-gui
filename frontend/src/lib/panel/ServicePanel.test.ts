@@ -12,7 +12,7 @@ const ROW_RE = (heading: string, label: string) =>
   new RegExp(`<div class="section-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
 
 function serviceNode(fixed: boolean, over: Partial<TreeService> = {}): TreeNode {
-  const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
+  const svc: TreeService = { has_migrations: false, migration: null,
     id: 'svc', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
     has_fields: true, fixed, entities: [], controllers: [], ...over,
   }
@@ -43,7 +43,7 @@ describe('ServicePanel: шаблон в строке заголовка, раз�
   })
 
   it('каждый раздел — строка списка (ListRow, подсветка при наведении)', () => {
-    const svc = { has_entities: true, controllers: [{ default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [] }], entities: [{ default_name: false, id: 'e', name: 'e', attributes: [], m2m: false, relations: [] }] }
+    const svc = { has_entities: true, controllers: [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [] }], entities: [{ id: 'e', name: 'e', attributes: [], m2m: false, relations: [] }] }
     const html = strip(render(ServicePanel, { props: { node: serviceNode(false, svc) } }).body)
     expect(html).toMatch(/<li class="list-row[^"]*">(?:(?!<\/li>)[\s\S])*?>Контроллеры<\/a>(?:(?!<\/li>)[\s\S])*?· 1(?:(?!<\/li>)[\s\S])*?<\/li>\s*<li class="list-row[^"]*">(?:(?!<\/li>)[\s\S])*?>Таблицы<\/a>/)
   })
@@ -53,8 +53,8 @@ describe('ServicePanel: шаблон в строке заголовка, раз�
 const section = (name: string, n: number) => new RegExp(`>${name}</a>\\s*<span class="cell[^"]*">· ${n}</span>`)
 
 describe('ServicePanel: ссылки разделов со счётчиками (TASK 1.3, FAQ 9)', () => {
-  const ctl = { default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [] }
-  const ent = (id: string) => ({ default_name: false, id, name: id, attributes: [], m2m: false, relations: [] })
+  const ctl = { id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [] }
+  const ent = (id: string) => ({ id, name: id, attributes: [], m2m: false, relations: [] })
 
   it('одна группа и две таблицы: «Контроллеры · 1» и «Таблицы · 2» в одной строке', () => {
     const node = serviceNode(false, { has_entities: true, controllers: [ctl], entities: [ent('a'), ent('b')] })

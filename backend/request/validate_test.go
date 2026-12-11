@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// Имя сервиса — kebab-case (FAQ 5, 37): service, service-1; пустое — имя по умолчанию.
+// Имя сервиса — kebab-case (FAQ 5, 37): service, service-1; пустое — ошибка (FAQ 19).
 func TestServiceNameIsKebab(t *testing.T) {
 	for name, ok := range map[string]bool{
 		"service":    true,
@@ -17,7 +17,7 @@ func TestServiceNameIsKebab(t *testing.T) {
 		"-service":   false,
 		"service-":   false,
 		"1service":   false,
-		"":           true, // имя по умолчанию (FAQ 4)
+		"":           false, // имени по умолчанию нет (FAQ 19)
 	} {
 		assert.Equal(t, ok, ServiceCreate{Name: name}.Validate() == nil, "create %q", name)
 		assert.Equal(t, ok, ServiceUpdate{Name: name}.Validate() == nil, "update %q", name)
@@ -79,6 +79,21 @@ func TestDraftableFormat(t *testing.T) {
 	assert.NoError(t, ControllerCreate{Name: "item"}.Validate())
 	assert.NoError(t, ControllerUpdate{Name: "item", Path: "/api/item"}.Validate())
 	assert.Error(t, ControllerUpdate{Name: "item", Path: "api"}.Validate())
+}
+
+// Имя таблицы, контроллера и endpoint обязательно (FAQ 19); у DTO-типа, поля и
+// колонки пустое — имя по умолчанию.
+func TestNameRequired(t *testing.T) {
+	assert.Error(t, EntityCreate{Name: "", LinkTables: []string{"user", "tag"}}.Validate())
+	assert.Error(t, EntityUpdate{}.Validate())
+	assert.Error(t, ControllerCreate{Path: "/api/item"}.Validate())
+	assert.Error(t, ControllerUpdate{Path: "/api/item"}.Validate())
+	assert.Error(t, EndpointCreate{Method: "GET", Path: "/"}.Validate())
+	assert.Error(t, EndpointUpdate{Method: "GET", Path: "/"}.Validate())
+
+	assert.NoError(t, DtoCreate{}.Validate())
+	assert.NoError(t, FieldUpdate{}.Validate())
+	assert.NoError(t, AttributeCreate{}.Validate())
 }
 
 // Имя связи — экспортируемый идентификатор Go (FAQ 45); пустое — автоимя.

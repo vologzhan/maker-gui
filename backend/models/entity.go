@@ -110,30 +110,23 @@ func (e *Entity) referencing() ([]string, error) {
 	return refs, nil
 }
 
-// Update переименовывает таблицу; пустое имя — имя по умолчанию.
+// Update переименовывает таблицу.
 func (e *Entity) Update(nameDb string) error {
-	nameDb, err := OrDefaultName(nameDb, DefaultEntityName, func(n string) error { return e.service.checkEntityNameFree(n, e) })
-	if err != nil {
+	if err := e.service.checkEntityNameFree(nameDb, e); err != nil {
 		return err
 	}
 
 	return e.node.SetValues(newEntityValues(nameDb))
 }
 
-// NewEntity создаёт таблицу; пустое имя — имя по умолчанию. links — цели связующих колонок
-// связки m2m (FAQ 57): ровно две, связка сразу получает FK-колонки <цель>_id, имя по умолчанию —
-// <цель1>_<цель2>; пусто — обычная таблица.
+// NewEntity создаёт таблицу. links — цели связующих колонок связки m2m (FAQ 57): ровно две,
+// связка сразу получает FK-колонки <цель>_id; пусто — обычная таблица.
 func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string) (*Entity, error) {
 	m2m := len(links) > 0
 	if m2m && len(links) != LinkSlots {
 		return nil, badRequest("link_tables: many-to-many table needs exactly %d tables", LinkSlots)
 	}
-	base := DefaultEntityName
-	if m2m {
-		base = strings.Join(links, "_")
-	}
-	nameDb, err := OrDefaultName(nameDb, base, func(n string) error { return service.checkEntityNameFree(n, nil) })
-	if err != nil {
+	if err := service.checkEntityNameFree(nameDb, nil); err != nil {
 		return nil, err
 	}
 

@@ -20,20 +20,17 @@ func (c *Update) Handle(ctx context.Context, req request.ControllerUpdate) (*res
 
 	service := controller.Service()
 
-	name, err := freeName(service, req.Name, controller)
-	if err != nil {
+	if err := checkNameFree(service, req.Name, controller); err != nil {
 		return nil, err
 	}
 
-	if err := controller.Update(name, req.Path); err != nil {
+	if err := controller.Update(req.Name, req.Path); err != nil {
 		return nil, err
 	}
 
 	if err := service.Flush(); err != nil {
 		return nil, err
 	}
-
-	c.rep.SetDefaultName(req.Id, req.Name == "")
 
 	return &response.ControllerUpdate{}, nil
 }

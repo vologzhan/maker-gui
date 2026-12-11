@@ -4,14 +4,14 @@ import { buildTree, flatten, type TreeNode } from '../tree'
 import { backLink } from './backLink'
 
 const ep: TreeEndpoint = { id: 'ep', name: 'list', method: 'GET', path: '/items', full_path: '/api/items', draft: false,
-  missing: [], request: [], response: [], default_name: false }
+  missing: [], request: [], response: [], }
 
 function tree(): TreeNode[] {
-  const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
+  const svc: TreeService = { has_migrations: false, migration: null,
     id: 'svc', name: 'shop', template: 'go', has_entities: true, has_controllers: true,
     has_fields: false, fixed: false,
-    entities: [{ default_name: false, id: 'ent', name: 'product', attributes: [], m2m: false, relations: [] }],
-    controllers: [{ default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [ep] }],
+    entities: [{ id: 'ent', name: 'product', attributes: [], m2m: false, relations: [] }],
+    controllers: [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [ep] }],
   }
   const data: TreeGet = { templates: [], field_types: [], column_types: [], services: [svc] }
   return flatten(buildTree(data))

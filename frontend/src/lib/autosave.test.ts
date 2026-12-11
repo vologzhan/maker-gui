@@ -10,6 +10,20 @@ describe('autosave', () => {
     expect(out).toEqual({ saved: 'a', error: null })
   })
 
+  it('обязательное поле: пустое значение не отправляется, сохранённое остаётся прежним (№21)', async () => {
+    const send = vi.fn(async () => {})
+    const out = await autosave('a', '', send, vi.fn(), true)
+    expect(send).not.toHaveBeenCalled()
+    expect(out).toEqual({ saved: 'a', error: null })
+  })
+
+  it('обязательное поле: непустое значение отправляется как обычно', async () => {
+    const send = vi.fn(async () => {})
+    const out = await autosave('a', 'b', send, vi.fn(), true)
+    expect(send).toHaveBeenCalledWith('b')
+    expect(out).toEqual({ saved: 'b', error: null })
+  })
+
   it('успешное изменение становится сохранённым значением', async () => {
     const send = vi.fn(async () => {})
     const out = await autosave('a', 'b', send, vi.fn())

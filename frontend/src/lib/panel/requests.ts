@@ -11,6 +11,9 @@ import type { TreeAttribute, TreeController, TreeEndpoint, TreeField, TreeRelati
  * после любого перечитывания дерева, в том числе после 409, форма шлёт свежие значения.
  */
 
+/** Методы HTTP endpoint: выбор на странице endpoint и в окне создания; первый — по умолчанию. */
+export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
+
 /** Дерево отдаёт метод как в записи шаблона (`Post`), API принимает верхний регистр (`POST`). */
 export function httpMethod(method: string): string {
   return method.toUpperCase()
@@ -66,11 +69,11 @@ function keptDefault(d: TreeAttribute, type: string, nullable: boolean, fkTable?
  * сам переводит на новое имя, заданный вручную сохраняет (FAQ 15, models/path.go).
  */
 export function controllerUpdate(d: TreeController, change: { name?: string; path?: string }): ControllerUpdate {
-  return { id: d.id, name: keptName(d, d.name, change.name), path: change.path ?? d.path }
+  return { id: d.id, name: change.name ?? d.name, path: change.path ?? d.path }
 }
 
 export function endpointUpdate(d: TreeEndpoint, change: { name?: string; method?: string; path?: string }): EndpointUpdate {
-  return { id: d.id, name: keptName(d, d.name, change.name), method: change.method ?? httpMethod(d.method), path: change.path ?? d.path }
+  return { id: d.id, name: change.name ?? d.name, method: change.method ?? httpMethod(d.method), path: change.path ?? d.path }
 }
 
 export type FieldChange = Partial<Omit<FieldUpdate, 'id'>>

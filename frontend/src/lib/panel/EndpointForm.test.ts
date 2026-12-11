@@ -10,22 +10,27 @@ const ROW_RE = (heading: string, label: string) =>
   new RegExp(`<div class="section-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}(?:<!--[^>]*-->)*</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
 
 function endpointNode(service: Partial<TreeService>, ep: Partial<TreeEndpoint> = {}) {
-  const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
+  const svc: TreeService = { has_migrations: false, migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: false, has_controllers: true,
     has_fields: true, fixed: true, entities: [], controllers: [],
     ...service,
   }
-  const endpoint: TreeEndpoint = { default_name: false,
+  const endpoint: TreeEndpoint = { 
     id: 'ep', name: 'list', method: 'Get', path: '', full_path: '/api/item', draft: false, missing: [],
     request: [], response: [], ...ep,
   }
-  svc.controllers = [{ default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint] }]
+  svc.controllers = [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint] }]
   const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.id === 'ep')
   if (!node) throw new Error('нет узла endpoint')
   return node
 }
 
 describe('EndpointForm', () => {
+  it('пустой путь endpoint не помечен «не заполнено» (FAQ 26)', () => {
+    const html = render(EndpointForm, { props: { node: endpointNode({}, { path: '' }) } }).body
+    expect(html).not.toContain('не заполнено')
+  })
+
   it('строка маршрута: метод, серый префикс группы и путь endpoint по порядку (TASK 8, 9)', () => {
     const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
     const method = html.indexOf('<select')

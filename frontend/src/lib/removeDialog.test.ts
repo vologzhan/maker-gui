@@ -3,12 +3,12 @@ import type { TreeGet, TreeService } from '../api/response/tree'
 import { removeDialog } from './removeDialog'
 import { buildTree, flatten, type TreeNode } from './tree'
 
-const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
+const svc: TreeService = { has_migrations: false, migration: null,
   id: 'svc', name: 'maker-gui', template: 'maker', has_entities: true, has_controllers: true,
   has_fields: true, fixed: false,
-  entities: [{ default_name: false, id: 'ent', name: 'user', attributes: [], m2m: false, relations: [] }],
-  controllers: [{ default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [],
-    endpoints: [{ default_name: false, id: 'ep', name: 'list', method: 'GET', path: '', full_path: '/api/item', draft: false, missing: [], request: [], response: [] }],
+  entities: [{ id: 'ent', name: 'user', attributes: [], m2m: false, relations: [] }],
+  controllers: [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [],
+    endpoints: [{ id: 'ep', name: 'list', method: 'GET', path: '', full_path: '/api/item', draft: false, missing: [], request: [], response: [] }],
   }],
 }
 const data: TreeGet = { templates: [], field_types: [], column_types: [], services: [svc] }

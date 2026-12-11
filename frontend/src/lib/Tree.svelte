@@ -5,11 +5,11 @@
   import AddServiceButton from './AddServiceButton.svelte'
   import ReloadButton from './ReloadButton.svelte'
   import { countRemoved, type TreeNode } from './tree'
+  import { hasRenameValue } from './names'
   import TreeNodeRow from './TreeNode.svelte'
   import ContextMenu from './ContextMenu.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import { removeDialog } from './removeDialog'
-  import { hasNameEdit } from './names'
   import { applyMigration } from './migration'
 
   /** row — строка, к которой относится меню узла (меню «+ Сервис» — в AddServiceButton). */
@@ -93,7 +93,7 @@
 
   function commitRename(node: TreeNode, name: string) {
     renamingKey = null
-    if (!hasNameEdit(node.data?.default_name ?? false, name)) return
+    if (!hasRenameValue(name)) return
     void renameNode(node, name)
   }
 

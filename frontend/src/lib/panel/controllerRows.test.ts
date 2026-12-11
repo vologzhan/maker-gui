@@ -3,16 +3,16 @@ import type { TreeController, TreeEndpoint, TreeGet, TreeService } from '../../a
 import { buildTree, flatten, type TreeNode } from '../tree'
 import { endpointRows, groupRows } from './controllerRows'
 
-const ep = (id: string, name: string, path: string): TreeEndpoint => ({ default_name: false,
+const ep = (id: string, name: string, path: string): TreeEndpoint => ({ 
   id, name, method: 'Get', path, full_path: `/api/${name}${path}`, draft: false, missing: [], request: [], response: [],
 })
 
 function controller(id: string, path: string, endpoints: TreeEndpoint[]): TreeController {
-  return { default_name: false, id, name: id, path, dtos: [], endpoints }
+  return { id, name: id, path, dtos: [], endpoints }
 }
 
 function sectionNode(controllers: TreeController[]): TreeNode {
-  const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
+  const svc: TreeService = { has_migrations: false, migration: null,
     id: 'svc', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
     has_fields: false, fixed: false, entities: [], controllers,
   }

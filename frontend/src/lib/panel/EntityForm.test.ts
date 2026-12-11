@@ -5,9 +5,9 @@ import type { TreeEntity, TreeService } from '../../api/response/tree'
 import { buildTree, flatten } from '../tree'
 import EntityForm from './EntityForm.svelte'
 
-function entityNode(defaultName = false) {
-  const ent: TreeEntity = { id: 'ent', name: 'item', default_name: defaultName, attributes: [], m2m: false, relations: [] }
-  const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
+function entityNode() {
+  const ent: TreeEntity = { id: 'ent', name: 'item', attributes: [], m2m: false, relations: [] }
+  const svc: TreeService = { has_migrations: false, migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: true, has_controllers: false,
     has_fields: false, fixed: true, entities: [ent], controllers: [],
   }
@@ -63,8 +63,8 @@ function entityWithRelations() {
     { id: 'r3', name: '', kind: 'has-many', table: 'article', join_from: 'id', join_to: 'author_id', placeholder: 'Articles1', warn: 'numbered', missing: [] },
     { id: 'r4', name: '', kind: 'belongs-to', table: 'user', join_from: 'user_id', join_to: 'id', placeholder: '', warn: '', missing: ['name'] },
   ]
-  const ent: TreeEntity = { id: 'ent', name: 'category', default_name: false, attributes: [], m2m: false, relations }
-  const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
+  const ent: TreeEntity = { id: 'ent', name: 'category', attributes: [], m2m: false, relations }
+  const svc: TreeService = { has_migrations: false, migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: true, has_controllers: false,
     has_fields: false, fixed: true, entities: [ent], controllers: [],
   }
@@ -97,14 +97,10 @@ describe('EntityForm: раздел «Связи» (FAQ 36)', () => {
   })
 })
 
-describe('EntityForm: имя по умолчанию', () => {
-  it('поле пустое, имя показано подсказкой (placeholder)', () => {
-    const html = render(EntityForm, { props: { node: entityNode(true) } }).body
-    expect(html).toMatch(/<input type="text" aria-label="Имя"[^>]*value=""[^>]*placeholder="item"|<input type="text" aria-label="Имя"[^>]*placeholder="item"[^>]*value=""/)
-  })
-
-  it('у заданного имени подсказки нет', () => {
+describe('EntityForm: обязательное имя (№21)', () => {
+  it('имя выводится значением поля, подсказки по умолчанию нет', () => {
     const html = render(EntityForm, { props: { node: entityNode() } }).body
+    expect(html).toMatch(/<input type="text" aria-label="Имя"[^>]*value="item"/)
     expect(html).not.toContain('placeholder="item"')
   })
 })
@@ -178,6 +174,11 @@ describe('EntityForm: PK связки — кнопка «enable»/«disable» в
     expect(html(true, true)).toMatch(/aria-label="Выключить PK"[^>]*>disable<\/button>/)
     expect(html(true, false)).toMatch(/aria-label="Включить PK"[^>]*>enable<\/button>/)
     expect(html(true, true)).not.toContain('aria-label="Включить"')
+  })
+
+  it('«disable» — красная заливка, «enable» — зелёная, текст белый (№14)', () => {
+    expect(html(true, true)).toMatch(/<button class="text-button danger[^"]*"[^>]*>disable<\/button>/)
+    expect(html(true, false)).toMatch(/<button class="text-button add[^"]*"[^>]*>enable<\/button>/)
   })
 
   it('у обычной таблицы кнопки нет', () => {

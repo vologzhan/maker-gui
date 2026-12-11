@@ -32,31 +32,20 @@ func (c *Create) Handle(ctx context.Context, req request.EndpointCreate) (*respo
 
 // put создаёт (controllerId — родитель) или изменяет (uuid.Nil) endpoint: пока
 // не задан метод, endpoint — черновик в памяти, иначе изменения пишутся на диск.
-// Пустое имя — имя по умолчанию.
 func put(rep *repository.Repository, controller *models.Controller, controllerId, id uuid.UUID, values models.EndpointValues) error {
-	isDefault := values.Name == ""
-	name, err := models.OrDefaultName(values.Name, models.DefaultEndpointName, func(name string) error {
-		if err := checkNameFree(rep, controller, name, id); err != nil {
-			return err
-		}
-		return controller.CheckEndpointNameFree(name)
-	})
-	if err != nil {
+	if err := checkNameFree(rep, controller, values.Name, id); err != nil {
 		return err
 	}
-	values.Name = name
+	if err := controller.CheckEndpointNameFree(values.Name); err != nil {
+		return err
+	}
 
 	endpoint, err := rep.PutEndpoint(controllerId, id, values)
 	if err == nil && endpoint != nil {
 		err = controller.Service().Flush()
 	}
-	if err != nil {
-		return err
-	}
 
-	rep.SetDefaultName(id, isDefault)
-
-	return nil
+	return err
 }
 
 // checkNameFree — имя не занято другим endpoint (в сервисе с общими типами — во

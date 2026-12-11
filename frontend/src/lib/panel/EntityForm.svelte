@@ -1,5 +1,5 @@
 <script lang="ts">
-  import NameField from './NameField.svelte'
+  import Field from './Field.svelte'
   import ListAdd from './ListAdd.svelte'
   import type { TreeEntity } from '../../api/response/tree'
   import { entity } from '../../api/controller/entity'
@@ -22,9 +22,9 @@
 
 <div>
   <PageHeader {node} />
-  <NameField name={data.name} defaultName={data.default_name} onsave={(name) => saveForm(() => entity.update({ id: node.id, name }))} />
+  <Field label="Имя" value={data.name} required onsave={(name) => saveForm(() => entity.update({ id: node.id, name: name as string }))} />
   <SectionHeader level="h3" heading="Колонки" />
-  <ColumnTable attributes={data.attributes} {tables} m2m={data.m2m} />
+  <ColumnTable attributes={data.attributes} {tables} m2m={data.m2m} section={node.parent} />
   <ListAdd>
     <AddButton kind="column" onclick={() => addColumn(node.id)} />
     <!-- кнопки колонок времени, которых ещё нет в таблице: добавленная колонка свою кнопку скрывает -->
@@ -38,5 +38,5 @@
     {/each}
   </ListAdd>
   <SectionHeader level="h3" heading="Связи" />
-  <RelationTable relations={data.relations} />
+  <RelationTable relations={data.relations} section={node.parent} />
 </div>

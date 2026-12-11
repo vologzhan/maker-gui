@@ -47,7 +47,6 @@ func newService(n *repository.ServiceNode) response.TreeService {
 		HasFields:      s.HasFields(),
 		HasMigrations:  s.HasMigrations(),
 		Fixed:          n.Fixed,
-		DefaultName:    n.DefaultName,
 		Entities:       mapSlice(n.Entities, newEntity),
 		Controllers:    mapSlice(n.Controllers, newController),
 		Migration:      newMigration(n.Migration),
@@ -64,12 +63,11 @@ func newMigration(m *models.Migration) *response.TreeMigration {
 
 func newEntity(n *repository.EntityNode) response.TreeEntity {
 	return response.TreeEntity{
-		Id:          n.Entity.Id(),
-		Name:        n.Entity.Name(),
-		DefaultName: n.DefaultName,
-		M2m:         n.Entity.M2m(),
-		Attributes:  mapSlice(n.Attributes, newAttribute),
-		Relations:   mapSlice(n.Relations, newRelation),
+		Id:         n.Entity.Id(),
+		Name:       n.Entity.Name(),
+		M2m:        n.Entity.M2m(),
+		Attributes: mapSlice(n.Attributes, newAttribute),
+		Relations:  mapSlice(n.Relations, newRelation),
 	}
 }
 
@@ -120,27 +118,25 @@ func newAttribute(n *repository.AttributeNode) response.TreeAttribute {
 
 func newController(n *repository.ControllerNode) response.TreeController {
 	return response.TreeController{
-		Id:          n.Controller.Id(),
-		Name:        n.Controller.Name(),
-		Path:        n.Controller.Path(),
-		DefaultName: n.DefaultName,
-		Endpoints:   mapSlice(n.Endpoints, newEndpoint),
-		Dtos:        mapSlice(n.Dtos, newDto),
+		Id:        n.Controller.Id(),
+		Name:      n.Controller.Name(),
+		Path:      n.Controller.Path(),
+		Endpoints: mapSlice(n.Endpoints, newEndpoint),
+		Dtos:      mapSlice(n.Dtos, newDto),
 	}
 }
 
 func newEndpoint(n *repository.EndpointNode) response.TreeEndpoint {
 	return response.TreeEndpoint{
-		Id:          n.Id,
-		Name:        n.Values.Name,
-		Method:      n.Values.Method,
-		Path:        n.Values.Path,
-		FullPath:    n.FullPath,
-		Draft:       n.Draft,
-		Missing:     n.Missing,
-		DefaultName: n.DefaultName,
-		Request:     mapSlice(n.Request, newField),
-		Response:    mapSlice(n.Response, newField),
+		Id:       n.Id,
+		Name:     n.Values.Name,
+		Method:   n.Values.Method,
+		Path:     n.Values.Path,
+		FullPath: n.FullPath,
+		Draft:    n.Draft,
+		Missing:  n.Missing,
+		Request:  mapSlice(n.Request, newField),
+		Response: mapSlice(n.Response, newField),
 	}
 }
 

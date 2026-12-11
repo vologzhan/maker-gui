@@ -1,5 +1,4 @@
 <script lang="ts">
-  import NameField from './NameField.svelte'
   import ListAdd from './ListAdd.svelte'
   import type { TreeController } from '../../api/response/tree'
   import { controller } from '../../api/controller/controller'
@@ -28,15 +27,17 @@
 
 <div>
   <PageHeader {node} />
-  <NameField
-    name={d.name}
-    defaultName={d.default_name}
+  <Field
+    label="Имя"
+    value={d.name}
+    required
     missing={node.missing.includes('name')}
-    onsave={(name) => saveForm(() => controller.update(controllerUpdate(d, { name })))}
+    onsave={(name) => saveForm(() => controller.update(controllerUpdate(d, { name: name as string })))}
   />
   <Field
     label="Путь"
     value={d.path}
+    required
     onsave={(v) => saveForm(() => controller.update(controllerUpdate(d, { path: v as string })))}
   />
   <SectionHeader level="h3" heading="Endpoints" />

@@ -8,12 +8,19 @@
   import { treeStore } from '../state.svelte'
   import Field from './Field.svelte'
   import TextButton from './TextButton.svelte'
+  import GoToTableButton from './GoToTableButton.svelte'
+  import type { TreeNode } from '../tree'
   import { typeDefault } from './columnDefault'
   import { canRemove, columnNameEdit, columnNameInput, columnRows, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLocked, uniqueByKey } from './columnRows'
   import { attributeUpdate, type AttributeChange } from './requests'
   import { namePlaceholder } from '../names'
 
-  let { attributes, tables = [], m2m = false }: { attributes: TreeAttribute[]; tables?: string[]; m2m?: boolean } = $props()
+  let {
+    attributes,
+    tables = [],
+    m2m = false,
+    section = null,
+  }: { attributes: TreeAttribute[]; tables?: string[]; m2m?: boolean; section?: TreeNode | null } = $props()
 
   const rows = $derived(columnRows(attributes, m2m))
 
@@ -55,15 +62,18 @@
         </td>
         {#if row.isFk}
           <td>
-            <Field
-              hideLabel
-              label="FK-таблица"
-              kind="select"
-              options={fkTableOptions(tables, a.fk_table)}
-              value={a.fk_table}
-              missing={a.missing.includes('fk_table')}
-              onsave={(v) => save(a, { fk_table: v as string })}
-            />
+            <div class="fk">
+              <Field
+                hideLabel
+                label="FK-таблица"
+                kind="select"
+                options={fkTableOptions(tables, a.fk_table)}
+                value={a.fk_table}
+                missing={a.missing.includes('fk_table')}
+                onsave={(v) => save(a, { fk_table: v as string })}
+              />
+              <GoToTableButton {section} table={a.fk_table} />
+            </div>
           </td>
         {:else}
           <td></td>
@@ -94,6 +104,7 @@
         <td class="actions">
           {#if row.isPkToggle}
             <TextButton
+              tone={a.primary_key ? 'danger' : 'add'}
               text={a.primary_key ? 'disable' : 'enable'}
               label={a.primary_key ? 'Выключить PK' : 'Включить PK'}
               title={a.primary_key ? 'Выключить PK: ключ — две связующие колонки' : 'Включить PK'}
@@ -119,6 +130,12 @@
 {/if}
 
 <style>
+  /* поле и кнопка перехода в одной ячейке */
+  .fk {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
   /* поля таблицы — по ширине колонки: таблица помещается в панель (FAQ 55) */
   td :global(input[type='text']),
   td :global(select) {

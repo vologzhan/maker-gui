@@ -200,10 +200,14 @@ func (c *Controller) Delete() error {
 	return nil
 }
 
-func NewController(service *Service, id uuid.UUID, name string) (*Controller, error) {
+// NewController — контроллер; пустой path — путь по умолчанию от имени.
+func NewController(service *Service, id uuid.UUID, name, path string) (*Controller, error) {
+	if path == "" {
+		path = defaultControllerPath(name)
+	}
 	node, err := service.node.CreateChild("controller", id, map[string]string{
 		controllerName: name,
-		controllerPath: defaultControllerPath(name),
+		controllerPath: path,
 	})
 	if err != nil {
 		return nil, err

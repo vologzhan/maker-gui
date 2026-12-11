@@ -23,7 +23,6 @@ type ServiceNode struct {
 	// Name — имя сервиса в kebab-case (FAQ 37)
 	Name        string
 	Fixed       bool
-	DefaultName bool
 	Entities    []*EntityNode
 	Controllers []*ControllerNode
 	// Migration — текущая (незафиксированная) миграция; nil — нет
@@ -31,9 +30,8 @@ type ServiceNode struct {
 }
 
 type EntityNode struct {
-	Entity      *models.Entity
-	DefaultName bool
-	Attributes  []*AttributeNode
+	Entity     *models.Entity
+	Attributes []*AttributeNode
 	// Relations — связи таблицы (FAQ 36), в том числе без имени
 	Relations []*RelationNode
 }
@@ -56,21 +54,19 @@ type AttributeNode struct {
 }
 
 type ControllerNode struct {
-	Controller  *models.Controller
-	DefaultName bool
-	Endpoints   []*EndpointNode
-	Dtos        []*DtoNode
+	Controller *models.Controller
+	Endpoints  []*EndpointNode
+	Dtos       []*DtoNode
 }
 
 type EndpointNode struct {
-	Id          uuid.UUID
-	Values      models.EndpointValues
-	FullPath    string
-	Draft       bool
-	Missing     []string
-	DefaultName bool
-	Request     []*FieldNode
-	Response    []*FieldNode
+	Id       uuid.UUID
+	Values   models.EndpointValues
+	FullPath string
+	Draft    bool
+	Missing  []string
+	Request  []*FieldNode
+	Response []*FieldNode
 }
 
 type DtoNode struct {
@@ -134,7 +130,7 @@ func (b *treeBuilder) service(root *models.Root, s *models.Service) (*ServiceNod
 	b.r.CreateService(s)
 	node := &ServiceNode{
 		Service: s, Template: root.Name(), Name: strcase.ToKebab(s.Name()), Fixed: root.Fixed(),
-		DefaultName: b.r.DefaultName(s.Id()), Entities: []*EntityNode{}, Controllers: []*ControllerNode{},
+		Entities: []*EntityNode{}, Controllers: []*ControllerNode{},
 		Migration: b.r.Migration(s.Id()),
 	}
 
@@ -184,7 +180,7 @@ func (b *treeBuilder) entity(e *models.Entity) (*EntityNode, error) {
 		return nil, err
 	}
 
-	node := &EntityNode{e, b.r.DefaultName(e.Id()), []*AttributeNode{}, []*RelationNode{}}
+	node := &EntityNode{e, []*AttributeNode{}, []*RelationNode{}}
 	for _, a := range attrs {
 		b.r.CreateAttribute(a)
 		if d := b.r.attrDrafts.find(a.Id()); d != nil {
@@ -224,7 +220,7 @@ func (b *treeBuilder) controller(c *models.Controller) (*ControllerNode, error) 
 		return nil, err
 	}
 
-	node := &ControllerNode{c, b.r.DefaultName(c.Id()), []*EndpointNode{}, []*DtoNode{}}
+	node := &ControllerNode{c, []*EndpointNode{}, []*DtoNode{}}
 	for _, e := range endpoints {
 		endpoint, err := b.endpoint(e)
 		if err != nil {
@@ -235,7 +231,7 @@ func (b *treeBuilder) controller(c *models.Controller) (*ControllerNode, error) 
 	for _, d := range b.r.endpointDrafts.children(c.Id()) {
 		b.alive[d.Id] = true
 		node.Endpoints = append(node.Endpoints, &EndpointNode{
-			d.Id, d.Values, c.Path() + d.Values.Path, true, d.Values.Missing(), b.r.DefaultName(d.Id),
+			d.Id, d.Values, c.Path() + d.Values.Path, true, d.Values.Missing(),
 			b.draftFields([]*FieldNode{}, d.Id, models.PartRequest),
 			b.draftFields([]*FieldNode{}, d.Id, models.PartResponse),
 		})
@@ -270,7 +266,7 @@ func (b *treeBuilder) endpoint(e *models.Endpoint) (*EndpointNode, error) {
 		return nil, err
 	}
 
-	return &EndpointNode{e.Id(), e.Values(), e.FullPath(), false, []string{}, b.r.DefaultName(e.Id()), request, response}, nil
+	return &EndpointNode{e.Id(), e.Values(), e.FullPath(), false, []string{}, request, response}, nil
 }
 
 // fields — поля части родителя (endpoint или DTO-тип) и черновики этой части.

@@ -36,7 +36,5 @@ func (c *Create) Handle(ctx context.Context, req request.EntityCreate) (*respons
 		return nil, err
 	}
 
-	c.rep.SetDefaultName(req.Id, req.Name == "")
-
 	return &response.EntityCreate{}, nil
 }

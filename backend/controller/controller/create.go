@@ -18,12 +18,11 @@ func (c *Create) Handle(ctx context.Context, req request.ControllerCreate) (*res
 		return nil, err
 	}
 
-	name, err := freeName(service, req.Name, nil)
-	if err != nil {
+	if err := checkNameFree(service, req.Name, nil); err != nil {
 		return nil, err
 	}
 
-	controller, err := models.NewController(service, req.Id, name)
+	controller, err := models.NewController(service, req.Id, req.Name, req.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -34,22 +33,18 @@ func (c *Create) Handle(ctx context.Context, req request.ControllerCreate) (*res
 		return nil, err
 	}
 
-	c.rep.SetDefaultName(req.Id, req.Name == "")
-
 	return &response.ControllerCreate{}, nil
 }
 
-// freeName — имя контроллера, не занятое другим контроллером сервиса; пустое — имя по умолчанию.
-func freeName(service *models.Service, name string, self *models.Controller) (string, error) {
-	return models.OrDefaultName(name, models.DefaultControllerName, func(name string) error {
-		existing, err := service.FindController(name)
-		if err != nil {
-			return err
-		}
-		if existing != nil && existing != self {
-			return models.Conflict("controller '%s' already exists", name)
-		}
+// checkNameFree — имя не занято другим контроллером сервиса.
+func checkNameFree(service *models.Service, name string, self *models.Controller) error {
+	existing, err := service.FindController(name)
+	if err != nil {
+		return err
+	}
+	if existing != nil && existing != self {
+		return models.Conflict("controller '%s' already exists", name)
+	}
 
-		return nil
-	})
+	return nil
 }

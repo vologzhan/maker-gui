@@ -5,34 +5,31 @@ import { service } from '../api/controller/service'
 import { HttpError } from '../api/http'
 import type { TreeController, TreeEndpoint, TreeService } from '../api/response/tree'
 import { controllerUpdate, endpointUpdate } from './panel/requests'
-import { addLabel, type ItemKind } from './labels'
-import { m2mDialog } from './m2mDialog.svelte'
+import { addLabel, M2M_ADD_LABEL } from './labels'
+import type { NodeCreateKind, CreateRequest, CreateValues } from './createDialog'
+import { createDialog } from './createDialog.svelte'
 import { treeStore } from './state.svelte'
 import { resolveSelection, type NodeKind, type TreeNode } from './tree'
 import { notifyError } from './toasts.svelte'
 
-/** Что создаётся: service — сервис; остальное — элемент внутри anchor. */
-export type CreateKind = Extract<ItemKind, 'service' | 'controller' | 'entity' | 'endpoint'>
-
 export type MenuItem =
-  | { label: string; op: 'createService'; template: string }
-  | { label: string; op: 'create'; kind: CreateKind; anchor: TreeNode; m2m?: boolean }
+  | { label: string; op: 'create'; request: CreateRequest }
   | { label: string; op: 'rename'; node: TreeNode }
   | { label: string; op: 'delete'; node: TreeNode }
   | { label: string; op: 'migrate'; node: TreeNode }
 
 /** Разделы, в которых создаётся элемент: пункт меню раздела и плюс в его заголовке (FAQ 8, 13). */
-const SECTION_CREATE: Partial<Record<NodeKind, CreateKind>> = {
+const SECTION_CREATE: Partial<Record<NodeKind, NodeCreateKind>> = {
   controllers: 'controller',
   entities: 'entity',
 }
 
-export type CreateItem = Extract<MenuItem, { op: 'create' | 'createService' }>
-/** Создание узла внутри якоря (без createService). */
+/** Создание узла внутри якоря или сервиса: открывает окно создания. */
 export type CreateAction = Extract<MenuItem, { op: 'create' }>
 
-function createItem(kind: CreateKind, anchor: TreeNode): CreateAction {
-  return { label: addLabel(kind), op: 'create', kind, anchor }
+function createItem(kind: NodeCreateKind, anchor: TreeNode): CreateAction {
+  const label = kind === 'm2m' ? M2M_ADD_LABEL : addLabel(kind)
+  return { label, op: 'create', request: { kind, anchor } }
 }
 
 /** Сервис, в шаблоне которого есть миграции: только там есть `make migrate-up` (FAQ 27). */
@@ -63,14 +60,14 @@ export function panelCreate(node: TreeNode): CreateAction | null {
   return kind ? createItem(kind, node) : null
 }
 
-/** «+ many-to-many» в разделе таблиц (FAQ 28, 57): открывает выбор двух таблиц связки. */
+/** «+ many-to-many» в разделе таблиц (FAQ 28, 57): окно с именем и двумя таблицами связки. */
 export function m2mCreateAction(node: TreeNode): CreateAction {
-  return { label: 'Добавить таблицу m2m', op: 'create', kind: 'entity', anchor: node, m2m: true }
+  return createItem('m2m', node)
 }
 
-/** Пункты кнопки «+ Сервис» над деревом: по одному на шаблон, даже если шаблон один (FAQ 3). */
-export function serviceMenuItems(templates: string[]): MenuItem[] {
-  return templates.map((template) => ({ label: `${addLabel('service')}: ${template}`, op: 'createService', template }))
+/** «+ Сервис» (№20): окно с именем и шаблоном из шаблонов дерева; ничего не создаёт. */
+export function openServiceDialog(): void {
+  createDialog.request = { kind: 'service', templates: treeStore.templates }
 }
 
 /** Выполняет мутацию, перечитывает дерево, при 409 восстанавливает выбор, выбирает `follow`. */
@@ -95,41 +92,40 @@ async function mutate(op: () => Promise<unknown>, followKey?: string): Promise<v
   }
 }
 
-/** Создание без имени: бэкенд подбирает имя по умолчанию (FAQ 4). */
-async function createCall(kind: CreateKind, anchor: TreeNode, id: string, template?: string, links: string[] = []): Promise<unknown> {
-  switch (kind) {
-    case 'service':
-      return service.create({ id, name: '', template: template ?? '' })
+function createCall(request: CreateRequest, values: CreateValues, id: string): Promise<unknown> {
+  const { name, path, method } = values
+  if (request.kind === 'service') return service.create({ id, name, template: values.template })
+  const { anchor } = request
+  switch (request.kind) {
     case 'controller':
-      return controller.create({ service_id: anchor.id, id, name: '' })
+      return controller.create({ service_id: anchor.id, id, name, path })
     case 'entity':
-      return entity.create({ service_id: anchor.id, id, name: '', link_tables: links })
+      return entity.create({ service_id: anchor.id, id, name, link_tables: [] })
+    case 'm2m':
+      return entity.create({ service_id: anchor.id, id, name, link_tables: [...values.links] })
     case 'endpoint':
-      return endpoint.create({ controller_id: anchor.id, id, name: '', method: 'GET', path: '' })
+      return endpoint.create({ controller_id: anchor.id, id, name, method, path })
   }
 }
 
-/** Создание: узел выбирается после перечитывания дерева. links — две таблицы связки m2m. */
-async function create(kind: CreateKind, anchor: TreeNode | null, template?: string, links: string[] = []): Promise<void> {
-  const id = crypto.randomUUID()
-  const scope = anchor ?? { ...serviceRoot, children: [] }
-  if (anchor) treeStore.expandWithAncestors(anchor)
-  await mutate(() => createCall(kind, scope, id, template, links), `${kind}:${id}`)
-}
-
-/** Создание связки m2m сразу с двумя таблицами (FAQ 57): имена колонок и таблицы подбирает бэкенд. */
-export async function createM2m(anchor: TreeNode, links: [string, string]): Promise<void> {
-  return create('entity', anchor, undefined, links)
-}
-
 /**
- * «Создать» в диалоге m2m: раздел берётся до закрытия — закрытие обнуляет m2mDialog.anchor,
- * и без раздела запрос ушёл бы с пустым service_id (405).
+ * «Создать» в окне (TASK 3, №7): запрос, перечитывание дерева, раскрытый якорь, выбор созданного узла,
+ * окно закрывается. Ошибка создания уходит вызывающему — окно показывает её у себя, без тоста.
  */
-export async function confirmM2m(links: [string, string]): Promise<void> {
-  const anchor = m2mDialog.anchor
-  m2mDialog.anchor = null
-  if (anchor) await createM2m(anchor, links)
+export async function submitCreate(request: CreateRequest, values: CreateValues): Promise<void> {
+  const id = crypto.randomUUID()
+  await createCall(request, values, id)
+  createDialog.request = null
+  if (request.kind !== 'service') treeStore.expandWithAncestors(request.anchor)
+  try {
+    await treeStore.reload()
+  } catch (error) {
+    notifyError(error)
+    return
+  }
+  const kind: NodeKind = request.kind === 'm2m' ? 'entity' : request.kind
+  const node = resolveSelection(treeStore.roots, { key: `${kind}:${id}`, path: [] })
+  if (node) treeStore.select(node)
 }
 
 /** Ошибка сохранения формы или дерева: тост; при 409 — перечитать дерево (FAQ 23). */
@@ -188,17 +184,7 @@ export async function deleteNode(node: TreeNode): Promise<void> {
   await mutate(() => deleteCall(node))
 }
 
-/** Выполняет пункт создания из меню. Переименование и удаление запускает дерево (диалоги). */
-export async function runCreate(item: CreateItem): Promise<void> {
-  if (item.op === 'createService') return create('service', null, item.template)
-  if (item.m2m) {
-    m2mDialog.anchor = item.anchor
-    return
-  }
-  return create(item.kind, item.anchor)
-}
-
-/** Пустой узел для создания сервиса: сервисы стоят на верхнем уровне дерева. */
-const serviceRoot: TreeNode = {
-  key: 'root', kind: 'service', id: '', name: '', path: [], menu: 'service', draft: false, missing: [], parent: null, children: [], data: null,
+/** Выполняет пункт создания из меню: открывает окно создания. */
+export async function runCreate(item: CreateAction): Promise<void> {
+  createDialog.request = item.request
 }

@@ -4,9 +4,9 @@ import { buildTree, flatten, type TreeNode } from './tree'
 import TreeNodeRow from './TreeNode.svelte'
 
 function controllerNode(): TreeNode {
-  const svc = { default_name: false, has_migrations: false, migration: null, id: 'go', name: 'shop', template: 'go',
+  const svc = { has_migrations: false, migration: null, id: 'go', name: 'shop', template: 'go',
     has_entities: false, has_controllers: true, has_fields: false, fixed: false,
-    entities: [], controllers: [{ default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [] }] }
+    entities: [], controllers: [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [] }] }
   const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controller')
   if (!node) throw new Error('нет контроллера')
   return node
@@ -38,9 +38,9 @@ describe('TreeNode: строка меню (FAQ 3)', () => {
 
 describe('TreeNode: метка связки (FAQ 28)', () => {
   function entityRow(m2m: boolean) {
-    const svc = { default_name: false, has_migrations: false, migration: null, id: 'go', name: 'shop', template: 'go',
+    const svc = { has_migrations: false, migration: null, id: 'go', name: 'shop', template: 'go',
       has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [],
-      entities: [{ default_name: false, id: 'pt', name: 'post_tag', attributes: [], m2m, relations: [] }] }
+      entities: [{ id: 'pt', name: 'post_tag', attributes: [], m2m, relations: [] }] }
     const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'entity')
     if (!node) throw new Error('нет таблицы')
     return render(TreeNodeRow, { props: props({ node }) }).body

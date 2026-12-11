@@ -68,7 +68,7 @@ describe('attributeUpdate', () => {
   })
 })
 
-const controller: TreeController = { default_name: false, id: 'ctl', name: 'field', path: '/api/field', endpoints: [], dtos: [] }
+const controller: TreeController = { id: 'ctl', name: 'field', path: '/api/field', endpoints: [], dtos: [] }
 
 describe('controllerUpdate', () => {
   it('переименование шлёт текущий путь: следует ли он за именем, решает бэкенд (FAQ 15)', () => {
@@ -82,7 +82,7 @@ describe('controllerUpdate', () => {
   })
 })
 
-const endpoint: TreeEndpoint = { default_name: false,
+const endpoint: TreeEndpoint = { 
   id: 'ep', name: 'create', method: 'Post', path: '/create', full_path: '/api/field/create',
   draft: false, missing: [], request: [], response: [],
 }
@@ -116,9 +116,12 @@ describe('helpers', () => {
 describe('узел с именем по умолчанию (FAQ 4, 6)', () => {
   it('правка другого поля шлёт пустое имя: отметка не снимается', () => {
     expect(attributeUpdate({ ...column, name_db: 'new_column', default_name: true }, { type: 'int' }).name_db).toBe('')
-    expect(controllerUpdate({ ...controller, name: 'new_controller', default_name: true }, { path: '/x' }).name).toBe('')
-    expect(endpointUpdate({ ...endpoint, name: 'new_endpoint', default_name: true }, { method: 'GET' }).name).toBe('')
     expect(fieldUpdate({ ...bodyField, name: 'new_field', default_name: true }, { type: 'int' }).name).toBe('')
+  })
+
+  it('контроллер и endpoint без отметки (№19): правка другого поля шлёт текущее имя', () => {
+    expect(controllerUpdate({ ...controller, name: 'new_controller' }, { path: '/x' }).name).toBe('new_controller')
+    expect(endpointUpdate({ ...endpoint, name: 'new_endpoint' }, { method: 'GET' }).name).toBe('new_endpoint')
   })
 
   it('заданное имя уходит как есть', () => {

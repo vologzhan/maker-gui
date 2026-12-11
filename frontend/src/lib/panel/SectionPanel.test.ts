@@ -6,8 +6,8 @@ import { buildTree, flatten, type TreeNode } from '../tree'
 import SectionPanel from './SectionPanel.svelte'
 
 function entitiesSection(): TreeNode {
-  const ent: TreeEntity = { default_name: false, id: 'ent', name: 'product', attributes: [], m2m: false, relations: [] }
-  const svc: TreeService = { default_name: false, has_migrations: true, migration: null,
+  const ent: TreeEntity = { id: 'ent', name: 'product', attributes: [], m2m: false, relations: [] }
+  const svc: TreeService = { has_migrations: true, migration: null,
     id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false,
     has_fields: false, fixed: false, entities: [ent], controllers: [],
   }
@@ -20,7 +20,7 @@ function entitiesSection(): TreeNode {
 const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '')
 
 function controllersSection(): TreeNode {
-  const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
+  const svc: TreeService = { has_migrations: false, migration: null,
     id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
     has_fields: false, fixed: false, entities: [], controllers: [],
   }
@@ -31,17 +31,17 @@ function controllersSection(): TreeNode {
 
 describe('SectionPanel: группы с endpoint (TASK 17, 18, 21, 22, FAQ 9)', () => {
   it('у каждой группы путь, строка endpoint — ячейки имя, метод, путь (FAQ 7); под endpoint контроллера — «+ Endpoint»', () => {
-    const ep = { default_name: false, id: 'ep', name: 'list', method: 'post', path: '/list', full_path: '/api/item/list', draft: false, missing: [], request: [], response: [] }
-    const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
+    const ep = { id: 'ep', name: 'list', method: 'post', path: '/list', full_path: '/api/item/list', draft: false, missing: [], request: [], response: [] }
+    const svc: TreeService = { has_migrations: false, migration: null,
       id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
       has_fields: false, fixed: false, entities: [],
-      controllers: [{ default_name: false, id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [ep] }],
+      controllers: [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [ep] }],
     }
     const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controllers')
     if (!section) throw new Error('нет раздела контроллеров')
     const html = render(SectionPanel, { props: { node: section } }).body
     expect(html).toContain('/api/item')
-    expect(strip(html)).toMatch(/<span class="cell[^"]*">POST<\/span>\s*<span class="cell[^"]*">\/api\/item\/list<\/span>/)
+    expect(strip(html)).toMatch(/<span class="cell[^"]*"(?: style="[^"]*")?>POST<\/span>\s*<span class="cell[^"]*">\/api\/item\/list<\/span>/)
     const plus = listAddAt(html, 'Добавить endpoint', 'Endpoint')
     expect(plus).toBeGreaterThan(html.indexOf('/api/item/list'))
     expect(html.indexOf('aria-label="Удалить контроллер"')).toBeGreaterThan(-1)
@@ -63,7 +63,7 @@ describe('SectionPanel: список детей, плюсы под списко�
     expect(html).toContain('aria-label="Удалить таблицу"')
     const end = html.lastIndexOf('</ul>')
     expect(listAddAt(html, 'Добавить таблицу', 'Таблица')).toBeGreaterThan(end)
-    expect(html.slice(end)).toContain('>Таблица m2m<')
+    expect(html.slice(end)).toContain('>Таблица many-to-many<')
   })
 
   it('строка таблицы — ячейка имени и ячейка кнопок в сетке из 2 колонок (TASK 4, FAQ 9, 10)', () => {
@@ -81,15 +81,15 @@ describe('SectionHeader: действия сразу за заголовком, 
 
 describe('SectionPanel: одна сетка на странице «Контроллеры» (TASK 5, 6, 7, FAQ 9, 10, 11)', () => {
   const ep = (id: string, name: string, full_path: string) =>
-    ({ default_name: false, id, name, method: 'get', path: '', full_path, draft: false, missing: [], request: [], response: [] })
+    ({ id, name, method: 'get', path: '', full_path, draft: false, missing: [], request: [], response: [] })
 
   it('контроллеры и их endpoint — прямые строки одной сетки из 4 колонок; путь контроллера в ячейке пути', () => {
-    const svc: TreeService = { default_name: false, has_migrations: false, migration: null,
+    const svc: TreeService = { has_migrations: false, migration: null,
       id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
       has_fields: false, fixed: false, entities: [],
       controllers: [
-        { default_name: false, id: 'c1', name: 'item', path: '/api/item', dtos: [], endpoints: [ep('e1', 'list', '/api/item/list')] },
-        { default_name: false, id: 'c2', name: 'user', path: '/api/user', dtos: [], endpoints: [ep('e2', 'get', '/api/user/get')] },
+        { id: 'c1', name: 'item', path: '/api/item', dtos: [], endpoints: [ep('e1', 'list', '/api/item/list')] },
+        { id: 'c2', name: 'user', path: '/api/user', dtos: [], endpoints: [ep('e2', 'get', '/api/user/get')] },
       ],
     }
     const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controllers')

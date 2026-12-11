@@ -30,7 +30,5 @@ func (c *Create) Handle(ctx context.Context, req request.ServiceCreate) (*respon
 		return nil, err
 	}
 
-	c.rep.SetDefaultName(req.Id, req.Name == "")
-
 	return &response.ServiceCreate{}, nil
 }

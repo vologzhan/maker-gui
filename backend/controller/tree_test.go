@@ -156,3 +156,26 @@ func TestTreeFieldTypes(t *testing.T) {
 	out := a.ok("GET", "/api/tree", nil)
 	assert.Equal(t, []any{"int", "datetime", "uuid", "string", "float", "json", "bool"}, out["field_types"])
 }
+
+// Сервис, таблица, контроллер и endpoint имеют имя без отметки «по умолчанию» (№19): ключа default_name в дереве нет;
+// у колонки ключ остаётся.
+func TestTreeHasNoDefaultNameForNamedKinds(t *testing.T) {
+	a := newAPI(t, t.TempDir())
+	serviceId := uuid.New().String()
+	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop", "template": "go"})
+	entityId := uuid.New().String()
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "product"})
+	ctlId := uuid.New().String()
+	a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "item", "path": "/api/item"})
+	epId := uuid.New().String()
+	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": epId, "name": "archive", "method": "POST", "path": "/archive"})
+
+	svc := serviceNode(a, serviceId)
+	assert.NotContains(t, svc, "default_name")
+	ent := entitiesOf(a, serviceId)[0]
+	assert.NotContains(t, ent, "default_name")
+	assert.Contains(t, list(ent["attributes"])[0], "default_name")
+	ctl := controllersOf(a, serviceId)[0]
+	assert.NotContains(t, ctl, "default_name")
+	assert.NotContains(t, list(ctl["endpoints"])[0], "default_name")
+}

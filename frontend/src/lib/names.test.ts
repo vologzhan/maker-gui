@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasNameEdit, nameInput, namePlaceholder } from './names'
+import { hasNameEdit, hasRenameValue, nameInput, namePlaceholder } from './names'
 
 describe('nameInput (FAQ 4): поле имени узла с default_name пустое', () => {
   it('у узла с default_name значение поля — пустая строка', () => {
@@ -29,5 +29,15 @@ describe('namePlaceholder: имя по умолчанию — подсказко
   it('у узла с default_name — само имя, у обычного — пусто', () => {
     expect(namePlaceholder(true, 'new_table')).toBe('new_table')
     expect(namePlaceholder(false, 'users')).toBe('')
+  })
+})
+
+describe('hasRenameValue (№21): inline-переименование в дереве', () => {
+  it('пустое имя — отмена, запрос не уходит', () => {
+    expect(hasRenameValue('')).toBe(false)
+  })
+
+  it('введённое имя — переименование', () => {
+    expect(hasRenameValue('users')).toBe(true)
   })
 })

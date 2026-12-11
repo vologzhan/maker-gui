@@ -393,11 +393,11 @@ func TestM2mTable(t *testing.T) {
 		a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": name})
 	}
 	for _, tables := range [][]string{{"post"}, {"post", "tag", "user"}, {"post", "nope"}} {
-		code, _ := a.do("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "", "link_tables": tables})
+		code, _ := a.do("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "bad", "link_tables": tables})
 		assert.Equal(t, http.StatusBadRequest, code, tables)
 	}
 	linkId := uuid.New().String()
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": linkId, "name": "", "link_tables": []string{"post", "tag"}})
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": linkId, "name": "post_tag", "link_tables": []string{"post", "tag"}})
 
 	e := entityNamed(a, "post_tag")
 	assert.Equal(t, true, e["m2m"])
@@ -440,15 +440,15 @@ func TestM2mTable(t *testing.T) {
 	assert.Equal(t, false, attributeNamed(a, "post_tag", "owner_id")["link"])
 	a.ok("DELETE", "/api/attribute/"+attributeNamed(a, "post_tag", "owner_id")["id"].(string), nil)
 
-	// ручное имя связки; самоссылка — второе имя колонки с номером; занятое имя таблицы — с номером
+	// имя связки; самоссылка — второе имя колонки с номером; занятое имя таблицы — 409
 	serviceId = services(a)[0]["id"].(string) // id после перечитывания новые
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "likes", "link_tables": []string{"post", "user"}})
 	assert.Len(t, linkIds(a, "likes"), 2)
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "", "link_tables": []string{"user", "user"}})
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "user_user", "link_tables": []string{"user", "user"}})
 	assert.Equal(t, true, attributeNamed(a, "user_user", "user_id")["link"])
 	assert.Equal(t, true, attributeNamed(a, "user_user", "user_id_2")["link"])
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "", "link_tables": []string{"post", "tag"}})
-	assert.Len(t, linkIds(a, "post_tag_1"), 2)
+	code, _ = a.do("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "post_tag", "link_tables": []string{"post", "tag"}})
+	assert.Equal(t, http.StatusConflict, code, "занятое имя таблицы")
 }
 
 // newPostTag — сервис shop с таблицами post, tag и связкой post_tag.
@@ -459,7 +459,7 @@ func newPostTag(t *testing.T, dir string) *api {
 	for _, name := range []string{"post", "tag", "x"} {
 		a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": name})
 	}
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "", "link_tables": []string{"post", "tag"}})
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "post_tag", "link_tables": []string{"post", "tag"}})
 	return a
 }
 
@@ -705,7 +705,7 @@ func TestM2mRelationNameSurvivesReload(t *testing.T) {
 	for _, name := range []string{"post", "tag"} {
 		a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": name})
 	}
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "", "link_tables": []string{"post", "tag"}})
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "post_tag", "link_tables": []string{"post", "tag"}})
 
 	file := filepath.Join(dir, "shop/entity/tag.go")
 	assert.Contains(t, readFile(t, file), "\tPosts []Post `bun:\"m2m:post_tag,join:Tag=Post\"`")
