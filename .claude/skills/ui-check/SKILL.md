@@ -67,10 +67,13 @@ npm run ui-check -- <абсолютный путь папки для скрин�
 | 08-menu-entity | меню таблицы | 15 |
 | 09-page-controllers | страница раздела контроллеров | 2, 3, 9, 14 |
 | 09b-hover-remove-controller | наведение на корзину контроллера: подсвечены он и его endpoint | — |
+| 09d-dialog-controller-path | окно создания контроллера: путь `/api/order-item` заполняется при вводе имени | — |
 | 10-page-controller | страница контроллера: endpoints, типы DTO | 2–5, 9, 12, 14 |
+| 10e-page-controller-path-follows | страница контроллера: путь меняется при вводе имени, до сохранения | — |
 | 10b-hover-remove-dto | наведение на корзину типа DTO: подсвечен блок типа | — |
 | 10c-hover-remove-page | наведение на корзину в заголовке: подсвечена вся страница | — |
 | 11-page-endpoint | страница endpoint: префикс пути, request/response, чекбоксы | 2–5, 9, 11, 12 |
+| 11e-page-endpoint-path-follows | страница endpoint: путь `/search-all` меняется при вводе имени | — |
 | 11b-hover-remove-field | наведение на корзину поля: подсвечена строка | — |
 | 11c-page-endpoint-empty-path | endpoint с пустым путём: путь не помечен «не заполнено», строка не съезжает (FAQ 26) | — |
 | 11d-page-endpoint-bad-path | ошибка пути 400: красная рамка суффикса, строка не сдвинута (ревью раунд 3, №5) | — |

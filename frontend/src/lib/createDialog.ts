@@ -1,5 +1,6 @@
 import { addLabel } from './labels'
 import { HTTP_METHODS } from './panel/requests'
+import { CONTROLLER_PATH, ENDPOINT_PATH, followed, type FollowRule } from './follow'
 import type { TreeNode } from './tree'
 
 /** Что создаётся внутри узла дерева (TASK 3, №5): m2m — таблица-связка many-to-many. */
@@ -31,6 +32,15 @@ const REQUIRED: Record<CreateKind, CreateField[]> = {
 /** Новое окно: имя и путь пустые, метод GET (№16), шаблон сервиса — первый из списка (№20). */
 export function emptyValues(templates: string[] = []): CreateValues {
   return { name: '', path: '', method: HTTP_METHODS[0], links: ['', ''], template: templates[0] ?? '' }
+}
+
+/** Поля, которые следуют за именем: то же правило, что на странице узла. */
+const FOLLOWS: Partial<Record<CreateKind, FollowRule>> = { controller: CONTROLLER_PATH, endpoint: ENDPOINT_PATH }
+
+/** Ввод имени в окне: зависимый путь пересчитывается сразу (общее правило follow.ts). */
+export function withName(kind: CreateKind, values: CreateValues, name: string): CreateValues {
+  const rule = FOLLOWS[kind]
+  return { ...values, name, path: rule ? followed(rule, values.name, values.path, name) : values.path }
 }
 
 function filled(field: CreateField, values: CreateValues): boolean {

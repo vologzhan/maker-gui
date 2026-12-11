@@ -2,7 +2,7 @@
   import Modal from './Modal.svelte'
   import { untrack } from 'svelte'
   import { submitCreate } from './actions'
-  import { createTitle, emptyValues, isReady, linkTableOptions, type CreateRequest } from './createDialog'
+  import { createTitle, emptyValues, isReady, linkTableOptions, withName, type CreateRequest } from './createDialog'
   import { HTTP_METHODS } from './panel/requests'
   import { errorText } from './toasts.svelte'
 
@@ -47,7 +47,7 @@
   {/if}
   <label>
     Имя
-    <input bind:value={values.name} />
+    <input bind:value={() => values.name, (name) => (values = withName(kind, values, name))} />
   </label>
   {#if kind === 'service'}
     <label>

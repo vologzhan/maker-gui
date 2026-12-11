@@ -13,6 +13,8 @@
   import { ancestor, endpointDtoNames, hasFieldsOf } from './fieldRows'
   import type { TreeController } from '../../api/response/tree'
   import { endpointUpdate, httpMethod, HTTP_METHODS } from './requests'
+  import { ENDPOINT_PATH } from '../follow'
+  import { follower } from '../follow.svelte'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -21,6 +23,8 @@
   const dtoNames = $derived(endpointDtoNames(node))
   /** Путь группы (контроллера): серым префиксом перед путём endpoint (FAQ 10). */
   const groupPath = $derived((ancestor(node, 'controller')?.data as TreeController | undefined)?.path ?? '')
+  /** Путь следует за вводом имени сразу — то же правило, что в окне создания. */
+  const path = follower(ENDPOINT_PATH, () => d.name, () => d.path)
 </script>
 
 <div>
@@ -30,6 +34,7 @@
     value={d.name}
     required
     missing={node.missing.includes('name')}
+    oninput={path.input}
     onsave={(name) => saveForm(() => endpoint.update(endpointUpdate(d, { name: name as string })))}
   />
   <div class="field-row route">
@@ -56,7 +61,7 @@
           <Field
             hideLabel
             label="Путь"
-            value={d.path}
+            value={path.target}
             onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v as string })))}
           />
         </div>

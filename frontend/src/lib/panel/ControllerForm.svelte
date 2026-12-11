@@ -15,6 +15,8 @@
   import PageHeader from './PageHeader.svelte'
   import { dtoNamesOfController, hasFieldsOf } from './fieldRows'
   import { controllerUpdate } from './requests'
+  import { CONTROLLER_PATH } from '../follow'
+  import { follower } from '../follow.svelte'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -22,7 +24,8 @@
   const withFields = $derived(hasFieldsOf(node))
   const dtoNames = $derived(dtoNamesOfController(d))
   const endpointCreate = $derived(panelCreate(node))
-
+  /** Путь следует за вводом имени сразу — то же правило, что в окне создания. */
+  const path = follower(CONTROLLER_PATH, () => d.name, () => d.path)
 </script>
 
 <div>
@@ -32,11 +35,12 @@
     value={d.name}
     required
     missing={node.missing.includes('name')}
+    oninput={path.input}
     onsave={(name) => saveForm(() => controller.update(controllerUpdate(d, { name: name as string })))}
   />
   <Field
     label="Путь"
-    value={d.path}
+    value={path.target}
     required
     onsave={(v) => saveForm(() => controller.update(controllerUpdate(d, { path: v as string })))}
   />

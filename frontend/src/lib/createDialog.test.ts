@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createTitle, emptyValues, isReady, linkTableOptions, missingFields, type CreateKind, type CreateValues } from './createDialog'
+import { createTitle, emptyValues, withName, isReady, linkTableOptions, missingFields, type CreateKind, type CreateValues } from './createDialog'
 import type { TreeNode } from './tree'
 
 function values(change: Partial<CreateValues> = {}): CreateValues {
@@ -65,5 +65,28 @@ describe('linkTableOptions (FAQ 57)', () => {
   it('в выборе — записанные таблицы раздела, без черновиков', () => {
     const anchor = node('entities', 'Таблицы', [node('entity', 'post'), node('entity', 'tag'), node('entity', 'draft_one', [], true)])
     expect(linkTableOptions(anchor)).toEqual(['post', 'tag'])
+  })
+})
+
+describe('окно создания: путь следует за именем (общее правило follow.ts)', () => {
+  it('контроллер: пустой путь заполняется при вводе имени и следует за ним посимвольно', () => {
+    let v = withName('controller', emptyValues(), 'u')
+    expect(v.path).toBe('/api/u')
+    v = withName('controller', v, 'user_p')
+    expect(v).toMatchObject({ name: 'user_p', path: '/api/user-p' })
+  })
+
+  it('контроллер: стёртое имя очищает выведенный путь, введённый вручную путь сохраняется', () => {
+    expect(withName('controller', values({ name: 'user', path: '/api/user' }), '').path).toBe('')
+    expect(withName('controller', values({ name: 'user', path: '/v1/users' }), 'users').path).toBe('/v1/users')
+  })
+
+  it('endpoint: пустой путь остаётся пустым (FAQ 26), выведенный из имени — следует', () => {
+    expect(withName('endpoint', emptyValues(), 'get').path).toBe('')
+    expect(withName('endpoint', values({ name: 'get', path: '/get' }), 'get_all').path).toBe('/get-all')
+  })
+
+  it('таблица: путь не трогается', () => {
+    expect(withName('entity', values({ path: '' }), 'user').path).toBe('')
   })
 })

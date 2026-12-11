@@ -18,6 +18,7 @@
     warning = '',
     disabled = false,
     hideLabel = false,
+    oninput,
     onsave,
   }: {
     label: string
@@ -35,6 +36,8 @@
     disabled?: boolean
     /** Ячейка таблицы: подпись не выводится, label остаётся aria-label. */
     hideLabel?: boolean
+    /** Ввод в текстовое поле до сохранения: от него сразу пересчитываются зависимые поля (follow.svelte.ts). */
+    oninput?: (value: string) => void
     onsave: (value: Value) => Promise<unknown>
   } = $props()
 
@@ -97,7 +100,10 @@
       value={local}
       placeholder={placeholder || undefined}
       {disabled}
-      oninput={(e) => (local = e.currentTarget.value)}
+      oninput={(e) => {
+        local = e.currentTarget.value
+        oninput?.(local)
+      }}
       onblur={(e) => commit(e.currentTarget.value, 'blur')}
       onkeydown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur()

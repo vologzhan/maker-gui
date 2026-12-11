@@ -308,6 +308,12 @@ async function open(page, base, path) {
   await page.waitForLoadState('networkidle')
 }
 
+/** Значение поля ввода — иначе ошибка прогона. @param {import('playwright').Locator} input @param {string} want */
+async function expectValue(input, want) {
+  const got = await input.inputValue()
+  if (got !== want) throw new Error(`ожидалось значение ${want}, получено ${got}`)
+}
+
 /**
  * Перечень экранов (TASK 1–16): меню дерева и каждая страница. Скриншоты — <out>/<NN>-<имя>.png.
  * @param {import('playwright').Page} page @param {string} base @param {string} out @param {string} svc @param {string | null} self
@@ -367,14 +373,26 @@ async function shoot(page, base, out, svc, self) {
   // окно создания контроллера (TASK 3): занятое имя — ошибка бэкенда в окне, окно открыто
   await page.getByRole('button', { name: 'Добавить контроллер' }).last().click()
   const ctlDlg = page.getByRole('dialog', { name: 'Добавить контроллер' })
+  // путь следует за вводом имени сразу (follow.ts)
+  await ctlDlg.locator('input').nth(0).pressSequentially('order_item')
+  await expectValue(ctlDlg.locator('input').nth(1), '/api/order-item')
+  await shot('09d-dialog-controller-path')
   await ctlDlg.locator('input').nth(0).fill('product')
-  await ctlDlg.locator('input').nth(1).fill('/api/product')
+  await expectValue(ctlDlg.locator('input').nth(1), '/api/product')
   await ctlDlg.getByRole('button', { name: 'Создать' }).click()
   await ctlDlg.getByRole('alert').waitFor()
   await shot('09c-dialog-controller-error')
   await ctlDlg.getByRole('button', { name: 'Отмена' }).click()
   await open(page, base, ctl)
   await shot('10-page-controller')
+  // ввод имени на странице: путь меняется до сохранения; вернуть имя — сохранять нечего
+  const ctlName = page.getByRole('textbox', { name: 'Имя' }).first()
+  await ctlName.fill('')
+  await ctlName.pressSequentially('product_item')
+  await expectValue(page.getByRole('textbox', { name: 'Путь' }).first(), '/api/product-item')
+  await shot('10e-page-controller-path-follows')
+  await ctlName.fill('product')
+  await ctlName.blur()
   // окно создания endpoint со страницы контроллера: имя, метод, путь
   await page.getByRole('button', { name: 'Добавить endpoint' }).last().click()
   const epDlg = page.getByRole('dialog', { name: 'Добавить endpoint' })
@@ -385,6 +403,13 @@ async function shoot(page, base, out, svc, self) {
   await hover(page.locator('.page-header').getByRole('button', { name: 'Удалить контроллер' }), '10c-hover-remove-page')
   await open(page, base, [...ctl, 'search'])
   await shot('11-page-endpoint')
+  const epName = page.getByRole('textbox', { name: 'Имя' }).first()
+  await epName.fill('')
+  await epName.pressSequentially('search_all')
+  await expectValue(page.locator('.suffix input[type="text"]'), '/search-all')
+  await shot('11e-page-endpoint-path-follows')
+  await epName.fill('search')
+  await epName.blur()
   await hover(page.locator('tr').nth(2).getByRole('button', { name: 'Удалить поле' }), '11b-hover-remove-field')
   await open(page, base, [...ctl, 'archive'])
   await shot('11c-page-endpoint-empty-path')
