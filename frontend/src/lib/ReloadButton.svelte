@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { saveForm, reportSaveError } from './actions'
+  import { saveOrReport } from './actions'
   import { service } from '../api/controller/service'
 
   function reload() {
-    saveForm(() => service.reload({})).catch(reportSaveError)
+    void saveOrReport(() => service.reload({}))
   }
 </script>
 

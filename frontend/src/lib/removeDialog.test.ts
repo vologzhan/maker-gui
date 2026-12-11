@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeGet, TreeService } from '../api/response/tree'
-import { removeDialog } from './removeDialog'
+import { columnRemoveDialog, dtoRemoveDialog, fieldRemoveDialog, removeDialog } from './removeDialog'
 import { buildTree, flatten, type TreeNode } from './tree'
 
 const svc: TreeService = { has_migrations: false, migration: null,
@@ -38,5 +38,13 @@ describe('removeDialog', () => {
     expect(removeDialog(nodeOf('endpoint'), 0).title).toContain('Удалить endpoint')
     expect(removeDialog(nodeOf('entity'), 0).title).toContain('Удалить таблицу')
     expect(removeDialog(nodeOf('entity'), 0).requireName).toBeNull()
+  })
+
+  it('колонка, поле и тип DTO: заголовок с именем, у типа — счётчик полей (FAQ 7)', () => {
+    expect(columnRemoveDialog('title').title).toBe('Удалить колонку «title»?')
+    expect(fieldRemoveDialog('query').title).toBe('Удалить поле «query»?')
+    expect(dtoRemoveDialog('tag', 2)).toMatchObject({ title: 'Удалить тип «tag»?', requireName: null })
+    expect(dtoRemoveDialog('tag', 2).text).toContain('полей: 2')
+    expect(dtoRemoveDialog('tag', 0).text).not.toContain('полей')
   })
 })

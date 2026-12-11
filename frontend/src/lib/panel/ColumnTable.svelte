@@ -2,9 +2,10 @@
   import EditTable from './EditTable.svelte'
   import type { TreeAttribute } from '../../api/response/tree'
   import { attribute } from '../../api/controller/attribute'
-  import { reportSaveError, saveForm } from '../actions'
-  import ConfirmDialog from '../ConfirmDialog.svelte'
-  import RemoveButton from '../RemoveButton.svelte'
+  import { saveForm, saveOrReport } from '../actions'
+  import RemoveConfirm from '../ui/RemoveConfirm.svelte'
+  import { removeLabel } from '../labels'
+  import { columnRemoveDialog } from '../removeDialog'
   import { treeStore } from '../state.svelte'
   import Field from './Field.svelte'
   import TextButton from './TextButton.svelte'
@@ -25,20 +26,10 @@
 
   const rows = $derived(columnRows(attributes, m2m))
 
-  let confirm = $state<TreeAttribute | null>(null)
-
   function save(a: TreeAttribute, change: AttributeChange) {
     return saveForm(() => attribute.update(attributeUpdate(a, change)))
   }
 
-  async function remove(a: TreeAttribute) {
-    confirm = null
-    try {
-      await saveForm(() => attribute.delete({ id: a.id }))
-    } catch (error) {
-      reportSaveError(error)
-    }
-  }
 </script>
 
 <EditTable heads={['Имя', 'Тип', 'FK-таблица', 'Длина', 'Unique', 'Nullable', 'Default', '']} empty={rows.length === 0} emptyText="Колонок пока нет.">
@@ -111,23 +102,13 @@
               onclick={() => save(a, { primary_key: !a.primary_key })}
             />
           {:else if canRemove(row)}
-            <RemoveButton kind="column" onclick={() => (confirm = a)} />
+            <RemoveConfirm label={removeLabel('column')} dialog={columnRemoveDialog(a.name_db)} onremove={() => saveOrReport(() => attribute.delete({ id: a.id }))} />
           {/if}
         </td>
       </tr>
     {/each}
 </EditTable>
 
-{#if confirm}
-  {@const target = confirm}
-  <ConfirmDialog
-    title={`Удалить колонку «${target.name_db}»?`}
-    text="Колонка будет удалена."
-    confirmLabel="Удалить"
-    onconfirm={() => remove(target)}
-    oncancel={() => (confirm = null)}
-  />
-{/if}
 
 <style>
   td :global(input[type='text']),

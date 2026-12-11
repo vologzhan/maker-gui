@@ -32,10 +32,6 @@ export function endpointDtoNames(node: TreeNode): string[] {
   return controller ? dtoNamesOfController(controller.data as TreeController) : []
 }
 
-export function dtoRemoveText(fieldCount: number): string {
-  return fieldCount > 0 ? `Вместе с ним будет удалено полей: ${fieldCount}.` : 'Тип будет удалён.'
-}
-
 export function hasFieldsOf(node: TreeNode): boolean {
   const service = ancestor(node, 'service')
   return service ? (service.data as TreeService).has_fields : false

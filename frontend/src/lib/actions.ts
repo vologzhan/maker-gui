@@ -127,6 +127,14 @@ export async function saveForm(op: () => Promise<unknown>): Promise<void> {
   await treeStore.reload()
 }
 
+export async function saveOrReport(op: () => Promise<unknown>): Promise<void> {
+  try {
+    await saveForm(op)
+  } catch (error) {
+    reportSaveError(error)
+  }
+}
+
 function renameCall(node: TreeNode, name: string): Promise<unknown> {
   const { id } = node
   switch (node.kind) {

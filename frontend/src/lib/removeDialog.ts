@@ -1,10 +1,9 @@
-import { removeLabel } from './labels'
+import { removeLabel, type ItemKind } from './labels'
 import type { TreeNode } from './tree'
+import type { RemoveDialog } from './ui/RemoveConfirm.svelte'
 
-export interface RemoveDialog {
-  title: string
-  text: string
-  requireName: string | null
+function dialog(kind: ItemKind, name: string, text: string, requireName: string | null = null): RemoveDialog {
+  return { title: `${removeLabel(kind)} «${name}»?`, text, requireName }
 }
 
 function withCount(base: string, count: number): string {
@@ -15,29 +14,13 @@ export function removeDialog(node: TreeNode, count: number): RemoveDialog {
   const name = node.name
   switch (node.kind) {
     case 'service':
-      return {
-        title: `${removeLabel('service')} «${name}»?`,
-        text: withCount('Сервис будет удалён.', count),
-        requireName: name,
-      }
+      return dialog('service', name, withCount('Сервис будет удалён.', count), name)
     case 'controller':
-      return {
-        title: `${removeLabel('controller')} «${name}»?`,
-        text: withCount('Контроллер и его endpoint будут удалены.', count),
-        requireName: null,
-      }
+      return dialog('controller', name, withCount('Контроллер и его endpoint будут удалены.', count))
     case 'entity':
-      return {
-        title: `${removeLabel('entity')} «${name}»?`,
-        text: withCount('Таблица и её колонки будут удалены.', count),
-        requireName: null,
-      }
+      return dialog('entity', name, withCount('Таблица и её колонки будут удалены.', count))
     case 'endpoint':
-      return {
-        title: `${removeLabel('endpoint')} «${name}»?`,
-        text: withCount('Endpoint будет удалён.', count),
-        requireName: null,
-      }
+      return dialog('endpoint', name, withCount('Endpoint будет удалён.', count))
     default:
       return {
         title: `Удалить «${name}»?`,
@@ -45,4 +28,16 @@ export function removeDialog(node: TreeNode, count: number): RemoveDialog {
         requireName: null,
       }
   }
+}
+
+export function columnRemoveDialog(name: string): RemoveDialog {
+  return dialog('column', name, 'Колонка будет удалена.')
+}
+
+export function fieldRemoveDialog(name: string): RemoveDialog {
+  return dialog('field', name, 'Поле будет удалено.')
+}
+
+export function dtoRemoveDialog(name: string, fieldCount: number): RemoveDialog {
+  return dialog('dto', name, fieldCount > 0 ? `Вместе с ним будет удалено полей: ${fieldCount}.` : 'Тип будет удалён.')
 }

@@ -3,11 +3,12 @@
   import NameField from './NameField.svelte'
   import type { TreeField } from '../../api/response/tree'
   import { field } from '../../api/controller/field'
-  import { reportSaveError, saveForm } from '../actions'
+  import { saveForm, saveOrReport } from '../actions'
   import { sourceOptions, typeOptions } from '../fieldType'
   import { treeStore } from '../state.svelte'
-  import ConfirmDialog from '../ConfirmDialog.svelte'
-  import RemoveButton from '../RemoveButton.svelte'
+  import RemoveConfirm from '../ui/RemoveConfirm.svelte'
+  import { removeLabel } from '../labels'
+  import { fieldRemoveDialog } from '../removeDialog'
   import Field from './Field.svelte'
   import { fieldRows, type TablePart } from './fieldRows'
   import { fieldUpdate, type FieldChange } from './requests'
@@ -26,19 +27,8 @@
   const types = $derived(typeOptions(treeStore.fieldTypes, dtoNames))
   const hasSource = $derived(part === 'request')
 
-  let confirm = $state<TreeField | null>(null)
-
   function save(f: TreeField, change: FieldChange) {
     return saveForm(() => field.update(fieldUpdate(f, change)))
-  }
-
-  async function remove(f: TreeField) {
-    confirm = null
-    try {
-      await saveForm(() => field.delete({ id: f.id }))
-    } catch (error) {
-      reportSaveError(error)
-    }
   }
 
   const heads = $derived(['Имя', 'Тип', 'Массив', 'Необязательное', ...(hasSource ? ['Источник'] : []), ''])
@@ -75,23 +65,13 @@
         {/if}
         <td class="actions">
           {#if row.removable}
-            <RemoveButton kind="field" onclick={() => (confirm = f)} />
+            <RemoveConfirm label={removeLabel('field')} dialog={fieldRemoveDialog(f.name)} onremove={() => saveOrReport(() => field.delete({ id: f.id }))} />
           {/if}
         </td>
       </tr>
     {/each}
 </EditTable>
 
-{#if confirm}
-  {@const target = confirm}
-  <ConfirmDialog
-    title={`Удалить поле «${target.name}»?`}
-    text="Поле будет удалено."
-    confirmLabel="Удалить"
-    onconfirm={() => remove(target)}
-    oncancel={() => (confirm = null)}
-  />
-{/if}
 
 <style>
   .error {

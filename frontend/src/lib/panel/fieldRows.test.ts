@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeField, TreeGet } from '../../api/response/tree'
 import { buildTree, flatten } from '../tree'
-import { createFieldBody, dtoRemoveText, endpointDtoNames, fieldRows, hasFieldsOf } from './fieldRows'
+import { createFieldBody, endpointDtoNames, fieldRows, hasFieldsOf } from './fieldRows'
 import { typeOptions } from '../fieldType'
 
 const plain: TreeField = { default_name: false,
@@ -79,10 +79,5 @@ describe('DTO-тип: строки, имя и текст удаления', () =
     const [row] = fieldRows([plain], 'dto')
     expect(row.locks.hasSource).toBe(false)
     expect(row.removable).toBe(true)
-  })
-
-  it('текст удаления типа содержит счётчик полей (FAQ 7)', () => {
-    expect(dtoRemoveText(2)).toContain('полей: 2')
-    expect(dtoRemoveText(0)).not.toContain('полей')
   })
 })
