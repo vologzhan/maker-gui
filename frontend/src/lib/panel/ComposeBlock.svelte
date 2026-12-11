@@ -2,7 +2,8 @@
   import { ENTITY } from '../dictionary'
   import { service } from '../../api/controller/service'
   import type { ServiceContainers } from '../../api/response/service'
-  import { composeErrorText, composeVisible } from './compose'
+  import { composeVisible } from './compose'
+  import { errorText } from '../toasts.svelte'
   import ComposeActions from './ComposeActions.svelte'
   import SectionHeader from './SectionHeader.svelte'
 
@@ -24,7 +25,7 @@
       if (serviceId !== id) return
       status = null
       failed = true
-      error = composeErrorText(e)
+      error = errorText(e)
     }
   }
 
@@ -35,7 +36,7 @@
       await command(id)
       await load(id)
     } catch (e) {
-      error = composeErrorText(e)
+      error = errorText(e)
     } finally {
       busy = false
     }

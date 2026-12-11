@@ -1,5 +1,3 @@
-import { HttpError } from '../api/http'
-
 export interface Toast {
   id: number
   text: string
@@ -22,7 +20,7 @@ export function notify(text: string): void {
 }
 
 export function errorText(error: unknown): string {
-  return error instanceof HttpError || error instanceof Error ? error.message : String(error)
+  return error instanceof Error ? error.message : String(error)
 }
 
 export function notifyError(error: unknown): void {
