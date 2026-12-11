@@ -6,7 +6,8 @@
   import Field from './Field.svelte'
   import { noSave } from './readonly'
   import { relationUpdate } from './requests'
-  import GoToTableButton from './GoToTableButton.svelte'
+  import GoToField from '../ui/GoToField.svelte'
+  import { tableTarget } from './goTo'
   import type { TreeNode } from '../tree'
 
   let { relations, section = null }: { relations: TreeRelation[]; section?: TreeNode | null } = $props()
@@ -34,10 +35,9 @@
         </td>
         <td><Field hideLabel label="Тип" value={r.kind} disabled onsave={noSave} /></td>
         <td>
-          <div class="fk">
+          <GoToField target={tableTarget(section, r.table)}>
             <Field hideLabel label="Таблица" value={r.table} disabled onsave={noSave} />
-            <GoToTableButton {section} table={r.table} />
-          </div>
+          </GoToField>
         </td>
         <td><Field hideLabel label="JoinFrom" value={r.join_from} disabled onsave={noSave} /></td>
         <td><Field hideLabel label="JoinTo" value={r.join_to} disabled onsave={noSave} /></td>
@@ -47,11 +47,6 @@
 
 <style>
   /* поле и кнопка перехода в одной ячейке */
-  .fk {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
   /* поля таблицы — по ширине колонки: таблица помещается в панель (FAQ 55) */
   td :global(input[type='text']),
   td :global(select) {

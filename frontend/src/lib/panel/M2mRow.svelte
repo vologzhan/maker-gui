@@ -4,7 +4,8 @@
   import { entity } from '../../api/controller/entity'
   import { saveForm } from '../actions'
   import Select from '../ui/Select.svelte'
-  import GoToTableButton from './GoToTableButton.svelte'
+  import GoToField from '../ui/GoToField.svelte'
+  import { tableTarget } from './goTo'
   import { m2mRowState, pickLinkColumn, toggleM2m } from './m2mRow'
 
   /**
@@ -46,7 +47,7 @@
   {#if row.hint}<span class="hint">{row.hint}</span>{/if}
   {#if row.checked}
     {#each row.selects as select, i (i)}
-      <span class="pair">
+      <GoToField target={tableTarget(section, select.fkTable)}>
         <Select
           label={`Связующая колонка ${i + 1}`}
           missing={select.empty}
@@ -55,8 +56,7 @@
           optionLabel={(id) => select.options.find((option) => option.id === id)?.name_db ?? id}
           onchange={(column) => pick(i as 0 | 1, column)}
         />
-        <GoToTableButton {section} table={select.fkTable} />
-      </span>
+      </GoToField>
     {/each}
   {/if}
 </div>
@@ -83,8 +83,4 @@
     color: var(--muted, #666);
     font-size: var(--font-small);
   }
-  .pair {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }</style>
+</style>

@@ -8,7 +8,8 @@
   import { treeStore } from '../state.svelte'
   import Field from './Field.svelte'
   import TextButton from './TextButton.svelte'
-  import GoToTableButton from './GoToTableButton.svelte'
+  import GoToField from '../ui/GoToField.svelte'
+  import { tableTarget } from './goTo'
   import type { TreeNode } from '../tree'
   import { typeDefault } from './columnDefault'
   import { canRemove, columnNameEdit, columnNameInput, columnRows, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLocked, uniqueByKey } from './columnRows'
@@ -62,7 +63,7 @@
         </td>
         {#if row.isFk}
           <td>
-            <div class="fk">
+            <GoToField target={tableTarget(section, a.fk_table)}>
               <Field
                 hideLabel
                 label="FK-таблица"
@@ -72,8 +73,7 @@
                 missing={a.missing.includes('fk_table')}
                 onsave={(v) => save(a, { fk_table: v as string })}
               />
-              <GoToTableButton {section} table={a.fk_table} />
-            </div>
+            </GoToField>
           </td>
         {:else}
           <td></td>
@@ -131,11 +131,6 @@
 
 <style>
   /* поле и кнопка перехода в одной ячейке */
-  .fk {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
   /* поля таблицы — по ширине колонки: таблица помещается в панель (FAQ 55) */
   td :global(input[type='text']),
   td :global(select) {

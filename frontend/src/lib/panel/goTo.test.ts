@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { tableTarget } from './tableLink'
+import { tableTarget } from './goTo'
 import type { TreeNode } from '../tree'
 
 function node(kind: TreeNode['kind'], name: string, children: TreeNode[] = []): TreeNode {
@@ -18,8 +18,7 @@ describe('tableTarget: кнопка «Перейти к таблице» (TASK 1
     expect(tableTarget(null, 'post')).toEqual({ reason: 'Таблица не найдена' })
   })
 
-  it('имя существующей таблицы раздела — её узел', () => {
-    const target = tableTarget(section, 'post')
-    expect(target).toHaveProperty('node', section.children[0])
+  it('имя существующей таблицы раздела — переход с подписью «Перейти к таблице»', () => {
+    expect(tableTarget(section, 'post')).toMatchObject({ label: 'Перейти к таблице', go: expect.any(Function) })
   })
 })
