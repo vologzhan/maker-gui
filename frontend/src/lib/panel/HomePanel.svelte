@@ -1,6 +1,7 @@
 <script lang="ts">
   import ListAdd from './ListAdd.svelte'
-  import AddServiceButton from '../AddServiceButton.svelte'
+  import CreateButton from './CreateButton.svelte'
+  import { serviceCreateAction } from '../actions'
   import ReloadButton from '../ReloadButton.svelte'
   import type { TreeService } from '../../api/response/tree'
   import type { TreeNode } from '../tree'
@@ -31,7 +32,7 @@
       {/each}
     {/snippet}
   </RowGrid>
-  <ListAdd><AddServiceButton /></ListAdd>
+  <ListAdd><CreateButton action={serviceCreateAction()} /></ListAdd>
 </div>
 
 <style>

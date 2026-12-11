@@ -3,7 +3,8 @@
   import ListAdd from './ListAdd.svelte'
   import type { TreeDto } from '../../api/response/tree'
   import { dto } from '../../api/controller/dto'
-  import AddButton from '../AddButton.svelte'
+  import AddButton from '../ui/AddButton.svelte'
+  import { addProps } from '../labels'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
   import { removeLabel } from '../labels'
   import { dtoRemoveDialog } from '../removeDialog'
@@ -29,7 +30,7 @@
     </div>
   </div>
   <FieldTable part="dto" fields={d.fields} {dtoNames} />
-  <ListAdd><AddButton kind="field" onclick={() => addField(d.id, 'dto', '', dtoNames)} /></ListAdd>
+  <ListAdd><AddButton {...addProps('field')} onclick={() => addField(d.id, 'dto', '', dtoNames)} /></ListAdd>
 </div>
 
 

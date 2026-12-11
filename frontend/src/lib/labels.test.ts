@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addLabel, addText, removeLabel } from './labels'
+import { addLabel, addProps, removeLabel } from './labels'
 
 describe('подписи + и корзины (FAQ 13)', () => {
   it('«Добавить <что>» для всех видов', () => {
@@ -23,10 +23,15 @@ describe('подписи + и корзины (FAQ 13)', () => {
   })
 })
 
-describe('текст плюса под списком', () => {
-  it('имя вида в именительном падеже', () => {
-    expect(['service', 'controller', 'entity', 'endpoint', 'dto', 'field', 'column'].map((k) => addText(k as never))).toEqual([
-      'Сервис', 'Контроллер', 'Таблица', 'Endpoint', 'Тип DTO', 'Поле', 'Колонка',
+describe('addProps: текст и подпись плюса', () => {
+  it('текст — имя вида в именительном падеже, подпись — «Добавить <что>»', () => {
+    expect(['service', 'controller', 'entity', 'm2m', 'endpoint', 'dto', 'field', 'column'].map((k) => addProps(k as never).text)).toEqual([
+      'Сервис', 'Контроллер', 'Таблица', 'Таблица many-to-many', 'Endpoint', 'Тип DTO', 'Поле', 'Колонка',
     ])
+    expect(addProps('m2m').label).toBe('Добавить таблицу many-to-many')
+  })
+
+  it('с именем: текст — имя, подпись — «Добавить <что> <имя>»', () => {
+    expect(addProps('column', 'created_at')).toEqual({ text: 'created_at', label: 'Добавить колонку created_at' })
   })
 })

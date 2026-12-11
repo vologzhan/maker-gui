@@ -1,8 +1,8 @@
 <script lang="ts">
   import { treeStore } from './state.svelte'
   import { navigate, visibleNodes, type NavKey } from './keys'
-  import { menuItems, renameNode, deleteNode, runCreate, type MenuItem } from './actions'
-  import AddServiceButton from './AddServiceButton.svelte'
+  import { menuItems, renameNode, deleteNode, runCreate, serviceCreateAction, type MenuItem } from './actions'
+  import CreateButton from './panel/CreateButton.svelte'
   import ReloadButton from './ReloadButton.svelte'
   import { countRemoved, type TreeNode } from './tree'
   import { hasRenameValue } from './names'
@@ -101,7 +101,7 @@
 
 <div class="tree-wrap">
 <div class="toolbar">
-  <AddServiceButton />
+  <CreateButton action={serviceCreateAction()} />
   <ReloadButton />
 </div>
 <div

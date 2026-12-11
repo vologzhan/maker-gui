@@ -5,7 +5,7 @@ import { service } from '../api/controller/service'
 import { HttpError } from '../api/http'
 import type { TreeController, TreeEndpoint, TreeEntity, TreeService } from '../api/response/tree'
 import { controllerUpdate, endpointUpdate, entityUpdate } from './panel/requests'
-import { addLabel, M2M_ADD_LABEL } from './labels'
+import { addProps } from './labels'
 import type { NodeCreateKind, CreateRequest, CreateValues } from './createDialog'
 import { createDialog } from './createDialog.svelte'
 import { treeStore } from './state.svelte'
@@ -13,7 +13,7 @@ import { resolveSelection, type NodeKind, type TreeNode } from './tree'
 import { notifyError } from './toasts.svelte'
 
 export type MenuItem =
-  | { label: string; op: 'create'; request: CreateRequest }
+  | { label: string; text: string; op: 'create'; request: CreateRequest }
   | { label: string; op: 'rename'; node: TreeNode }
   | { label: string; op: 'delete'; node: TreeNode }
   | { label: string; op: 'migrate'; node: TreeNode }
@@ -26,8 +26,7 @@ const SECTION_CREATE: Partial<Record<NodeKind, NodeCreateKind>> = {
 export type CreateAction = Extract<MenuItem, { op: 'create' }>
 
 function createItem(kind: NodeCreateKind, anchor: TreeNode): CreateAction {
-  const label = kind === 'm2m' ? M2M_ADD_LABEL : addLabel(kind)
-  return { label, op: 'create', request: { kind, anchor } }
+  return { ...addProps(kind), op: 'create', request: { kind, anchor } }
 }
 
 function hasMigrations(node: TreeNode): boolean {
@@ -58,8 +57,8 @@ export function m2mCreateAction(node: TreeNode): CreateAction {
   return createItem('m2m', node)
 }
 
-export function openServiceDialog(): void {
-  createDialog.request = { kind: 'service', templates: treeStore.templates }
+export function serviceCreateAction(): CreateAction {
+  return { ...addProps('service'), op: 'create', request: { kind: 'service', templates: treeStore.templates } }
 }
 
 async function mutate(op: () => Promise<unknown>, followKey?: string): Promise<void> {

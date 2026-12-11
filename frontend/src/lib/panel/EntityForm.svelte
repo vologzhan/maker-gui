@@ -10,7 +10,8 @@
   import PageHeader from './PageHeader.svelte'
   import M2mRow from './M2mRow.svelte'
   import SectionHeader from './SectionHeader.svelte'
-  import AddButton from '../AddButton.svelte'
+  import AddButton from '../ui/AddButton.svelte'
+  import { addProps } from '../labels'
   import { hasColumn, timestampColumns } from './columnRows'
   import { addColumn, addTimestampColumn } from './create'
   import { entityUpdate } from './requests'
@@ -28,12 +29,10 @@
   <SectionHeader level="h3" heading="Колонки" />
   <ColumnTable attributes={data.attributes} {tables} m2m={data.m2m} section={node.parent} />
   <ListAdd>
-    <AddButton kind="column" onclick={() => addColumn(node.id)} />
+    <AddButton {...addProps('column')} onclick={() => addColumn(node.id)} />
     {#each timestampColumns.filter((c) => !hasColumn(data.attributes, c.name)) as column (column.name)}
       <AddButton
-        kind="column"
-        text={column.name}
-        label={`Добавить колонку ${column.name}`}
+        {...addProps('column', column.name)}
         onclick={() => addTimestampColumn(node.id, column)}
       />
     {/each}

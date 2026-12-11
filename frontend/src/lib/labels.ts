@@ -1,9 +1,10 @@
-export type ItemKind = 'service' | 'controller' | 'entity' | 'endpoint' | 'dto' | 'field' | 'column'
+export type ItemKind = 'service' | 'controller' | 'entity' | 'm2m' | 'endpoint' | 'dto' | 'field' | 'column'
 
 const NOUN: Record<ItemKind, string> = {
   service: 'сервис',
   controller: 'контроллер',
   entity: 'таблицу',
+  m2m: 'таблицу many-to-many',
   endpoint: 'endpoint',
   dto: 'тип',
   field: 'поле',
@@ -14,22 +15,19 @@ const NAME: Record<ItemKind, string> = {
   service: 'Сервис',
   controller: 'Контроллер',
   entity: 'Таблица',
+  m2m: 'Таблица many-to-many',
   endpoint: 'Endpoint',
   dto: 'Тип DTO',
   field: 'Поле',
   column: 'Колонка',
 }
 
-export function addText(kind: ItemKind): string {
-  return NAME[kind]
-}
-
-export const M2M_ADD_TEXT = 'Таблица many-to-many'
-
-export const M2M_ADD_LABEL = 'Добавить таблицу many-to-many'
-
 export function addLabel(kind: ItemKind): string {
   return `Добавить ${NOUN[kind]}`
+}
+
+export function addProps(kind: ItemKind, name?: string): { text: string; label: string } {
+  return name === undefined ? { text: NAME[kind], label: addLabel(kind) } : { text: name, label: `${addLabel(kind)} ${name}` }
 }
 
 export function removeLabel(kind: ItemKind): string {

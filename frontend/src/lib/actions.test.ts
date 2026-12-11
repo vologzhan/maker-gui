@@ -31,7 +31,7 @@ vi.mock('../api/controller/controller', () => ({
 }))
 
 import { buildTree, flatten, type TreeNode } from './tree'
-import { m2mCreateAction, menuItems, panelCreate, renameNode, openServiceDialog, runCreate, submitCreate, type CreateAction } from './actions'
+import { m2mCreateAction, menuItems, panelCreate, renameNode, serviceCreateAction, runCreate, submitCreate, type CreateAction } from './actions'
 import { createDialog } from './createDialog.svelte'
 import { emptyValues, type CreateValues } from './createDialog'
 import { HttpError } from '../api/http'
@@ -85,10 +85,10 @@ beforeEach(() => {
   toasts.splice(0)
 })
 
-describe('openServiceDialog («+ Сервис», №20)', () => {
+describe('serviceCreateAction («+ Сервис», №20)', () => {
   it('открывает окно сервиса с шаблонами дерева, без запроса к API', async () => {
     await treeStore.reload()
-    openServiceDialog()
+    await runCreate(serviceCreateAction())
     expect(createDialog.request).toEqual({ kind: 'service', templates: treeStore.templates })
     expect(mocks.svcCreate).not.toHaveBeenCalled()
   })

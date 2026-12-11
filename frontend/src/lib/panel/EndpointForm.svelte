@@ -8,7 +8,8 @@
   import FieldTable from './FieldTable.svelte'
   import PageHeader from './PageHeader.svelte'
   import SectionHeader from './SectionHeader.svelte'
-  import AddButton from '../AddButton.svelte'
+  import AddButton from '../ui/AddButton.svelte'
+  import { addProps } from '../labels'
   import { addField } from './create'
   import { ancestor, endpointDtoNames, hasFieldsOf } from './fieldRows'
   import type { TreeController } from '../../api/response/tree'
@@ -69,10 +70,10 @@
   {#if withFields}
     <SectionHeader level="h3" heading="Request" />
     <FieldTable part="request" fields={d.request} {dtoNames} />
-    <ListAdd><AddButton kind="field" onclick={() => addField(d.id, 'request', httpMethod(d.method), dtoNames)} /></ListAdd>
+    <ListAdd><AddButton {...addProps('field')} onclick={() => addField(d.id, 'request', httpMethod(d.method), dtoNames)} /></ListAdd>
     <SectionHeader level="h3" heading="Response" />
     <FieldTable part="response" fields={d.response} {dtoNames} />
-    <ListAdd><AddButton kind="field" onclick={() => addField(d.id, 'response', httpMethod(d.method), dtoNames)} /></ListAdd>
+    <ListAdd><AddButton {...addProps('field')} onclick={() => addField(d.id, 'response', httpMethod(d.method), dtoNames)} /></ListAdd>
   {/if}
 </div>
 
