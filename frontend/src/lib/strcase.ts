@@ -2,10 +2,6 @@ const isLower = (ch: string) => ch >= 'a' && ch <= 'z'
 const isUpper = (ch: string) => ch >= 'A' && ch <= 'Z'
 const isDelimiter = (ch: string) => ch === '-' || ch === '_' || ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r'
 
-/**
- * kebab-case — порт KebabCase из github.com/stoewer/go-strcase, которым бэкенд выводит путь
- * контроллера: результат на фронте и на бэкенде совпадает символ в символ.
- */
 export function toKebab(input: string): string {
   const s = [...input.trim()]
   let out = ''

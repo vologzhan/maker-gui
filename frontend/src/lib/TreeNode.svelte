@@ -23,7 +23,6 @@
     depth: number
     expanded: boolean
     selected: boolean
-    /** Контекстное меню открыто для этой строки: рамка, выделение не меняется (FAQ 3). */
     menuOpen?: boolean
     renaming: boolean
     onselect: (node: TreeNode) => void
@@ -35,7 +34,6 @@
 
   const template = $derived(node.kind === 'service' ? (node.data as TreeService).template : null)
   const hasChildren = $derived(node.children.length > 0)
-  /** Таблица-связка: серая метка m2m (FAQ 41). */
   const m2m = $derived(node.kind === 'entity' && (node.data as TreeEntity | null)?.m2m === true)
 </script>
 

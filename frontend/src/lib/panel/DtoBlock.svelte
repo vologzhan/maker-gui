@@ -16,7 +16,6 @@
     dtoNames,
   }: {
     dto: TreeDto
-    /** Имена DTO-типов контроллера: поле может ссылаться на любой из них (FAQ 34). */
     dtoNames: string[]
   } = $props()
 

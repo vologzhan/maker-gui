@@ -5,11 +5,6 @@
   import { endpointRows } from './controllerRows'
   import { methodColor } from './methodColor'
 
-  /**
-   * Строки endpoint группы: имя, метод, путь, кнопки (FAQ 7). Без контейнера — их вкладывают в RowGrid из 4 колонок.
-   * nested — отступ имени под строкой контроллера на странице «Контроллеры».
-   * removing — подсветка удаления: курсор на корзине контроллера, endpoint удалятся вместе с ним.
-   */
   let { group, nested = false, removing = false }: { group: TreeNode; nested?: boolean; removing?: boolean } = $props()
 
   const rows = $derived(endpointRows(group))

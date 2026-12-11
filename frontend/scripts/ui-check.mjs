@@ -1,9 +1,4 @@
 // @ts-check
-// ui-check: поднимает dev-бекенд и vite на копии исходников во временной папке,
-// заполняет её одинаковыми тестовыми данными и снимает скриншоты страниц (TASK 17).
-// Запуск: node scripts/ui-check.mjs <папка для скриншотов>
-// Уборка (docker compose down -v, остановка процессов, удаление временной папки)
-// выполняется при успехе, ошибке и SIGINT/SIGTERM/SIGHUP.
 
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -17,7 +12,6 @@ import { chromium } from 'playwright'
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PROJECTS = dirname(REPO)
-/** Префикс имён тестовых сервисов: по нему видно и убирается всё, что создал скилл (FAQ 18). */
 const PREFIX = 'uicheck-'
 const READY_TIMEOUT = 180_000
 const COMPOSE_TIMEOUT = 300_000
@@ -25,17 +19,13 @@ const VIEWPORT = { width: 1680, height: 1000 }
 
 const log = (/** @type {string} */ msg) => console.log(`[ui-check] ${msg}`)
 
-// ---------- уборка: один путь для успеха, ошибки и сигналов ----------
-
 /** @type {{ tmp: string; procs: { name: string; child: import('node:child_process').ChildProcess; logFile: string }[]; browser: import('playwright').Browser | null; failed: boolean }} */
 const state = { tmp: '', procs: [], browser: null, failed: false }
 /** @type {Promise<void> | null} */
 let cleaning = null
-/** Код выхода по сигналу: 130 (SIGINT) или 143; null — сигнала не было. */
 /** @type {number | null} */
 let signalCode = null
 
-/** Уборка уже идёт (пришёл сигнал): дальше не запускать процессы и браузер. */
 function checkAlive() {
   if (cleaning) throw new Error('прервано')
 }
@@ -59,7 +49,6 @@ async function doCleanup() {
   log('уборка завершена')
 }
 
-/** docker compose down -v в каждой папке тестового сервиса с docker-compose.yaml. */
 async function composeDownAll(/** @type {string} */ src) {
   const entries = await readdir(src).catch(() => /** @type {string[]} */ ([]))
   for (const name of entries) {
@@ -71,11 +60,6 @@ async function composeDownAll(/** @type {string} */ src) {
   }
 }
 
-/**
- * docker compose down -v в своей группе процессов: Ctrl+C в терминале шлёт SIGINT всей группе
- * ui-check и иначе прервал бы саму уборку.
- * @returns {Promise<{ code: number | null; output: string }>}
- */
 function composeDown(/** @type {string} */ dir) {
   return new Promise((done) => {
     const child = spawn('docker', ['compose', 'down', '-v', '--remove-orphans'], { cwd: dir, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -94,13 +78,11 @@ function composeDown(/** @type {string} */ dir) {
   })
 }
 
-/** Сигнал всей группе процессов: make может завершиться раньше своих потомков (vite, бинарник go run). */
 function killGroup(/** @type {import('node:child_process').ChildProcess} */ child, /** @type {NodeJS.Signals} */ sig) {
   if (child.pid === undefined) return
   try {
     process.kill(-child.pid, sig)
   } catch {
-    // группа уже завершилась
   }
 }
 
@@ -132,9 +114,6 @@ for (const sig of /** @type {NodeJS.Signals[]} */ (['SIGINT', 'SIGTERM', 'SIGHUP
   })
 }
 
-// ---------- тестовая папка ----------
-
-/** Копия шаблонов maker-* (кроме maker-gui) и исходников maker-gui, которые читает набор maker (FAQ 18). */
 async function prepareSources(/** @type {string} */ src) {
   const skip = new Set(['.git', 'node_modules'])
   const filter = (/** @type {string} */ from) => !skip.has(basename(from))
@@ -149,8 +128,6 @@ async function prepareSources(/** @type {string} */ src) {
   }
 }
 
-// ---------- процессы ----------
-
 function freePort() {
   return new Promise((done, fail) => {
     const srv = createServer()
@@ -163,7 +140,6 @@ function freePort() {
   })
 }
 
-/** Запускает make-цель в своей группе процессов (её целиком гасит уборка), вывод — в лог во временной папке. */
 function startMake(/** @type {string} */ target, /** @type {Record<string, string>} */ env) {
   const logFile = join(state.tmp, `${target}.log`)
   const out = createWriteStream(logFile)
@@ -182,18 +158,13 @@ async function waitReady(/** @type {string} */ url, /** @type {import('node:chil
       const resp = await fetch(url)
       if (resp.ok) return
     } catch {
-      // ещё не слушает
     }
     await new Promise((r) => setTimeout(r, 500))
   }
   throw new Error(`${name} не ответил за ${READY_TIMEOUT / 1000} с: ${url}`)
 }
 
-// ---------- тестовые данные ----------
-
-/** @param {string} base */
 function apiClient(base) {
-  /** @param {string} method @param {string} path @param {unknown} [body] */
   return async (method, path, body) => {
     const resp = await fetch(base + path, {
       method,
@@ -206,11 +177,6 @@ function apiClient(base) {
   }
 }
 
-/**
- * Сервис на шаблон: контроллер с DTO-типом и endpoint с полями request/response,
- * таблица с колонками. Данные всегда одинаковые, меняется только суффикс имени сервиса.
- * @param {ReturnType<typeof apiClient>} api @param {string} name @param {string} template
- */
 async function seedService(api, name, template) {
   const id = () => randomUUID()
   const sid = id()
@@ -227,7 +193,6 @@ async function seedService(api, name, template) {
 
   const eid = id()
   await api('POST', `/api/endpoint/controller/${cid}`, { id: eid, name: 'search', method: 'POST', path: '/search' })
-  // endpoint с пустым путём: путь необязательный (FAQ 26)
   await api('POST', `/api/endpoint/controller/${cid}`, { id: id(), name: 'archive', method: 'GET', path: '' })
   const field = (/** @type {object} */ f) => api('POST', `/api/field/parent/${eid}`, { id: id(), ...f })
   await field({ part: 'request', name: 'query', type: 'string', source: 'body' })
@@ -244,7 +209,6 @@ async function seedService(api, name, template) {
   await column({ name_db: 'price', type: 'float', nullable: true })
   await column({ name_db: 'created_at', type: 'datetime' })
 
-  // связи (FAQ 31–37): FK-колонка с целью, FK-черновик без таблицы, связка m2m
   const aid = id()
   await api('POST', `/api/entity/service/${sid}`, { id: aid, name: 'author', link_tables: [] })
   await api('POST', `/api/attribute/entity/${aid}`, { id: id(), name_db: 'name', type: 'string', length: 100 })
@@ -254,13 +218,10 @@ async function seedService(api, name, template) {
   const gid = id()
   await api('POST', `/api/entity/service/${sid}`, { id: gid, name: 'tag', link_tables: [] })
   await api('POST', `/api/attribute/entity/${gid}`, { id: id(), name_db: 'label', type: 'string', length: 50 })
-  // самоссылка: обратная связь Tags в tag — условное автоимя («change me» в «Связях»)
   await api('POST', `/api/attribute/entity/${gid}`, { id: id(), name_db: 'parent_id', type: 'fk', fk_table: 'tag' })
   const lid = id()
-  // связка m2m создаётся сразу с двумя таблицами (FAQ 57)
   await api('POST', `/api/entity/service/${sid}`, { id: lid, name: 'product_tag', link_tables: ['product', 'tag'] })
 
-  // связка без пары (FAQ 9, 17): три FK, галочка m2m — оба select пусты
   const tripleId = id()
   await api('POST', `/api/entity/service/${sid}`, { id: tripleId, name: 'triple_tag', link_tables: [] })
   const triple = (/** @type {object} */ c) => api('POST', `/api/attribute/entity/${tripleId}`, { id: id(), ...c })
@@ -270,7 +231,6 @@ async function seedService(api, name, template) {
   await api('PUT', `/api/entity/${tripleId}`, { id: tripleId, name: 'triple_tag', m2m: true, link_columns: [] })
 }
 
-/** Свободный POSTGRES_PORT в .env тестового сервиса: порт по умолчанию на машине может быть занят. */
 async function setPostgresPort(/** @type {string} */ dir) {
   const file = join(dir, '.env')
   const env = await readFile(file, 'utf8')
@@ -278,12 +238,6 @@ async function setPostgresPort(/** @type {string} */ dir) {
   await writeFile(file, env.replace(/^POSTGRES_PORT=.*$/m, `POSTGRES_PORT=${port}`))
 }
 
-// ---------- скриншоты ----------
-
-/**
- * Раскрыт только тестовый сервис (ключи localStorage — JSON пути из имён, state.svelte.ts):
- * остальные свёрнуты, и подписи разделов в дереве однозначны.
- */
 function expandedOnly(/** @type {any} */ s) {
   /** @type {Record<string, boolean>} */
   const expanded = {}
@@ -297,34 +251,23 @@ function expandedOnly(/** @type {any} */ s) {
 
 const hash = (/** @type {string[]} */ path) => '#' + path.map(encodeURIComponent).join('/')
 
-/**
- * @param {import('playwright').Page} page
- * @param {string} base
- * @param {string[]} path
- */
 async function open(page, base, path) {
   await page.goto(base + '/' + hash(path))
   await page.locator('[role=treeitem][aria-selected=true]').first().waitFor()
   await page.waitForLoadState('networkidle')
 }
 
-/** Значение поля ввода — иначе ошибка прогона. @param {import('playwright').Locator} input @param {string} want */
 async function expectValue(input, want) {
   const got = await input.inputValue()
   if (got !== want) throw new Error(`ожидалось значение ${want}, получено ${got}`)
 }
 
-/**
- * Перечень экранов (TASK 1–16): меню дерева и каждая страница. Скриншоты — <out>/<NN>-<имя>.png.
- * @param {import('playwright').Page} page @param {string} base @param {string} out @param {string} svc @param {string | null} self
- */
 async function shoot(page, base, out, svc, self) {
   const shot = async (/** @type {string} */ file) => {
     await page.screenshot({ path: join(out, `${file}.png`) })
     log(`снят ${file}.png`)
   }
   const row = (/** @type {string} */ text) => page.getByRole('treeitem').filter({ has: page.getByText(text, { exact: true }) }).first()
-  // наведение на корзину: подсветка того, что удалится; потом курсор уводится в угол
   const hover = async (/** @type {import('playwright').Locator} */ trash, /** @type {string} */ file) => {
     await trash.hover()
     await page.waitForTimeout(100)
@@ -338,7 +281,6 @@ async function shoot(page, base, out, svc, self) {
     await page.keyboard.press('Escape')
   }
 
-  // главная «Сервисы» по пустому адресу (FAQ 3): выбранного узла нет, ждём заголовок страницы
   await page.goto(base + '/')
   await page.getByRole('heading', { name: 'Сервисы', exact: true }).waitFor()
   await page.waitForLoadState('networkidle')
@@ -349,7 +291,6 @@ async function shoot(page, base, out, svc, self) {
   await shot('01-page-service')
   await hover(page.locator('.list-row').first(), '01b-hover-row-section')
 
-  // «+ Сервис» открывает окно с именем и шаблоном (№20); пустое имя — «Создать» недоступна
   await page.locator('.toolbar button').first().click()
   const svcDlg = page.getByRole('dialog', { name: 'Добавить сервис' })
   await svcDlg.waitFor()
@@ -370,10 +311,8 @@ async function shoot(page, base, out, svc, self) {
   await open(page, base, [svc, 'controllers'])
   await shot('09-page-controllers')
   await hover(page.locator('.list-row').first().getByRole('button', { name: 'Удалить контроллер' }), '09b-hover-remove-controller')
-  // окно создания контроллера (TASK 3): занятое имя — ошибка бэкенда в окне, окно открыто
   await page.getByRole('button', { name: 'Добавить контроллер' }).last().click()
   const ctlDlg = page.getByRole('dialog', { name: 'Добавить контроллер' })
-  // путь следует за вводом имени сразу (follow.ts)
   await ctlDlg.locator('input').nth(0).pressSequentially('order_item')
   await expectValue(ctlDlg.locator('input').nth(1), '/api/order-item')
   await shot('09d-dialog-controller-path')
@@ -385,7 +324,6 @@ async function shoot(page, base, out, svc, self) {
   await ctlDlg.getByRole('button', { name: 'Отмена' }).click()
   await open(page, base, ctl)
   await shot('10-page-controller')
-  // ввод имени на странице: путь меняется до сохранения; вернуть имя — сохранять нечего
   const ctlName = page.getByRole('textbox', { name: 'Имя' }).first()
   await ctlName.fill('')
   await ctlName.pressSequentially('product_item')
@@ -393,7 +331,6 @@ async function shoot(page, base, out, svc, self) {
   await shot('10e-page-controller-path-follows')
   await ctlName.fill('product')
   await ctlName.blur()
-  // окно создания endpoint со страницы контроллера: имя, метод, путь
   await page.getByRole('button', { name: 'Добавить endpoint' }).last().click()
   const epDlg = page.getByRole('dialog', { name: 'Добавить endpoint' })
   await epDlg.locator('input').nth(0).fill('list')
@@ -413,7 +350,6 @@ async function shoot(page, base, out, svc, self) {
   await hover(page.locator('tr').nth(2).getByRole('button', { name: 'Удалить поле' }), '11b-hover-remove-field')
   await open(page, base, [...ctl, 'archive'])
   await shot('11c-page-endpoint-empty-path')
-  // ошибка пути (400): красная рамка суффикса (FAQ 26, ревью №5)
   const pathInput = page.locator('.suffix input[type="text"]')
   await pathInput.fill('bad')
   await pathInput.blur()
@@ -423,7 +359,6 @@ async function shoot(page, base, out, svc, self) {
   await pathInput.blur()
   await open(page, base, [svc, 'entities'])
   await shot('12-page-entities')
-  // окно «+ Таблица many-to-many»: имя и две таблицы (FAQ 57, №18), без создания
   await page.locator('button', { hasText: 'Таблица many-to-many' }).first().click()
   const dlg = page.getByRole('dialog', { name: 'Связь many-to-many' })
   await dlg.locator('input').fill('product_tag')
@@ -435,7 +370,6 @@ async function shoot(page, base, out, svc, self) {
   await shot('13-page-entity')
   await hover(page.locator('tr').nth(3).getByRole('button', { name: 'Удалить колонку' }), '13d-hover-remove-column')
   await hover(page.locator('tbody tr').nth(1).locator('td').nth(4), '13e-hover-row-column')
-  // SQL миграции — всплывающим блоком под шапкой, поверх страницы
   await page.getByRole('button', { name: 'Показать SQL' }).click()
   await shot('13g-migration-sql')
   await page.getByRole('button', { name: 'Скрыть SQL' }).click()
@@ -445,16 +379,13 @@ async function shoot(page, base, out, svc, self) {
   await shot('13c-page-entity-author')
   await open(page, base, [svc, 'entities', 'tag'])
   await shot('13f-page-entity-self-ref')
-  // «Перейти к таблице» (TASK 1, №15): у связки product_tag вторая FK-колонка ведёт к таблице tag
   await open(page, base, [svc, 'entities', 'product_tag'])
   await page.getByRole('button', { name: 'Перейти к таблице' }).nth(1).click()
   await page.locator('.page-header').getByText('tag', { exact: true }).waitFor()
   await shot('13h-goto-table')
-  // связка без пары: оба select пусты и «не заполнено» (FAQ 9, 10, 17)
   await open(page, base, [svc, 'entities', 'triple_tag'])
   await page.getByRole('combobox', { name: 'Связующая колонка 1' }).waitFor()
   await shot('13i-page-entity-m2m-empty')
-  // связка с выключенным PK: чекбокс неактивен, подсказка «Сначала включите PK» (FAQ 4)
   await open(page, base, [svc, 'entities', 'product_tag'])
   await page.getByRole('button', { name: 'Выключить PK', exact: true }).click()
   const pkCheck = page.getByRole('checkbox', { name: 'many-to-many' })
@@ -462,14 +393,12 @@ async function shoot(page, base, out, svc, self) {
   if (!(await pkCheck.isDisabled())) throw new Error('чекбокс many-to-many при выключенном PK не неактивен')
   await shot('13j-page-entity-m2m-pk-off')
   if (self) {
-    // у копии maker-gui два сервиса с одним именем (наборы go и maker): путь в хэше неоднозначен, выбор — щелчком по строке с меткой maker
     const fixed = page.getByRole('treeitem').filter({ has: page.getByText(self, { exact: true }) }).filter({ has: page.getByText('maker', { exact: true }) })
     await fixed.getByText(self, { exact: true }).click()
     await page.waitForLoadState('networkidle')
     await shot('14-page-service-maker')
   }
 
-  // «Контейнеры» после docker compose up -d (FAQ 11): кнопку нажимает скилл, down -v — уборка
   await open(page, base, [svc])
   await page.getByRole('button', { name: 'docker compose up -d' }).click()
   const listed = page.locator('li', { hasText: `${svc}-db` })
@@ -479,7 +408,6 @@ async function shoot(page, base, out, svc, self) {
   await shot('15-containers-up')
   if (await failed.count()) throw new Error(`docker compose up -d: ${await failed.innerText()}`)
 
-  // docker compose down через интерфейс (FAQ 7, 11): список перечитывается, ошибка — в блоке; контейнеры в очистке уберёт down -v
   await page.getByRole('button', { name: 'docker compose down' }).click()
   const empty = page.locator('.compose .hint', { hasText: 'Контейнеров нет' })
   await empty.or(failed).first().waitFor({ timeout: COMPOSE_TIMEOUT })
@@ -487,8 +415,6 @@ async function shoot(page, base, out, svc, self) {
   await shot('16-containers-down')
   if (await failed.count()) throw new Error(`docker compose down: ${await failed.innerText()}`)
 }
-
-// ---------- запуск ----------
 
 async function main() {
   const outArg = process.argv[2]
@@ -506,7 +432,6 @@ async function main() {
   const backend = `http://localhost:${backendPort}`
   const front = `http://localhost:${vitePort}`
   const dev = startMake('run-dev', { PORT: String(backendPort), MAKER_SRC_DIR: src, MAKER_GUI_DIR: join(src, 'maker-gui') })
-  // --bypass-lock: vite 8 не запускает второй dev-сервер проекта, а dev-сервер пользователя может работать
   const vite = startMake('run-front', { VITE_PORT: String(vitePort), MAKER_BACKEND_URL: backend, VITE_FLAGS: '--bypass-lock' })
   await waitReady(`${backend}/api/tree`, dev, 'make run-dev')
   await waitReady(front, vite, 'make run-front')
@@ -532,7 +457,6 @@ async function main() {
   const self = filled.services.find((/** @type {any} */ s) => s.fixed)?.name ?? null
 
   checkAlive()
-  // свои обработчики сигналов: Playwright по умолчанию сам вызывает process.exit и обрывает уборку
   state.browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false })
   if (cleaning) await state.browser.close()
   for (const [i, name] of names.entries()) {
@@ -551,7 +475,6 @@ let code = 0
 try {
   await main()
 } catch (e) {
-  // после сигнала main падает на закрытом браузере — это не ошибка проверки
   if (signalCode === null) {
     state.failed = true
     console.error(`[ui-check] ошибка: ${e instanceof Error ? e.message : e}`)

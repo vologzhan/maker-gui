@@ -51,7 +51,6 @@ describe('EntityForm: поле «Имя» (FAQ 15)', () => {
 describe('EntityForm: подписи «Таблица» над заголовком нет (FAQ 20)', () => {
   it('нет элемента с текстом «Таблица»', () => {
     const html = render(EntityForm, { props: { node: entityNode() } }).body.replace(/<!--[\s\S]*?-->/g, '')
-    // заголовок страницы — до раздела «Колонки»; столбец «Таблица» раздела «Связи» (FAQ 36) сюда не относится
     expect(html.slice(0, html.indexOf('>Колонки<'))).not.toMatch(/>\s*Таблица\s*</)
   })
 })
@@ -148,7 +147,6 @@ describe('EntityForm: кнопка «auto» у Default', () => {
     expect(html([col({ type: 'json', nullable: true })])).toContain('title="Значение по умолчанию: NULL"')
   })
 
-  /** Кнопка «auto» недоступна: в её теге есть disabled. */
   const disabled = (h: string) => /<button[^>]*aria-label="Default auto"[^>]*disabled/.test(h)
 
   it('недоступна, если default уже такой и у FK без Nullable', () => {

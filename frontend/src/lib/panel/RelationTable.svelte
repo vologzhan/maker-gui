@@ -12,7 +12,6 @@
 
   let { relations, section = null }: { relations: TreeRelation[]; section?: TreeNode | null } = $props()
 
-
   function save(r: TreeRelation, name: string) {
     return saveForm(() => relation.update(relationUpdate(r, name)))
   }
@@ -46,8 +45,6 @@
 </EditTable>
 
 <style>
-  /* поле и кнопка перехода в одной ячейке */
-  /* поля таблицы — по ширине колонки: таблица помещается в панель (FAQ 55) */
   td :global(input[type='text']),
   td :global(select) {
     width: 120px;

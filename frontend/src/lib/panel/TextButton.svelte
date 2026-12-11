@@ -1,9 +1,4 @@
 <script lang="ts">
-  /**
-   * Маленькая текстовая кнопка в строке таблицы: «auto» у Default, «enable»/«disable» у PK связки.
-   * label — aria-label (по умолчанию — text), title — подсказка при наведении.
-   * tone — вид: accent (рамка, синий текст), danger и add — цветная заливка с белым текстом.
-   */
   let {
     text,
     label,

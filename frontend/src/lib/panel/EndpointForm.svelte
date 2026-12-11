@@ -21,9 +21,7 @@
   const d = $derived(node.data as TreeEndpoint)
   const withFields = $derived(hasFieldsOf(node))
   const dtoNames = $derived(endpointDtoNames(node))
-  /** Путь группы (контроллера): серым префиксом перед путём endpoint (FAQ 10). */
   const groupPath = $derived((ancestor(node, 'controller')?.data as TreeController | undefined)?.path ?? '')
-  /** Путь следует за вводом имени сразу — то же правило, что в окне создания. */
   const path = follower(ENDPOINT_PATH, () => d.name, () => d.path)
 </script>
 
@@ -90,20 +88,16 @@
   .title {
     color: var(--label);
   }
-  /* Верх префикса и суффикса на одной линии; текст ошибки суффикса уходит вниз и строку не сдвигает. */
   .pair {
     display: flex;
     align-items: flex-start;
   }
-  /* Рамки заданы явно (без браузерного inset): префикс и суффикс — одна рамка без разделителя (FAQ 26). */
   .prefix {
     background: var(--badge);
     color: var(--muted);
     border: 1px solid var(--border);
     border-right: none;
   }
-  /* Суффикс без левой рамки: префикс и суффикс выглядят одним полем (FAQ 26). */
-  /* Без цвета рамки: цвет задаёт Field (ошибка, предупреждение, «не заполнено») — см. правило ниже (FAQ 26, ревью №5). */
   .suffix :global(input[type='text']) {
     border-style: solid;
     border-width: 1px;

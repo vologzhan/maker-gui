@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultSource, fieldLocks, sourceOptions, typeOptions } from './fieldType'
 
-// скаляры приходят с бэкенда (TreeGet.field_types), FAQ 8
 const SCALARS = ['int', 'datetime', 'uuid', 'string', 'float', 'json', 'bool']
 
 describe('typeOptions', () => {

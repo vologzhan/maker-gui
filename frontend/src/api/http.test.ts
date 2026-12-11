@@ -13,7 +13,6 @@ function mockFetch(status = 200, body: unknown = {}) {
   return fn
 }
 
-/** Первый вызов fetch: адрес и параметры запроса. */
 function firstCall(fn: ReturnType<typeof mockFetch>): [string, RequestInit] {
   const [url, init] = fn.mock.calls[0]
   return [String(url), init ?? {}]

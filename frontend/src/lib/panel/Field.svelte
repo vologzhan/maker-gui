@@ -14,7 +14,6 @@
     optionLabel = (option: string) => option,
     placeholder = '',
     missing = false,
-    /** Обязательное: пустое значение не сохраняется, пока не введут значение (№21). */
     required = false,
     warning = '',
     disabled = false,
@@ -26,18 +25,13 @@
     kind?: FieldKind
     value: Value
     options?: string[]
-    /** Подпись варианта select; значение варианта не меняется. */
     optionLabel?: (option: string) => string
-    /** Подсказка в пустом текстовом поле (имя по умолчанию). */
     placeholder?: string
     missing?: boolean
     required?: boolean
-    /** Предупреждение: поле в жёлтой рамке, как незаполненное (missing), текст — под полем. */
     warning?: string
     disabled?: boolean
-    /** Ячейка таблицы: подпись не выводится, label остаётся aria-label. */
     hideLabel?: boolean
-    /** Ввод в текстовое поле до сохранения: от него сразу пересчитываются зависимые поля (follow.svelte.ts). */
     oninput?: (value: string) => void
     onsave: (value: Value) => Promise<unknown>
   } = $props()
@@ -46,7 +40,6 @@
   let saved = $state<Value>(untrack(() => value))
   let error = $state<string | null>(null)
 
-  // Значение пришло извне (перечитано дерево, в том числе после 409) — см. adoptIncoming.
   $effect(() => {
     const adopted = adoptIncoming(untrack(() => saved), value)
     if (adopted) {
@@ -56,7 +49,6 @@
     }
   })
 
-  /** Обязательное поле пусто: подсказка «не заполнено» и рамка, как у missing. */
   const emptyRequired = $derived(required && (local as unknown) === '')
   const needsValue = $derived(missing || emptyRequired)
 
@@ -109,7 +101,6 @@
 </label>
 
 <style>
-  /* Поле всегда по верху своей строки: подпись под ним (ошибка, «не заполнено») не сдвигает ввод (FAQ 27). */
   .field {
     align-self: flex-start;
     display: flex;
@@ -128,7 +119,6 @@
   input[type='text'] {
     max-width: 360px;
   }
-  /* Чекбокс: обёртка той же высоты, что текстовое поле; сам чекбокс по центру и крупнее (TASK 12). */
   .checkbox {
     flex-direction: row;
     align-items: center;

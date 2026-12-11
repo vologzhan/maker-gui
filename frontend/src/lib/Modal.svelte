@@ -13,9 +13,7 @@
     children,
   }: {
     title: string
-    /** Непустая строка — показывается в окне как ошибка. */
     error?: string
-    /** Основная кнопка и Enter доступны только при ready. */
     ready?: boolean
     confirmLabel: string
     confirmVariant?: 'primary' | 'danger'
@@ -26,17 +24,14 @@
 
   let dialog: HTMLDivElement
 
-  /** Фокус на первом поле ввода окна при открытии. */
   function focusFirstField(node: HTMLElement) {
     node.querySelector('input')?.focus()
   }
 
-  /** Escape — отмена, Enter — подтверждение, если оно доступно. */
   function onkeydown(event: KeyboardEvent) {
     const target = event.target
     const onButton = target instanceof HTMLButtonElement && dialog.contains(target)
     const action = confirmKey(event.key, ready, onButton, event.isComposing)
-    // Enter не уходит дальше: кнопка вне окна (корзина) не нажимается повторно
     if (event.key === 'Enter' && !onButton) event.preventDefault()
     if (action === 'confirm') onconfirm()
     else if (action === 'cancel') oncancel()

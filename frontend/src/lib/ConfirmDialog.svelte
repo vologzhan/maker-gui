@@ -11,7 +11,6 @@
   }: {
     title: string
     text: string
-    /** Если задано — подтверждение только после ввода этого имени (FAQ 20). */
     requireName?: string | null
     confirmLabel: string
     onconfirm: () => void

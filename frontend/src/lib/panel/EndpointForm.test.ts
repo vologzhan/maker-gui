@@ -5,7 +5,6 @@ import type { TreeEndpoint, TreeService } from '../../api/response/tree'
 import { buildTree, flatten } from '../tree'
 import EndpointForm from './EndpointForm.svelte'
 
-/** h2 и кнопка aria-label находятся внутри одного div строки заголовка (PageHeader). */
 const ROW_RE = (heading: string, label: string) =>
   new RegExp(`<div class="section-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}(?:<!--[^>]*-->)*</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
 

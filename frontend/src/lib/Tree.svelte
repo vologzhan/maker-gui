@@ -12,7 +12,6 @@
   import { removeDialog } from './removeDialog'
   import { applyMigration } from './migration'
 
-  /** row — строка, к которой относится меню узла (меню «+ Сервис» — в AddServiceButton). */
   type Menu = { x: number; y: number; items: MenuItem[]; row: TreeNode }
   type Confirm = { node: TreeNode; count: number }
 
@@ -27,10 +26,6 @@
 
   let treeEl = $state<HTMLElement | null>(null)
 
-  /**
-   * Выбор поменялся без клика по кнопке узла (переход по адресу, меню): фокус, оставшийся на кнопке
-   * другого узла, переносим на выбранный — рамка стоит на выбранном узле (FAQ 22).
-   */
   $effect(() => {
     const key = treeStore.selected?.key
     const tree = treeEl
@@ -71,7 +66,6 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    // пока идёт переименование, клавиши относятся к полю ввода
     if (renamingKey !== null) return
     const keys: string[] = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
     if (keys.includes(event.key)) {

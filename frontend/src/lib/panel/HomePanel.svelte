@@ -9,7 +9,6 @@
   import RemoveNodeButton from './RemoveNodeButton.svelte'
   import SectionHeader from './SectionHeader.svelte'
 
-  /** Главная «Сервисы»: открывается по пустому адресу (FAQ 3). Стрелки назад нет. */
   let { services }: { services: TreeNode[] } = $props()
 </script>
 

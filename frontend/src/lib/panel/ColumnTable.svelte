@@ -130,24 +130,19 @@
 {/if}
 
 <style>
-  /* поле и кнопка перехода в одной ячейке */
-  /* поля таблицы — по ширине колонки: таблица помещается в панель (FAQ 55) */
   td :global(input[type='text']),
   td :global(select) {
     width: 120px;
     max-width: 120px;
   }
-  /* Тип уже: самое длинное название — datetime */
   td.type :global(select) {
     width: 100px;
     max-width: 100px;
   }
-  /* Default шире: целиком помещается gen_random_uuid() — default ключа uuid */
   td.default :global(input[type='text']) {
     width: 150px;
     max-width: 150px;
   }
-  /* поле и кнопка «auto» не сжимаются: ячейка шириной по ним, кнопка не наезжает на корзину */
   .default-cell {
     display: flex;
     align-items: center;

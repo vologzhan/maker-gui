@@ -19,7 +19,6 @@
   }: {
     part: TablePart
     fields: TreeField[]
-    /** Имена DTO-типов контроллера для списка типов. */
     dtoNames: string[]
   } = $props()
 

@@ -9,18 +9,15 @@
   const serviceNode = $derived(serviceNodeOf(node))
   const migration = $derived(migrationOf(node))
   const error = $derived(serviceNode ? migrationErrors[serviceNode.id] : undefined)
-  /** Что раскрыто под шапкой: SQL или текст ошибки — одно из двух, открытие одного закрывает другое. */
   let shown = $state<'sql' | 'error' | null>(null)
   const toggle = (what: 'sql' | 'error') => (shown = shown === what ? null : what)
 
-  /** «Применить»: при ошибке она сразу раскрывается (вместо открытого SQL). */
   async function apply(service: TreeNode) {
     if (!(await applyMigration(service))) shown = 'error'
   }
 </script>
 
 {#if serviceNode && (migration || error)}
-  <!-- в шапке панели сразу за «← назад»: одна строка; SQL и ошибка — всплывающим блоком под ней -->
   <div class="migration">
     <div class="banner">
       {#if migration}
@@ -55,7 +52,6 @@
 {/if}
 
 <style>
-  /* в шапке панели — одна строка: появление не меняет высоту шапки */
   .banner {
     display: flex;
     align-items: center;
@@ -78,7 +74,6 @@
     position: relative;
     min-width: 0;
   }
-  /* под плашкой, поверх страницы: открытый SQL и ошибка не сдвигают содержимое */
   .popup {
     position: absolute;
     top: 100%;

@@ -7,8 +7,6 @@ import { treeStore } from '../state.svelte'
 import { createColumnBody, timestampColumnBody, type TimestampColumn } from './columnRows'
 import { createFieldBody, type TablePart } from './fieldRows'
 
-/** Создание колонки, поля и DTO-типа: все кнопки «+» в заголовках разделов зовут отсюда (решение 4). */
-
 async function run(op: () => Promise<unknown>) {
   try {
     await saveForm(op)
@@ -21,7 +19,6 @@ export function addColumn(entityId: string) {
   return run(() => attribute.create(createColumnBody(entityId, crypto.randomUUID(), treeStore.columnTypes[0] ?? '')))
 }
 
-/** Колонка времени: created_at, updated_at, deleted_at. */
 export function addTimestampColumn(entityId: string, column: TimestampColumn) {
   return run(() => attribute.create(timestampColumnBody(entityId, crypto.randomUUID(), column)))
 }

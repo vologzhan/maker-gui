@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isRemoveTarget } from './removeHover'
 
-/** Элемент, у которого closest находит предка только по selector из found. */
 const el = (found: string | null) => ({ closest: (s: string) => (s === found ? {} : null) }) as unknown as EventTarget
 
 describe('isRemoveTarget: курсор на корзине', () => {

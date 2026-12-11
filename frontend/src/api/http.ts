@@ -1,4 +1,3 @@
-/** Ошибка ответа сервера: message из тела `{message}` и HTTP-статус. */
 export class HttpError extends Error {
   constructor(
     message: string,
@@ -10,11 +9,6 @@ export class HttpError extends Error {
 
 type Fields = Record<string, unknown>
 
-/**
- * Вызов API. Метод — как в записи шаблона (`Get`, `Put`, …), приводится к верхнему регистру.
- * `:param` в пути подставляется из одноимённого поля req; остальные поля для GET уходят
- * в query, для остальных методов — в JSON-тело.
- */
 export async function call<T = unknown>(method: string, path: string, req: object = {}): Promise<T> {
   const verb = method.toUpperCase()
   const fields: Fields = { ...(req as Fields) }
@@ -52,7 +46,6 @@ export async function call<T = unknown>(method: string, path: string, req: objec
       const data = await res.json()
       if (data?.message) message = data.message
     } catch {
-      // тело не JSON — оставляем статус
     }
     throw new HttpError(message, res.status)
   }

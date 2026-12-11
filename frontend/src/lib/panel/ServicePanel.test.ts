@@ -4,8 +4,6 @@ import type { TreeGet, TreeService } from '../../api/response/tree'
 import { buildTree, flatten, type TreeNode } from '../tree'
 import ServicePanel from './ServicePanel.svelte'
 
-/** h2 и кнопка aria-label находятся внутри одного div строки заголовка (SectionHeader). */
-/** SSR вставляет комментарии `<!---->` между узлами: для проверок разметки убираем их. */
 const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '')
 
 const ROW_RE = (heading: string, label: string) =>
@@ -49,7 +47,6 @@ describe('ServicePanel: шаблон в строке заголовка, раз�
   })
 })
 
-/** Строка раздела: имя и счётчик «· N» в соседней ячейке. */
 const section = (name: string, n: number) => new RegExp(`>${name}</a>\\s*<span class="cell[^"]*">· ${n}</span>`)
 
 describe('ServicePanel: ссылки разделов со счётчиками (TASK 1.3, FAQ 9)', () => {

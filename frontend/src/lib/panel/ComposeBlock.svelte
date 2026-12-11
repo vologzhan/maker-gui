@@ -27,7 +27,6 @@
     }
   }
 
-  /** Общий код up и down: выполнить команду, затем перечитать список (FAQ 7). */
   async function run(command: (serviceId: string) => Promise<unknown>) {
     busy = true
     error = ''

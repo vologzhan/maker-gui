@@ -24,7 +24,6 @@ function find(roots: TreeNode[], name: string): TreeNode {
   return hit
 }
 
-/** Раскрыты все узлы из списка имён. */
 function expandedBy(names: string[]) {
   const set = new Set(names)
   return (n: TreeNode) => set.has(n.name)

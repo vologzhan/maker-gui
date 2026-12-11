@@ -7,10 +7,6 @@
   import { HTTP_METHODS } from './panel/requests'
   import { errorText } from './toasts.svelte'
 
-  /**
-   * Окно создания контроллера, endpoint, таблицы и связки m2m (TASK 3, №4, №16, №18).
-   * Ошибка бэкенда — в окне, введённое сохраняется (№7).
-   */
   let { request, onclose }: { request: CreateRequest; onclose: () => void } = $props()
 
   const kind = $derived(request.kind)

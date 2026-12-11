@@ -3,10 +3,6 @@
   import { addLabel, addText, type ItemKind } from './labels'
   import { icons } from './icons'
 
-  /**
-   * Плюс «+ <что>»: зелёный, 20px, толстая линия (TASK 4, FAQ 4). Видимый текст — имя вида
-   * (addText, «+ Таблица») или text; title и aria-label — «Добавить <что>» или label.
-   */
   let {
     kind,
     text,

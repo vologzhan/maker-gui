@@ -1,11 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
-  /**
-   * Список как одна сетка (FAQ 10): колонки шириной по содержимому, последняя — кнопки.
-   * Сетка шириной по содержимому, поэтому кнопки стоят сразу после самой длинной строки и выровнены по вертикали.
-   * Строки — ListRow; columns — число колонок вместе с колонкой кнопок.
-   */
   let { columns, empty = false, children }: { columns: number; empty?: boolean; children: Snippet } = $props()
 </script>
 

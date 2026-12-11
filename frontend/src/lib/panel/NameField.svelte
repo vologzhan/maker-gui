@@ -2,10 +2,6 @@
   import { hasNameEdit, nameInput, namePlaceholder } from '../names'
   import Field from './Field.svelte'
 
-  /**
-   * Поле «Имя» узла с именем по умолчанию (FAQ 4): у default_name поле пустое, имя — серой
-   * подсказкой; пустое поле у такого узла — не правка, onsave не вызывается.
-   */
   let {
     name,
     defaultName,
@@ -18,7 +14,6 @@
     defaultName: boolean
     missing?: boolean
     disabled?: boolean
-    /** Ячейка таблицы: подпись не выводится. */
     hideLabel?: boolean
     onsave: (name: string) => Promise<unknown>
   } = $props()

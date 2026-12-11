@@ -13,15 +13,11 @@
     onclick,
   }: {
     icon: IconDef
-    /** Подпись для title и aria-label. Берётся снаружи: AddButton и RemoveButton берут её из labels.ts. */
     label: string
-    /** Вид: добавление (зелёный), удаление (красный) или переход (синий). */
     variant: 'add' | 'danger' | 'neutral'
     size?: number
     strokeWidth?: number
-    /** Видимый текст рядом с иконкой (кнопка «Сервис» над деревом). */
     text?: string
-    /** Неактивна: видна, но не нажимается; подсказка — label. */
     disabled?: boolean
     onclick?: (event: MouseEvent) => void
   } = $props()

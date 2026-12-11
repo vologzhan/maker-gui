@@ -5,18 +5,15 @@
   --badge: #eef0f4;
   --warn: #b26a00;
   --danger: #a12020;
-  /** Подсветка того, что удалится, при наведении на корзину. */
   --danger-bg: #fbe4e4;
   --add: #2e7d32;
   --muted: #7a8294;
   --label: #4a5263;
-  /** Цвета HTTP-методов в списках endpoint (FAQ 28): читаемы на белом фоне. */
   --method-get: #1d5fb8;
   --method-post: #2e7d32;
   --method-change: #b35c00;
   --method-delete: #a12020;
   --method-other: #4a5263;
-  /** Общая ширина содержимого страницы: строки списков растянуты на неё (решение 2). */
   --content-width: 720px;
   --font-small: 11px;
   --font-base: 13px;
@@ -47,11 +44,6 @@ body {
   padding: 16px;
 }
 
-/*
- * Наведение на корзину подсвечивает то, что удалится: строку списка или таблицы, блок типа DTO,
- * всю страницу — у корзины в заголовке страницы. Строки, удаляемые вместе с соседней (endpoint
- * под контроллером), получают класс removing.
- */
 .list-row:has(.icon-button.danger:hover),
 .list-row.removing,
 tr:has(> td .icon-button.danger:hover),
@@ -73,12 +65,10 @@ tr:has(> td .icon-button.danger:hover),
   cursor: pointer;
 }
 
-/* Подсказка в пустом поле (имя по умолчанию) — серым. */
 input::placeholder {
   color: var(--muted);
 }
 
-/* Общие размеры текстового поля, select и поля префикса пути: одна высота и шрифт (TASK 11). */
 input[type='text'],
 select {
   font: inherit;
@@ -87,7 +77,6 @@ select {
   padding: 2px 6px;
 }
 
-/* Строка полей в одну линию (решение 8): поля выровнены по линии полей ввода, без нижнего отступа. */
 .field-row {
   --field-gap: 0px;
   display: flex;

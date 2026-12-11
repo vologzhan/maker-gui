@@ -8,10 +8,6 @@
   import { tableTarget } from './goTo'
   import { m2mRowState, pickLinkColumn, toggleM2m } from './m2mRow'
 
-  /**
-   * Строка «☐ many-to-many [select] → [select] →» на странице таблицы (TASK, FAQ 2–5, 8, 15).
-   * Неполный выбор не уходит на сервер: версия перерисовывает строку после его запоминания.
-   */
   let { data, section }: { data: TreeEntity; section: TreeNode | null } = $props()
 
   let version = $state(0)

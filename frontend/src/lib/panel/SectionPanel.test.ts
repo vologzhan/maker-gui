@@ -16,7 +16,6 @@ function entitiesSection(): TreeNode {
   return section
 }
 
-/** SSR вставляет комментарии `<!---->` между узлами: для проверок разметки убираем их. */
 const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '')
 
 function controllersSection(): TreeNode {

@@ -23,7 +23,6 @@ function entity(attributes: TreeAttribute[], m2m = true): TreeEntity {
 }
 
 beforeEach(() => {
-  // состояние модуля (неполный выбор) переживает тесты, сбрасываем его через снятие галочки
   toggleM2m(entity([], true), false)
 })
 

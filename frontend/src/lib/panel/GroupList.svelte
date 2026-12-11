@@ -9,15 +9,10 @@
   import RowGrid from './RowGrid.svelte'
   import { groupRows } from './controllerRows'
 
-  /**
-   * Узел раздела «Контроллеры»: одна сетка на страницу (FAQ 11) — имя, метод, путь, кнопки.
-   * У контроллера колонка метода пустая, его путь — в колонке пути; ниже — его endpoint с отступом.
-   */
   let { node }: { node: TreeNode } = $props()
 
   const groups = $derived(groupRows(node))
 
-  /** Контроллер, над корзиной которого курсор: его endpoint подсвечиваются как удаляемые. */
   let removingKey = $state<string | null>(null)
 </script>
 
@@ -35,7 +30,6 @@
     </ListRow>
     <EndpointList group={group.node} nested removing={removingKey === group.node.key} />
     {#if endpointCreate}
-      <!-- «+ Endpoint» под endpoint контроллера, с отступом вложенных строк -->
       <ListAdd nested><CreateButton action={endpointCreate} /></ListAdd>
     {/if}
   {/each}

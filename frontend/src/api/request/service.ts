@@ -34,7 +34,6 @@ export type ServiceComposeDown = {
   id: Uuid
 }
 
-// dto
 export type ServiceContainer = {
   name: string
   status: string

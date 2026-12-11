@@ -3,7 +3,6 @@
   import AddButton from '../AddButton.svelte'
   import { M2M_ADD_TEXT } from '../labels'
 
-  /** Плюс «+ <что>» по действию создания (открывает окно): ничего не рисует, если создавать нечего. */
   let { action }: { action: CreateAction | null } = $props()
 </script>
 

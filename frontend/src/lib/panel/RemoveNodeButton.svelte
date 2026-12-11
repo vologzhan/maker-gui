@@ -6,13 +6,8 @@
   import { removeDialog } from '../removeDialog'
   import { countRemoved, type NodeKind, type TreeNode } from '../tree'
 
-  /**
-   * Корзина узла с подтверждением: общая для шапки страницы, списков и главной (TASK 13).
-   * Вид для подписи выводится из node.kind; узел без меню (фиксированный сервис maker) — ничего не рисует.
-   */
   let { node }: { node: TreeNode } = $props()
 
-  /** Разделы «Контроллеры» и «Таблицы» виртуальные: для них корзины нет. */
   function itemKindOf(kind: NodeKind): ItemKind | null {
     return kind === 'entities' || kind === 'controllers' ? null : kind
   }

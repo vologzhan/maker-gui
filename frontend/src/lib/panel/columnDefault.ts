@@ -1,13 +1,6 @@
-/**
- * Default колонки (SQL-выражение, уходит в DEFAULT как есть): значение по типу для кнопки «auto»
- * и проверка, подходит ли уже заданное значение типу, — при смене типа и Nullable оно сохраняется,
- * только если подходит.
- */
 
-/** NULL — значение по умолчанию у колонки с Nullable. */
 export const NULL_DEFAULT = 'NULL'
 
-/** Значение по типу; '' — у типа его нет (FK без Nullable: ссылка на несуществующую строку). */
 const TYPE_DEFAULTS: Record<string, string> = {
   int: '0',
   float: '0',
@@ -21,7 +14,6 @@ const TYPE_DEFAULTS: Record<string, string> = {
   time: 'now()',
 }
 
-/** Значение по умолчанию для типа: у Nullable — NULL. */
 export function typeDefault(type: string, nullable: boolean): string {
   return nullable ? NULL_DEFAULT : (TYPE_DEFAULTS[type] ?? '')
 }
@@ -29,7 +21,6 @@ export function typeDefault(type: string, nullable: boolean): string {
 const quoted = /^'(?:[^']|'')*'$/
 const now = /^(now\(\)|current_timestamp|current_date|current_time|localtimestamp|localtime)$/i
 
-/** Проверки значения по типу. Тип FK проверяется по типу PK цели (fkType). */
 const FITS: Record<string, (v: string) => boolean> = {
   int: (v) => /^-?\d+$/.test(v),
   float: (v) => /^-?\d+(\.\d+)?$/.test(v),
@@ -52,10 +43,6 @@ function isJson(s: string): boolean {
   }
 }
 
-/**
- * Подходит ли значение value колонке типа type: пустое — всегда; NULL — только у Nullable;
- * прочее — по виду значения (0 подходит int и float, '' — string и text, now() — datetime, date, time).
- */
 export function defaultFits(value: string, type: string, nullable: boolean, fkType = ''): boolean {
   const v = value.trim()
   if (v === '') return true

@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
-  /** Заголовок раздела или страницы: h2 на страницах разделов, h3 внутри страниц. Текст, затем мета (шаблон), затем действия: все — в одну строку сразу после текста (TASK 9, FAQ 5). */
   let {
     level = 'h2',
     heading,
@@ -10,7 +9,6 @@
   }: {
     level?: 'h2' | 'h3'
     heading: string
-    /** Текст рядом с заголовком, до действий (шаблон сервиса). */
     meta?: Snippet
     actions?: Snippet
   } = $props()

@@ -24,7 +24,6 @@
   const withFields = $derived(hasFieldsOf(node))
   const dtoNames = $derived(dtoNamesOfController(d))
   const endpointCreate = $derived(panelCreate(node))
-  /** Путь следует за вводом имени сразу — то же правило, что в окне создания. */
   const path = follower(CONTROLLER_PATH, () => d.name, () => d.path)
 </script>
 

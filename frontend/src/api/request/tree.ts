@@ -3,7 +3,6 @@ import type { Time, Uuid } from '../types'
 export type TreeGet = {
 }
 
-// dto
 export type TreeService = {
   id: Uuid
   name: string
@@ -18,7 +17,6 @@ export type TreeService = {
   has_migrations: boolean
 }
 
-// dto
 export type TreeEntity = {
   id: Uuid
   name: string
@@ -27,7 +25,6 @@ export type TreeEntity = {
   relations: TreeRelation[]
 }
 
-// dto
 export type TreeAttribute = {
   id: Uuid
   name_db: string
@@ -48,7 +45,6 @@ export type TreeAttribute = {
   pk_row: boolean
 }
 
-// dto
 export type TreeController = {
   id: Uuid
   name: string
@@ -57,7 +53,6 @@ export type TreeController = {
   dtos: TreeDto[]
 }
 
-// dto
 export type TreeEndpoint = {
   id: Uuid
   name: string
@@ -70,7 +65,6 @@ export type TreeEndpoint = {
   response: TreeField[]
 }
 
-// dto
 export type TreeDto = {
   id: Uuid
   name: string
@@ -78,7 +72,6 @@ export type TreeDto = {
   default_name: boolean
 }
 
-// dto
 export type TreeField = {
   id: Uuid
   name: string
@@ -92,14 +85,12 @@ export type TreeField = {
   default_name: boolean
 }
 
-// dto
 export type TreeMigration = {
   name: string
   up: string
   down: string
 }
 
-// dto
 export type TreeRelation = {
   id: Uuid
   name: string

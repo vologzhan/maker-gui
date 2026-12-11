@@ -9,7 +9,6 @@
     oncancel: () => void
   } = $props()
 
-  /** Фокус и выделение текста при появлении поля (без autofocus). */
   function focusOnMount(node: HTMLInputElement) {
     node.focus()
     node.select()

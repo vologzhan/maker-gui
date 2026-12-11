@@ -29,7 +29,6 @@
       try {
         localStorage.setItem(KEY, String(width))
       } catch {
-        // localStorage недоступен — ширина не запоминается
       }
     }
     window.addEventListener('pointermove', move)

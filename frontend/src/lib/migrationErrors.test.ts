@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-/** localStorage в памяти: в vitest без DOM его нет. */
 function memoryStorage(initial: Record<string, string> = {}) {
   const items = new Map(Object.entries(initial))
   return {

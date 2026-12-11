@@ -7,7 +7,6 @@ export type NavAction =
   | { type: 'expand'; node: TreeNode }
   | { type: 'collapse'; node: TreeNode }
 
-/** Видимые узлы: дети показываются только у раскрытых родителей, порядок — как в дереве. */
 export function visibleNodes(roots: TreeNode[], isExpanded: (n: TreeNode) => boolean): TreeNode[] {
   const out: TreeNode[] = []
   const walk = (nodes: TreeNode[]) => {
@@ -20,7 +19,6 @@ export function visibleNodes(roots: TreeNode[], isExpanded: (n: TreeNode) => boo
   return out
 }
 
-/** Клавиатура дерева (FAQ 22): вверх/вниз — по видимым узлам, вправо/влево — раскрыть/свернуть или перейти к ребёнку/родителю. */
 export function navigate(
   roots: TreeNode[],
   selected: TreeNode | null,

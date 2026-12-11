@@ -5,24 +5,17 @@ import { setMigrationError } from './migrationErrors.svelte'
 import { treeStore } from './state.svelte'
 import type { TreeNode } from './tree'
 
-/** Сервис, которому принадлежит узел (сам узел, если это сервис). */
 export function serviceNodeOf(node: TreeNode): TreeNode | null {
   let n: TreeNode | null = node
   while (n && n.kind !== 'service') n = n.parent
   return n
 }
 
-/** Текущая миграция сервиса узла (FAQ 20–21): у endpoint — миграция его сервиса. */
 export function migrationOf(node: TreeNode): TreeMigration | null {
   const s = serviceNodeOf(node)
   return (s?.data as TreeService | null)?.migration ?? null
 }
 
-/**
- * Применение миграций сервиса (`make migrate-up`); вывод ошибки — в плашке сервиса (FAQ 21, 27).
- * Из меню дерева (`fromMenu`) выбран может быть узел другого сервиса: результат дублируется тостом.
- * Возвращает true при успешном применении.
- */
 export async function applyMigration(serviceNode: TreeNode, fromMenu = false): Promise<boolean> {
   const id = serviceNode.id
   setMigrationError(id, null)

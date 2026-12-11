@@ -4,7 +4,6 @@ import type { TreeGet, TreeService } from '../../api/response/tree'
 import { buildTree, flatten, type TreeNode } from '../tree'
 import RemoveNodeButton from './RemoveNodeButton.svelte'
 
-/** SSR вставляет комментарии `<!---->` между узлами: для проверок разметки убираем их. */
 const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '')
 
 function treeOf(over: Partial<TreeService> = {}): TreeNode[] {

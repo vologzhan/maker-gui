@@ -1,11 +1,8 @@
-/** Иконка: свой viewBox и путь в одной записи, чтобы путь нельзя было нарисовать не в своей системе координат. */
 export type IconDef = { viewBox: string; d: string }
 
 /**
- * Иконки inline SVG (FAQ 6, 12, 13).
  * trash, plus и goTo (arrow-top-right-on-square) — Heroicons outline 24px, лицензия MIT (https://github.com/tailwindlabs/heroicons).
  * Copyright (c) Tailwind Labs, Inc. — MIT.
- * chevron и close — собственные, viewBox 16.
  */
 export const icons = {
   chevron: { viewBox: '0 0 16 16', d: 'M6 4l4 4-4 4' },

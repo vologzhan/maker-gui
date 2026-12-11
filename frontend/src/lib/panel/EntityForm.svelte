@@ -18,7 +18,6 @@
   let { node }: { node: TreeNode } = $props()
 
   const data = $derived(node.data as TreeEntity)
-  /** Все таблицы сервиса — варианты FK-таблицы (TASK). */
   const tables = $derived((node.parent?.children ?? []).filter((c) => c.kind === 'entity').map((c) => (c.data as TreeEntity).name))
 </script>
 
@@ -30,7 +29,6 @@
   <ColumnTable attributes={data.attributes} {tables} m2m={data.m2m} section={node.parent} />
   <ListAdd>
     <AddButton kind="column" onclick={() => addColumn(node.id)} />
-    <!-- кнопки колонок времени, которых ещё нет в таблице: добавленная колонка свою кнопку скрывает -->
     {#each timestampColumns.filter((c) => !hasColumn(data.attributes, c.name)) as column (column.name)}
       <AddButton
         kind="column"
