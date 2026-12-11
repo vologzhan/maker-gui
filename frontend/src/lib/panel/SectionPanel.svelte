@@ -1,16 +1,15 @@
 <script lang="ts">
   import ListAdd from './ListAdd.svelte'
-  import { m2mCreateAction, panelCreate } from '../actions'
+  import { sectionCreates } from '../actions'
   import type { TreeNode } from '../tree'
-  import CreateButton from './CreateButton.svelte'
+  import ActionButton from '../ui/ActionButton.svelte'
   import GroupList from './GroupList.svelte'
   import EntityList from './EntityList.svelte'
   import PageHeader from './PageHeader.svelte'
 
   let { node }: { node: TreeNode } = $props()
 
-  const create = $derived(panelCreate(node))
-  const m2m = $derived(node.kind === 'entities' ? m2mCreateAction(node) : null)
+  const creates = $derived(sectionCreates(node))
 </script>
 
 <div class="section">
@@ -20,10 +19,9 @@
   {:else}
     <EntityList {node} />
   {/if}
-  {#if create || m2m}
+  {#if creates.length > 0}
     <ListAdd>
-      <CreateButton action={create} />
-      <CreateButton action={m2m} />
+      {#each creates as action (action.text)}<ActionButton {action} />{/each}
     </ListAdd>
   {/if}
 </div>

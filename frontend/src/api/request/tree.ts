@@ -15,6 +15,7 @@ export type TreeService = {
   controllers: TreeController[]
   migration: TreeMigration | null
   has_migrations: boolean
+  has_docker: boolean
 }
 
 export type TreeEntity = {

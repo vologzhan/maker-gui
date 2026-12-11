@@ -6,7 +6,7 @@ import { migrationErrors } from '../migrationErrors.svelte'
 import MigrationBanner from './MigrationBanner.svelte'
 
 const shop = (migration: TreeService['migration']): TreeService => ({
-  has_migrations: true, id: 'shop', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
+  has_migrations: true, has_docker: false, id: 'shop', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
   has_fields: false, fixed: false, entities: [],
   controllers: [{
     id: 'ctl', name: 'item', path: '/api/item', dtos: [],

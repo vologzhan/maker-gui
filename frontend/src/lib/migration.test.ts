@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ migrate: vi.fn(), get: vi.fn() }))
 vi.mock('../api/controller/service', () => ({ service: { migrate: mocks.migrate } }))
 vi.mock('../api/controller/tree', () => ({ tree: { get: mocks.get } }))
 
-import { menuItems } from './actions'
+import { menuItems } from './nodeActions'
 import { applyMigration, migrationOf } from './migration'
 import { migrationErrors } from './migrationErrors.svelte'
 import { toasts } from './toasts.svelte'
@@ -13,7 +13,7 @@ import { buildTree, flatten, type TreeNode } from './tree'
 
 const shop: TreeService = {
   id: 'shop', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
-  has_fields: false, fixed: false, entities: [], has_migrations: true,
+  has_fields: false, fixed: false, entities: [], has_migrations: true, has_docker: false,
   controllers: [{
     id: 'ctl', name: 'item', path: '/api/item', dtos: [],
     endpoints: [{ id: 'ep', name: 'list', method: 'Get', path: '/list', full_path: '/api/item/list', draft: false, missing: [], request: [], response: [] }],
@@ -30,14 +30,20 @@ function find(name: string): TreeNode {
 }
 
 describe('меню сервиса (FAQ 27)', () => {
-  it('содержит «Применить миграции» с op migrate', () => {
+  it('есть непримененная миграция — «Apply migrations» активен', () => {
     const items = menuItems(find('shop'))
-    expect(items).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Apply migrations', op: 'migrate' })]))
+    expect(items).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Apply migrations', op: 'run', disabled: false })]))
+  })
+
+  it('непримененной миграции нет — «Apply migrations» серый (disabled)', () => {
+    const node = find('shop')
+    const items = menuItems({ ...node, data: { ...shop, migration: null } })
+    expect(items).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Apply migrations', disabled: true })]))
   })
 
   it('у сервиса без миграций (набор maker) пункта нет', () => {
     const node = find('shop')
-    const items = menuItems({ ...node, data: { ...shop, has_migrations: false } })
+    const items = menuItems({ ...node, data: { ...shop, has_migrations: false, has_docker: false } })
     expect(items.map((i) => i.label)).not.toContain('Apply migrations')
   })
 })

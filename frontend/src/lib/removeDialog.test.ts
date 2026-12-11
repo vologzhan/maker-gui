@@ -3,7 +3,7 @@ import type { TreeGet, TreeService } from '../api/response/tree'
 import { columnRemoveDialog, dtoRemoveDialog, fieldRemoveDialog, removeDialog } from './removeDialog'
 import { buildTree, flatten, type TreeNode } from './tree'
 
-const svc: TreeService = { has_migrations: false, migration: null,
+const svc: TreeService = { has_migrations: false, has_docker: false, migration: null,
   id: 'svc', name: 'maker-gui', template: 'maker', has_entities: true, has_controllers: true,
   has_fields: true, fixed: false,
   entities: [{ id: 'ent', name: 'user', attributes: [], m2m: false, relations: [] }],

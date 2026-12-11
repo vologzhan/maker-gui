@@ -26,7 +26,7 @@ function endpoint(id: string, name: string, request: TreeField[] = [], response:
   return { id, name, method: 'Post', path: '/x', full_path: '/api/x/x', draft: false, missing: [], request, response }
 }
 
-const goService: TreeService = { has_migrations: true, migration: null,
+const goService: TreeService = { has_migrations: true, has_docker: false, migration: null,
   id: 'go-id',
   name: 'shop',
   template: 'go',
@@ -38,7 +38,7 @@ const goService: TreeService = { has_migrations: true, migration: null,
   controllers: [],
 }
 
-const makerService: TreeService = { has_migrations: false, migration: null,
+const makerService: TreeService = { has_migrations: false, has_docker: false, migration: null,
   id: 'maker-id',
   name: 'maker-gui',
   template: 'maker',

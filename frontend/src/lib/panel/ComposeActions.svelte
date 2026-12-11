@@ -1,22 +1,13 @@
 <script lang="ts">
-  import { TEXT } from '../dictionary'
-  let {
-    busy = false,
-    onup,
-    ondown,
-    onreload,
-  }: {
-    busy?: boolean
-    onup: () => void
-    ondown: () => void
-    onreload: () => void
-  } = $props()
+  import ActionButton from '../ui/ActionButton.svelte'
+  import { composeActions } from '../nodeActions'
+  import type { TreeNode } from '../tree'
+
+  let { node }: { node: TreeNode } = $props()
 </script>
 
 <div class="compose-actions">
-  <button onclick={onup} disabled={busy}>{TEXT.composeUp}</button>
-  <button onclick={ondown} disabled={busy}>{TEXT.composeDown}</button>
-  <button onclick={onreload} disabled={busy}>{TEXT.refresh}</button>
+  {#each composeActions(node) as action (action.text)}<ActionButton {action} />{/each}
 </div>
 
 <style>

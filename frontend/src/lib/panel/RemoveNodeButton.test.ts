@@ -7,7 +7,7 @@ import RemoveNodeButton from './RemoveNodeButton.svelte'
 const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '')
 
 function treeOf(over: Partial<TreeService> = {}): TreeNode[] {
-  const svc: TreeService = { has_migrations: false, migration: null,
+  const svc: TreeService = { has_migrations: false, has_docker: false, migration: null,
     id: 'svc', name: 'maker-gui', template: 'maker', has_entities: true, has_controllers: false,
     has_fields: true, fixed: false, entities: [{ id: 'e', name: 'users', attributes: [], m2m: false, relations: [] }],
     controllers: [], ...over,

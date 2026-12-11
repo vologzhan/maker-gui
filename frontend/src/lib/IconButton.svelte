@@ -10,6 +10,7 @@
     strokeWidth = 1.5,
     text,
     disabled = false,
+    role,
     onclick,
   }: {
     icon: IconDef
@@ -19,11 +20,12 @@
     strokeWidth?: number
     text?: string
     disabled?: boolean
+    role?: string
     onclick?: (event: MouseEvent) => void
   } = $props()
 </script>
 
-<button class="icon-button {variant}" {disabled} {onclick} title={label} aria-label={label}>
+<button class="icon-button {variant}" {role} {disabled} {onclick} title={label} aria-label={label}>
   <Icon {icon} {size} {strokeWidth} />
   {#if text}<span class="text">{text}</span>{/if}
 </button>

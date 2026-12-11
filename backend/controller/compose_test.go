@@ -163,3 +163,11 @@ func TestComposeDownWithoutCompose(t *testing.T) {
 	assert.Contains(t, out["message"], "docker-compose.yaml")
 	assert.NoFileExists(t, calls, "docker не вызывался")
 }
+
+// Флаг has_docker в дереве: есть ли docker-compose.yaml в папке сервиса.
+func TestTreeHasDocker(t *testing.T) {
+	for _, withCompose := range []bool{true, false} {
+		a, _ := newComposeService(t, withCompose)
+		assert.Equal(t, withCompose, services(a)[0]["has_docker"])
+	}
+}

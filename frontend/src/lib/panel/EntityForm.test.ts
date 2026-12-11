@@ -7,7 +7,7 @@ import EntityForm from './EntityForm.svelte'
 
 function entityNode() {
   const ent: TreeEntity = { id: 'ent', name: 'item', attributes: [], m2m: false, relations: [] }
-  const svc: TreeService = { has_migrations: false, migration: null,
+  const svc: TreeService = { has_migrations: false, has_docker: false, migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: true, has_controllers: false,
     has_fields: false, fixed: true, entities: [ent], controllers: [],
   }
@@ -63,7 +63,7 @@ function entityWithRelations() {
     { id: 'r4', name: '', kind: 'belongs-to', table: 'user', join_from: 'user_id', join_to: 'id', placeholder: '', warn: '', missing: ['name'] },
   ]
   const ent: TreeEntity = { id: 'ent', name: 'category', attributes: [], m2m: false, relations }
-  const svc: TreeService = { has_migrations: false, migration: null,
+  const svc: TreeService = { has_migrations: false, has_docker: false, migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: true, has_controllers: false,
     has_fields: false, fixed: true, entities: [ent], controllers: [],
   }

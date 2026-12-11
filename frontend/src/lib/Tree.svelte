@@ -2,16 +2,16 @@
   import { TEXT } from './dictionary'
   import { treeStore } from './state.svelte'
   import { navigate, visibleNodes, type NavKey } from './keys'
-  import { menuItems, renameNode, deleteNode, runCreate, type MenuItem } from './actions'
+  import { renameNode, deleteNode, runAction, type MenuItem } from './actions'
+  import { menuGroups, menuItems } from './nodeActions'
   import { countRemoved, type TreeNode } from './tree'
   import { hasRenameValue } from './names'
   import TreeNodeRow from './TreeNode.svelte'
   import ContextMenu from './ContextMenu.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import { removeDialog } from './removeDialog'
-  import { applyMigration } from './migration'
 
-  type Menu = { x: number; y: number; items: MenuItem[]; row: TreeNode }
+  type Menu = { x: number; y: number; row: TreeNode }
   type Confirm = { node: TreeNode; count: number }
 
   let menu = $state<Menu | null>(null)
@@ -59,13 +59,14 @@
     menu = null
     if (item.op === 'rename') startRename(item.node)
     else if (item.op === 'delete') askDelete(item.node)
-    else if (item.op === 'create') void runCreate(item)
-    else if (item.op === 'migrate') void applyMigration(item.node, true)
+    else {
+      if (item.op === 'run' && item.page && treeStore.selected?.key !== item.page.key) treeStore.select(item.page)
+      void runAction(item)
+    }
   }
 
   function openMenu(node: TreeNode, event: MouseEvent) {
-    const items = menuItems(node)
-    menu = items.length > 0 ? { x: event.clientX, y: event.clientY, items, row: node } : null
+    menu = { x: event.clientX, y: event.clientY, row: node }
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -130,7 +131,7 @@
 </div>
 
 {#if menu}
-  <ContextMenu x={menu.x} y={menu.y} items={menu.items} onpick={pick} onclose={() => (menu = null)} />
+  <ContextMenu x={menu.x} y={menu.y} groups={menuGroups(menu.row)} onpick={pick} onclose={() => (menu = null)} />
 {/if}
 
 {#if confirm}

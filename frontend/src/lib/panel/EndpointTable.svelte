@@ -1,9 +1,9 @@
 <script lang="ts">
   import ListAdd from './ListAdd.svelte'
-  import { panelCreate } from '../actions'
+  import { endpointCreate } from '../nodeActions'
   import { ENTITY, FIELD } from '../dictionary'
   import type { TreeNode } from '../tree'
-  import CreateButton from './CreateButton.svelte'
+  import ActionButton from '../ui/ActionButton.svelte'
   import EditTable from './EditTable.svelte'
   import EndpointTableRow from './EndpointTableRow.svelte'
 
@@ -17,4 +17,4 @@
     <EndpointTableRow node={endpoint} />
   {/each}
 </EditTable>
-<ListAdd><CreateButton action={panelCreate(controller)} /></ListAdd>
+<ListAdd><ActionButton action={endpointCreate(controller)} /></ListAdd>

@@ -22,6 +22,7 @@ type TreeService struct {
 	Controllers    []TreeController `json:"controllers"`
 	Migration      *TreeMigration   `json:"migration"`
 	HasMigrations  bool             `json:"has_migrations"`
+	HasDocker      bool             `json:"has_docker"`
 }
 
 // dto

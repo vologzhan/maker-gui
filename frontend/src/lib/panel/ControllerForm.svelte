@@ -5,10 +5,10 @@
   import type { TreeController } from '../../api/response/tree'
   import { controller } from '../../api/controller/controller'
   import { saveForm } from '../actions'
-  import AddButton from '../ui/AddButton.svelte'
-  import { ENTITY, FIELD, addProps } from '../dictionary'
+  import ActionButton from '../ui/ActionButton.svelte'
+  import { ENTITY, FIELD } from '../dictionary'
+  import { dtoAction } from '../nodeActions'
   import SectionHeader from './SectionHeader.svelte'
-  import { addDto } from './create'
   import type { TreeNode } from '../tree'
   import EndpointTable from './EndpointTable.svelte'
   import DtoBlock from './DtoBlock.svelte'
@@ -53,6 +53,6 @@
       <DtoBlock dto={t} {dtoNames} />
     {/each}
     {#if d.dtos.length === 0}<p class="hint">{ENTITY.dto.none}</p>{/if}
-    <ListAdd><AddButton {...addProps('dto')} onclick={() => addDto(d.id)} /></ListAdd>
+    <ListAdd><ActionButton action={dtoAction(node)} /></ListAdd>
   {/if}
 </div>

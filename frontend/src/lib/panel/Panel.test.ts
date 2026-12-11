@@ -5,7 +5,7 @@ import { treeStore } from '../state.svelte'
 import { buildTree, flatten, type TreeNode } from '../tree'
 import Panel from './Panel.svelte'
 
-const svc: TreeService = { has_migrations: false, migration: null,
+const svc: TreeService = { has_migrations: false, has_docker: false, migration: null,
   id: 'a', name: 'shop', template: 'go', has_entities: true, has_controllers: true, has_fields: false, fixed: false,
   entities: [{ id: 'e', name: 'product', attributes: [], m2m: false, relations: [] }],
   controllers: [{ id: 'c', name: 'item', path: '/api/item', dtos: [], endpoints: [] }],
@@ -51,7 +51,7 @@ describe('Panel: стрелка назад (TASK 2, FAQ 3, 6)', () => {
 
 describe('Panel: шапка «← назад» с миграцией (страница не сдвигается)', () => {
   it('миграция — в шапке сразу за стрелкой назад, до содержимого страницы', () => {
-    treeStore.roots = buildTree({ ...data, services: [{ ...svc, has_migrations: true, migration: { name: '20260101000000', up: 'x', down: 'y' } }] })
+    treeStore.roots = buildTree({ ...data, services: [{ ...svc, has_migrations: true, has_docker: false, migration: { name: '20260101000000', up: 'x', down: 'y' } }] })
     treeStore.selected = find('entity')
     const html = render(Panel).body.replace(/<!--[\s\S]*?-->/g, '')
     expect(html).toMatch(/<div class="header[^"]*">\s*<button[^>]*>← Tables<\/button>\s*<div class="migration[^"]*">\s*<div class="banner[^"]*">[\s\S]*?Unapplied migration 20260101000000/)

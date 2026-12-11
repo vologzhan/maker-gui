@@ -429,6 +429,10 @@ async function shoot(page, base, out, svc, self) {
     await fixed.getByText(self, { exact: true }).click()
     await page.waitForLoadState('networkidle')
     await shot('14-page-service-maker')
+    await fixed.click({ button: 'right' })
+    await page.getByText('No actions', { exact: true }).waitFor()
+    await shot('14b-menu-service-maker')
+    await page.keyboard.press('Escape')
   }
 
   await open(page, base, [svc])

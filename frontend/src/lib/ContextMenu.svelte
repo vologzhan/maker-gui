@@ -1,17 +1,20 @@
 <script lang="ts">
   import type { MenuItem } from './actions'
+  import type { MenuGroup } from './nodeActions'
   import { menuPosition } from './menuPosition'
+  import { TEXT } from './dictionary'
+  import ActionButton from './ui/ActionButton.svelte'
 
   let {
     x,
     y,
-    items,
+    groups,
     onpick,
     onclose,
   }: {
     x: number
     y: number
-    items: MenuItem[]
+    groups: MenuGroup[]
     onpick: (item: MenuItem) => void
     onclose: () => void
   } = $props()
@@ -24,7 +27,7 @@
 
   $effect(() => {
     if (!menuEl) return
-    void items
+    void groups
     size = { width: menuEl.offsetWidth, height: menuEl.offsetHeight }
   })
 
@@ -37,8 +40,13 @@
 
 <div class="backdrop" role="presentation" onpointerdown={onclose} oncontextmenu={(e) => { e.preventDefault(); onclose() }}>
   <div bind:this={menuEl} class="menu" role="menu" tabindex="-1" style:left="{pos.x}px" style:top="{pos.y}px" onpointerdown={(e) => e.stopPropagation()}>
-    {#each items as item, i (i)}
-      <button role="menuitem" class:danger={item.op === 'delete'} onclick={() => onpick(item)}>{item.label}</button>
+    {#if groups.length === 0}<div class="empty">{TEXT.noActions}</div>{/if}
+    {#each groups as group, g (g)}
+      {#if g > 0}<div class="separator" role="separator"></div>{/if}
+      {#if group.title}<div class="title">{group.title}</div>{/if}
+      {#each group.items as item, i (i)}
+        <ActionButton action={item} role="menuitem" onclick={() => onpick(item)} />
+      {/each}
     {/each}
   </div>
 </div>
@@ -58,20 +66,36 @@
     border-radius: 4px;
     box-shadow: var(--shadow-menu);
   }
-  .menu button {
-    display: block;
+  .menu :global(button) {
+    display: flex;
+    justify-content: flex-start;
     width: 100%;
     border: none;
+    border-radius: 0;
     background: none;
     padding: 6px 12px;
     text-align: left;
     font: inherit;
     cursor: pointer;
   }
-  .menu button:hover {
+  .menu :global(button:hover:not(:disabled)) {
     background: var(--selected);
   }
-  .danger {
-    color: var(--danger);
+  .menu :global(button:disabled) {
+    color: var(--muted);
+    cursor: default;
+  }
+  .empty {
+    padding: 6px 12px;
+    color: var(--muted);
+  }
+  .separator {
+    margin: 4px 0;
+    border-top: 1px solid var(--border);
+  }
+  .title {
+    padding: 4px 12px 2px;
+    font-size: var(--font-small);
+    color: var(--muted);
   }
 </style>

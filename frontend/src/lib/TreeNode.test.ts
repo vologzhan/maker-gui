@@ -5,7 +5,7 @@ import TreeNodeRow from './TreeNode.svelte'
 import { icons } from './icons'
 
 function controllerNode(): TreeNode {
-  const svc = { has_migrations: false, migration: null, id: 'go', name: 'shop', template: 'go',
+  const svc = { has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go',
     has_entities: false, has_controllers: true, has_fields: false, fixed: false,
     entities: [], controllers: [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [] }] }
   const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controller')
@@ -39,7 +39,7 @@ describe('TreeNode: строка меню (FAQ 3)', () => {
 
 describe('TreeNode: метка связки (FAQ 28)', () => {
   function entityRow(m2m: boolean) {
-    const svc = { has_migrations: false, migration: null, id: 'go', name: 'shop', template: 'go',
+    const svc = { has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go',
       has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [],
       entities: [{ id: 'pt', name: 'post_tag', attributes: [], m2m, relations: [] }] }
     const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'entity')
@@ -58,7 +58,7 @@ describe('TreeNode: метка связки (FAQ 28)', () => {
 
 describe('TreeNode: значок по типу узла', () => {
   function rowOf(kind: TreeNode['kind']): string {
-    const svc = { has_migrations: false, migration: null, id: 'go', name: 'shop', template: 'go',
+    const svc = { has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go',
       has_entities: true, has_controllers: true, has_fields: false, fixed: false,
       entities: [{ id: 'e', name: 'product', attributes: [], m2m: false, relations: [] }],
       controllers: [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [
@@ -70,16 +70,12 @@ describe('TreeNode: значок по типу узла', () => {
   }
   const iconPath = (html: string) => html.match(/<span class="kind-icon[^"]*"><svg[^>]*><path d="([^"]+)"/)?.[1] ?? null
 
-  it('папка у Services, сервиса и разделов', () => {
-    for (const kind of ['services', 'service', 'controllers', 'entities'] as const) expect(iconPath(rowOf(kind))).toBe(icons.folder.d)
+  it('папка у Services, сервиса, разделов и контроллера', () => {
+    for (const kind of ['services', 'service', 'controllers', 'entities', 'controller'] as const) expect(iconPath(rowOf(kind))).toBe(icons.folder.d)
   })
 
-  it('«C» у контроллера, «T» у таблицы', () => {
-    expect(iconPath(rowOf('controller'))).toBe(icons.controller.d)
-    expect(iconPath(rowOf('entity'))).toBe(icons.table.d)
-  })
-
-  it('у endpoint значка нет', () => {
-    expect(iconPath(rowOf('endpoint'))).toBeNull()
+  it('«C» у endpoint, «T» у таблицы', () => {
+    expect(iconPath(rowOf('endpoint'))).toBe(icons.letterC.d)
+    expect(iconPath(rowOf('entity'))).toBe(icons.letterT.d)
   })
 })

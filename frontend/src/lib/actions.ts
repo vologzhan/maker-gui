@@ -3,59 +3,44 @@ import { endpoint } from '../api/controller/endpoint'
 import { entity } from '../api/controller/entity'
 import { service } from '../api/controller/service'
 import { HttpError } from '../api/http'
-import type { TreeController, TreeEndpoint, TreeEntity, TreeService } from '../api/response/tree'
+import type { TreeController, TreeEndpoint, TreeEntity } from '../api/response/tree'
 import { controllerUpdate, endpointUpdate, entityUpdate } from './panel/requests'
-import { TEXT, addProps } from './dictionary'
+import { addProps } from './dictionary'
 import type { NodeCreateKind, CreateRequest, CreateValues } from './createDialog'
 import { createDialog } from './createDialog.svelte'
 import { treeStore } from './state.svelte'
 import { resolveSelection, type NodeKind, type TreeNode } from './tree'
 import { notifyError } from './toasts.svelte'
 
+type Text = { label: string; text: string }
+
 export type MenuItem =
-  | { label: string; text: string; op: 'create'; request: CreateRequest }
-  | { label: string; op: 'rename'; node: TreeNode }
-  | { label: string; op: 'delete'; node: TreeNode }
-  | { label: string; op: 'migrate'; node: TreeNode }
+  | (Text & { op: 'create'; request: CreateRequest })
+  | (Text & { op: 'run'; style: 'add' | 'plain'; page: TreeNode | null; disabled?: boolean; run: () => unknown })
+  | (Text & { op: 'rename'; node: TreeNode })
+  | (Text & { op: 'delete'; node: TreeNode })
+
+export type CreateAction = Extract<MenuItem, { op: 'create' }>
+export type RunAction = Extract<MenuItem, { op: 'run' }>
 
 const SECTION_CREATE: Partial<Record<NodeKind, NodeCreateKind>> = {
   controllers: 'controller',
   entities: 'entity',
 }
 
-export type CreateAction = Extract<MenuItem, { op: 'create' }>
-
-function createItem(kind: NodeCreateKind, anchor: TreeNode): CreateAction {
+export function createItem(kind: NodeCreateKind, anchor: TreeNode): CreateAction {
   return { ...addProps(kind), op: 'create', request: { kind, anchor } }
 }
 
-function hasMigrations(node: TreeNode): boolean {
-  return node.kind === 'service' && (node.data as TreeService | null)?.has_migrations === true
+export function runAction(action: CreateAction | RunAction): unknown {
+  if (action.op === 'create') return runCreate(action)
+  return action.run()
 }
 
-export function menuItems(node: TreeNode): MenuItem[] {
-  if (node.menu === 'none') return []
-  if (node.kind === 'services') return [serviceCreateAction()]
-  if (node.menu === 'section') {
-    const kind = SECTION_CREATE[node.kind]
-    if (!kind) return []
-    return node.kind === 'entities' ? [createItem(kind, node), m2mCreateAction(node)] : [createItem(kind, node)]
-  }
-  return [
-    ...(node.kind === 'controller' ? [createItem('endpoint', node)] : []),
-    ...(hasMigrations(node) ? [{ label: TEXT.applyMigrations, op: 'migrate' as const, node }] : []),
-    { label: TEXT.rename, op: 'rename', node },
-    { label: TEXT.delete, op: 'delete', node },
-  ]
-}
-
-export function panelCreate(node: TreeNode): CreateAction | null {
-  const kind = node.kind === 'controller' ? 'endpoint' : SECTION_CREATE[node.kind]
-  return kind ? createItem(kind, node) : null
-}
-
-export function m2mCreateAction(node: TreeNode): CreateAction {
-  return createItem('m2m', node)
+export function sectionCreates(node: TreeNode): CreateAction[] {
+  const kind = SECTION_CREATE[node.kind]
+  if (!kind) return []
+  return node.kind === 'entities' ? [createItem(kind, node), createItem('m2m', node)] : [createItem(kind, node)]
 }
 
 export function serviceCreateAction(): CreateAction {

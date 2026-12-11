@@ -41,8 +41,9 @@
     service: icons.folder,
     controllers: icons.folder,
     entities: icons.folder,
-    controller: icons.controller,
-    entity: icons.table,
+    controller: icons.folder,
+    entity: icons.letterT,
+    endpoint: icons.letterC,
   }
   const kindIcon = $derived(KIND_ICON[node.kind])
   const issue = $derived(treeIssues.of(node.key))
@@ -76,7 +77,7 @@
     <InlineRename value={node.name} onsubmit={(name) => onrename(node, name)} oncancel={oncancelrename} />
   {:else}
     <button class="label" onclick={() => onselect(node)}>
-      {#if kindIcon}<span class="kind-icon"><Icon icon={kindIcon} /></span>{/if}
+      {#if kindIcon}<span class="kind-icon"><Icon icon={kindIcon} strokeWidth={2} /></span>{/if}
       <span class="name" class:draft={node.draft} class:issue-error={issue === 'error'} class:issue-warning={issue === 'warning'}>{node.name}</span>
       {#if template}<span class="badge">{template}</span>{/if}
       {#if m2m}<span class="m2m-mark">{TEXT.m2mMark}</span>{/if}
@@ -90,7 +91,6 @@
   .row {
     display: flex;
     align-items: center;
-    gap: 2px;
     min-height: var(--tree-row-height);
     white-space: nowrap;
   }
@@ -128,7 +128,7 @@
     gap: 6px;
     border: none;
     background: none;
-    padding: 2px 4px;
+    padding: 2px 4px 2px 2px;
     font: inherit;
     color: inherit;
     cursor: pointer;
@@ -136,6 +136,7 @@
   }
   .kind-icon {
     display: inline-flex;
+    margin-right: -2px;
     color: var(--muted);
   }
   .issue-error,

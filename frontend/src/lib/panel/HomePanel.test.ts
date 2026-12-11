@@ -5,7 +5,7 @@ import type { TreeGet, TreeService } from '../../api/response/tree'
 import { buildTree, type TreeNode } from '../tree'
 import HomePanel from './HomePanel.svelte'
 
-const svc = (over: Partial<TreeService>): TreeService => ({ has_migrations: false, migration: null,
+const svc = (over: Partial<TreeService>): TreeService => ({ has_migrations: false, has_docker: false, migration: null,
   id: 'x', name: 'x', template: 'go', has_entities: false, has_controllers: false, has_fields: false, fixed: false,
   entities: [], controllers: [], ...over,
 })

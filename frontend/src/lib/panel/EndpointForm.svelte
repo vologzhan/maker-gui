@@ -12,9 +12,9 @@
   import ControlRow from '../ui/ControlRow.svelte'
   import PageHeader from './PageHeader.svelte'
   import SectionHeader from './SectionHeader.svelte'
-  import AddButton from '../ui/AddButton.svelte'
-  import { FIELD, addProps } from '../dictionary'
-  import { addField } from './create'
+  import ActionButton from '../ui/ActionButton.svelte'
+  import { FIELD } from '../dictionary'
+  import { fieldAction } from '../nodeActions'
   import { ancestor, endpointDtoNames, hasFieldsOf } from './fieldRows'
   import type { TreeController } from '../../api/response/tree'
   import { endpointUpdate, httpMethod, HTTP_METHODS } from './requests'
@@ -59,10 +59,10 @@
   {#if withFields}
     <SectionHeader level="h3" heading={FIELD.request} />
     <FieldTable part="request" fields={d.request} {dtoNames} />
-    <ListAdd><AddButton {...addProps('field')} onclick={() => addField(d.id, 'request', httpMethod(d.method), dtoNames)} /></ListAdd>
+    <ListAdd><ActionButton action={fieldAction(node, 'request')} /></ListAdd>
     <SectionHeader level="h3" heading={FIELD.response} />
     <FieldTable part="response" fields={d.response} {dtoNames} />
-    <ListAdd><AddButton {...addProps('field')} onclick={() => addField(d.id, 'response', httpMethod(d.method), dtoNames)} /></ListAdd>
+    <ListAdd><ActionButton action={fieldAction(node, 'response')} /></ListAdd>
   {/if}
 </div>
 

@@ -52,6 +52,8 @@ export const TEXT = {
   refresh: '↻ Refresh',
   composeUp: 'docker compose up -d',
   composeDown: 'docker compose down',
+  docker: 'Docker',
+  noActions: 'No actions',
   expand: 'Expand',
   collapse: 'Collapse',
   empty: 'Nothing yet.',

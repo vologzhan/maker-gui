@@ -1,76 +1,40 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import Message from '../ui/Message.svelte'
-  import { ENTITY } from '../dictionary'
-  import { service } from '../../api/controller/service'
-  import type { ServiceContainers } from '../../api/response/service'
+  import { ENTITY, TEXT } from '../dictionary'
+  import { composeStore } from '../compose.svelte'
+  import type { TreeNode } from '../tree'
   import { composeVisible } from './compose'
-  import { errorText } from '../toasts.svelte'
   import ComposeActions from './ComposeActions.svelte'
   import SectionHeader from './SectionHeader.svelte'
 
-  let { id }: { id: string } = $props()
+  let { node }: { node: TreeNode } = $props()
 
-  let status = $state<ServiceContainers | null>(null)
-  let failed = $state(false)
-  let busy = $state(false)
-  let error = $state('')
-
-  async function load(serviceId: string) {
-    error = ''
-    try {
-      const resp = await service.containers({ id: serviceId })
-      if (serviceId !== id) return
-      status = resp
-      failed = false
-    } catch (e) {
-      if (serviceId !== id) return
-      status = null
-      failed = true
-      error = errorText(e)
-    }
-  }
-
-  async function run(command: (serviceId: string) => Promise<unknown>) {
-    busy = true
-    error = ''
-    try {
-      await command(id)
-      await load(id)
-    } catch (e) {
-      error = errorText(e)
-    } finally {
-      busy = false
-    }
-  }
+  const state = $derived(composeStore.of(node.id))
 
   $effect(() => {
-    const current = id
-    status = null
-    failed = false
-    void load(current)
+    const id = node.id
+    untrack(() => {
+      if (!composeStore.of(id).busy) void composeStore.refresh(id)
+    })
   })
 </script>
 
-{#if composeVisible(status, failed)}
+{#if composeVisible(state.status, state.failed)}
   <div class="compose">
-    <SectionHeader level="h3" heading={ENTITY.container.many} />
-    <ComposeActions
-      {busy}
-      onup={() => run((serviceId) => service.composeUp({ id: serviceId }))}
-      ondown={() => run((serviceId) => service.composeDown({ id: serviceId }))}
-      onreload={() => load(id)}
-    />
-    {#if status && status.containers.length > 0}
+    <SectionHeader level="h3" heading={TEXT.docker} />
+    <ComposeActions {node} />
+    {#if state.status && state.status.containers.length > 0}
       <ul>
-        {#each status.containers as c (c.name)}
+        {#each state.status.containers as c (c.name)}
           <li>{c.name} · {c.status}{c.ports ? ` · ${c.ports}` : ''}</li>
         {/each}
       </ul>
-    {:else if status}
+    {:else if state.status}
       <p class="hint">{ENTITY.container.none}</p>
     {/if}
-    {#if error}
-      <Message pre text={error} />
+    {#if state.error}
+      <Message pre text={state.error} />
     {/if}
   </div>
 {/if}

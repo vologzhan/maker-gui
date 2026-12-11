@@ -1,6 +1,6 @@
 ---
 name: ui-check
-description: Скриншоты интерфейса maker-gui на одинаковых тестовых данных во временной папке (headless Chromium через Playwright). Используй, чтобы визуально проверить вёрстку после правок фронтенда — страницы сервиса, контроллеров, endpoint, таблиц, меню дерева и блок «Контейнеры» после docker compose up -d.
+description: Скриншоты интерфейса maker-gui на одинаковых тестовых данных во временной папке (headless Chromium через Playwright). Используй, чтобы визуально проверить вёрстку после правок фронтенда — страницы сервиса, контроллеров, endpoint, таблиц, меню дерева и блок «Docker» после docker compose up -d.
 ---
 
 # ui-check
@@ -56,11 +56,11 @@ npm run ui-check -- <абсолютный путь папки для скрин�
 
 | Файл | Что на нём | TASK |
 |---|---|---|
-| 01-page-service | страница сервиса: заголовок, шаблон, разделы, «Контейнеры» до up | 6, 7, 8, 9, 13 |
+| 01-page-service | страница сервиса: заголовок, шаблон, разделы, «Docker» до up | 6, 7, 8, 9, 13 |
 | 01b-hover-row-section | наведение на строку раздела: подсвечена строка | — |
 | 02a-menu-services | контекстное меню корня «Services»: «Add service» | — |
 | 02-dialog-service | окно «Add service» из меню корня «Services»: имя и шаблон, «Создать» недоступна при пустом имени | №20 |
-| 03-menu-service | контекстное меню сервиса | 15, 16 |
+| 03-menu-service | контекстное меню сервиса: «Apply migrations» (серый, если непримененной миграции нет), группа «Docker» | 15, 16 |
 | 04-menu-controllers | меню раздела «Контроллеры» | 14, 15 |
 | 05-menu-controller | меню контроллера | 15 |
 | 06-menu-endpoint | меню endpoint | 15 |
@@ -91,8 +91,9 @@ npm run ui-check -- <абсолютный путь папки для скрин�
 | 13f-page-entity-self-ref | таблица tag: связи самоссылки, «change me» под полем имени | — |
 | 13h-goto-table | после «Перейти к таблице» у связки product_tag: открыта таблица tag | TASK 1 |
 | 14-page-service-maker | фиксированный сервис maker-gui (шаблон maker) | 6, 7 |
-| 15-containers-up | «Контейнеры» после нажатия docker compose up -d | 8, 13 |
-| 16-containers-down | «Контейнеры» после нажатия docker compose down | 8, 13 |
+| 14b-menu-service-maker | контекстное меню maker-gui: действий нет — заглушка «No actions» | — |
+| 15-containers-up | «Docker» после нажатия docker compose up -d | 8, 13 |
+| 16-containers-down | «Docker» после нажатия docker compose down | 8, 13 |
 
 ## Если что-то осталось
 

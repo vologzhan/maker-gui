@@ -3,10 +3,8 @@
   import type { TreeEntity } from '../../api/response/tree'
   import type { TreeNode } from '../tree'
   import ColumnTable from './ColumnTable.svelte'
-  import AddButton from '../ui/AddButton.svelte'
-  import { addProps } from '../dictionary'
-  import { hasColumn, timestampColumns } from './columnRows'
-  import { addColumn, addTimestampColumn } from './create'
+  import ActionButton from '../ui/ActionButton.svelte'
+  import { columnActions } from '../nodeActions'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -16,11 +14,5 @@
 
 <ColumnTable attributes={data.attributes} {tables} m2m={data.m2m} section={node.parent} />
 <ListAdd>
-  <AddButton {...addProps('column')} onclick={() => addColumn(node.id)} />
-  {#each timestampColumns.filter((c) => !hasColumn(data.attributes, c.name)) as column (column.name)}
-    <AddButton
-      {...addProps('column', column.name)}
-      onclick={() => addTimestampColumn(node.id, column)}
-    />
-  {/each}
+  {#each columnActions(node) as action (action.text)}<ActionButton {action} />{/each}
 </ListAdd>

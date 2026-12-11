@@ -34,7 +34,7 @@
   --menu-min-width: 180px;
   --header-height: 32px;
   --tree-row-height: 24px;
-  --tree-indent: calc(var(--icon-base) + 6px);
+  --tree-indent: calc(var(--icon-base) + 2px);
   --popup-width: min(800px, 70vw);
   --popup-max-height: 60vh;
   --split-width: 320px;

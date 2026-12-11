@@ -1,9 +1,9 @@
 <script lang="ts">
   import { ENTITY } from '../dictionary'
   import ListAdd from './ListAdd.svelte'
-  import CreateButton from './CreateButton.svelte'
+  import ActionButton from '../ui/ActionButton.svelte'
   import { serviceCreateAction } from '../actions'
-  import ReloadButton from '../ReloadButton.svelte'
+  import { reloadAction } from '../nodeActions'
   import type { TreeService } from '../../api/response/tree'
   import type { TreeNode } from '../tree'
   import ListRow from './ListRow.svelte'
@@ -17,7 +17,7 @@
 <div class="home">
   <SectionHeader heading={ENTITY.service.many} />
   <div class="reload">
-    <ReloadButton />
+    <ActionButton action={reloadAction()} />
   </div>
   <RowGrid columns={3} empty={services.length === 0}>
     {#snippet children()}
@@ -33,7 +33,7 @@
       {/each}
     {/snippet}
   </RowGrid>
-  <ListAdd><CreateButton action={serviceCreateAction()} /></ListAdd>
+  <ListAdd><ActionButton action={serviceCreateAction()} /></ListAdd>
 </div>
 
 <style>

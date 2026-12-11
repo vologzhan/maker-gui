@@ -41,7 +41,7 @@
       </ListRow>
     {/each}
   </RowGrid>
-  <ComposeBlock id={node.id} />
+  <ComposeBlock {node} />
 </div>
 
 <style>
