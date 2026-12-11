@@ -1,19 +1,33 @@
 :root {
+  --text: #1d2330;
+  --surface: #fff;
+  --on-fill: #fff;
   --border: #d6d9e0;
+  --divider: #e3e6ec;
   --accent: #4a7bd0;
   --selected: #dbe7ff;
   --badge: #eef0f4;
   --warn: #b26a00;
   --danger: #a12020;
   --danger-bg: #fbe4e4;
+  --invalid-bg: #fdecec;
+  --missing-bg: #fff4e0;
+  --toast-bg: #7a1f1f;
+  --migration-bg: #fff8e6;
+  --migration-border: #e0b860;
+  --migration-label: #8a6d1f;
+  --backdrop: rgb(0 0 0 / 0.25);
+  --shadow-dialog: 0 8px 24px rgb(0 0 0 / 0.2);
+  --shadow-menu: 0 4px 12px rgb(0 0 0 / 0.15);
+  --shadow-popup: 0 6px 16px rgb(0 0 0 / 0.12);
   --add: #2e7d32;
   --muted: #7a8294;
   --label: #4a5263;
   --method-get: #1d5fb8;
-  --method-post: #2e7d32;
+  --method-post: var(--add);
   --method-change: #b35c00;
-  --method-delete: #a12020;
-  --method-other: #4a5263;
+  --method-delete: var(--danger);
+  --method-other: var(--label);
   --content-width: 720px;
   --control-height: 26px;
   --checkbox-size: 16px;
@@ -42,8 +56,8 @@
   --font-h2: 24px;
   font-family: system-ui, sans-serif;
   font-size: var(--font-base);
-  color: #1d2330;
-  background: #fff;
+  color: var(--text);
+  background: var(--surface);
 }
 
 h2 {

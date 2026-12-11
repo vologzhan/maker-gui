@@ -159,6 +159,6 @@
     font-size: var(--font-large);
   }
   .tree:focus-visible {
-    box-shadow: inset 0 0 0 1px var(--accent, #4a7bd0);
+    box-shadow: inset 0 0 0 1px var(--accent);
   }
 </style>

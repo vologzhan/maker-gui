@@ -82,10 +82,10 @@
     white-space: nowrap;
   }
   .row.selected {
-    background: var(--selected, #dbe7ff);
+    background: var(--selected);
   }
   .row.menu-open {
-    box-shadow: inset 0 0 0 1px var(--accent, #4a7bd0);
+    box-shadow: inset 0 0 0 1px var(--accent);
   }
   .chevron,
   .chevron-gap {
@@ -122,14 +122,14 @@
     font-size: var(--font-small);
     padding: 0 5px;
     border-radius: 3px;
-    background: var(--badge, #eee);
+    background: var(--badge);
   }
   .m2m-mark {
     font-size: var(--font-small);
-    color: #7a8190;
+    color: var(--muted);
   }
   .draft-mark {
     font-size: var(--font-small);
-    color: var(--warn, #b26a00);
+    color: var(--warn);
   }
 </style>

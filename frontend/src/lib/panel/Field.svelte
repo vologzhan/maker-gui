@@ -114,7 +114,7 @@
   .required {
     margin-left: 6px;
     font-size: var(--font-small);
-    color: var(--warn, #b26a00);
+    color: var(--warn);
   }
   input[type='text'] {
     max-width: var(--field-max-width);
@@ -132,12 +132,12 @@
   }
   .missing input[type='text'],
   .warned input[type='text'] {
-    background: #fff4e0;
-    border-color: var(--warn, #b26a00);
+    background: var(--missing-bg);
+    border-color: var(--warn);
   }
   .invalid input[type='text'] {
     border-color: var(--danger);
-    background: #fdecec;
+    background: var(--invalid-bg);
   }
   .error {
     color: var(--danger);

@@ -39,7 +39,7 @@
     max-width: var(--field-max-width);
   }
   .missing {
-    background: #fff4e0;
-    border-color: var(--warn, #b26a00);
+    background: var(--missing-bg);
+    border-color: var(--warn);
   }
 </style>

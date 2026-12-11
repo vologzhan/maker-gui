@@ -76,7 +76,7 @@
     margin: 0;
   }
   .hint {
-    color: var(--muted, #666);
+    color: var(--muted);
     font-size: var(--font-small);
   }
 </style>

@@ -26,7 +26,7 @@
     padding: 2px 6px;
     border: 1px solid var(--border);
     border-radius: 3px;
-    background: #fff;
+    background: var(--surface);
     color: var(--accent);
     cursor: pointer;
   }
@@ -40,7 +40,7 @@
   }
   .text-button.danger,
   .text-button.add {
-    color: #fff;
+    color: var(--on-fill);
     background: var(--danger);
     border-color: transparent;
   }
@@ -49,6 +49,6 @@
   }
   .text-button.danger:disabled,
   .text-button.add:disabled {
-    color: #fff;
+    color: var(--on-fill);
   }
 </style>

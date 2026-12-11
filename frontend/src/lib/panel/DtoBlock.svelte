@@ -54,7 +54,7 @@
 
 <style>
   .dto {
-    border-top: 1px solid #e3e6ec;
+    border-top: 1px solid var(--divider);
     padding: 8px 0 12px;
   }
   .head {

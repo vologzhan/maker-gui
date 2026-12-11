@@ -62,15 +62,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgb(0 0 0 / 0.25);
+    background: var(--backdrop);
   }
   .dialog {
     font-size: var(--font-base);
     width: var(--dialog-width);
     padding: 16px;
-    background: #fff;
+    background: var(--surface);
     border-radius: 6px;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+    box-shadow: var(--shadow-dialog);
   }
   h3 {
     margin: 0 0 8px;
@@ -90,13 +90,13 @@
     cursor: pointer;
   }
   .primary {
-    color: #fff;
+    color: var(--on-fill);
     background: var(--accent);
     border: none;
     border-radius: 4px;
   }
   .danger {
-    color: #fff;
+    color: var(--on-fill);
     background: var(--danger);
     border: none;
     border-radius: 4px;

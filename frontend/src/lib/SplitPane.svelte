@@ -68,9 +68,9 @@
     flex: none;
     width: var(--split-handle-width);
     cursor: col-resize;
-    background: var(--border, #ddd);
+    background: var(--border);
   }
   .handle:hover {
-    background: var(--accent, #4a7bd0);
+    background: var(--accent);
   }
 </style>
