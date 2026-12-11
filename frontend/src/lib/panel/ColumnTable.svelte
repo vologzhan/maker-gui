@@ -91,7 +91,7 @@
               label={TEXT.defaultAuto}
               title={suggested === '' ? TEXT.noDefault : TEXT.defaultValue(suggested)}
               disabled={row.isPk || rowInactive(row) || suggested === '' || suggested === a.default}
-              onclick={() => save(a, { default: suggested })}
+              onclick={() => saveOrReport(() => attribute.update(attributeUpdate(a, { default: suggested })))}
             /></ControlSlot>
           </ControlRow>
         </td>
@@ -102,7 +102,7 @@
               text={a.primary_key ? TEXT.disable : TEXT.enable}
               label={a.primary_key ? TEXT.disablePk : TEXT.enablePk}
               title={a.primary_key ? TEXT.disablePkTitle : TEXT.enablePk}
-              onclick={() => save(a, { primary_key: !a.primary_key })}
+              onclick={() => saveOrReport(() => attribute.update(attributeUpdate(a, { primary_key: !a.primary_key })))}
             />
           {:else if canRemove(row)}
             <RemoveConfirm label={removeLabel('column')} dialog={columnRemoveDialog(a.name_db)} onremove={() => saveOrReport(() => attribute.delete({ id: a.id }))} />
