@@ -30,7 +30,7 @@
     color: var(--accent);
     cursor: pointer;
   }
-  .text-button:hover:not(:disabled) {
+  .text-button.accent:hover:not(:disabled) {
     background: var(--badge);
   }
   .text-button:disabled {
