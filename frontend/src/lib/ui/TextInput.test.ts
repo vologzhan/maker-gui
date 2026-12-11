@@ -8,8 +8,8 @@ describe('TextInput', () => {
     expect(html).toMatch(/<input type="text" aria-label="Name"[^>]*value="item"[^>]*placeholder="Items"/)
   })
 
-  it('состояния missing и invalid — классы рамки', () => {
-    expect(render(TextInput, { props: { missing: true } }).body).toMatch(/class="[^"]*\bmissing\b/)
+  it('рамка: invalid — красная ошибка, warning — жёлтая только явно', () => {
+    expect(render(TextInput, { props: { warning: true } }).body).toMatch(/class="[^"]*\bwarning\b/)
     expect(render(TextInput, { props: { invalid: true } }).body).toMatch(/class="[^"]*\binvalid\b/)
   })
 })

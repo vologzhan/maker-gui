@@ -9,7 +9,7 @@ describe('Field: предупреждение warning', () => {
     const html = render(Field, { props: { label: 'Name', value: '', warning: 'Задайте своё имя', onsave: noop } }).body
     expect(html).toMatch(/<label class="field[^"]*\bwarned\b/)
     expect(html).not.toMatch(/\binvalid\b/)
-    expect(html.replace(/<!--[\s\S]*?-->/g, '')).toMatch(/<input[^>]*>\s*<span class="message warn[^"]*">Задайте своё имя<\/span>/)
+    expect(html.replace(/<!--[\s\S]*?-->/g, '')).toMatch(/<input[^>]*>\s*<span class="message[^"]*\bwarning\b[^"]*">Задайте своё имя<\/span>/)
     expect(html).not.toContain('title=')
     const plain = render(Field, { props: { label: 'Name', value: '', onsave: noop } }).body
     expect(plain).not.toMatch(/\bwarned\b/)
@@ -20,7 +20,7 @@ describe('Field: предупреждение warning', () => {
 describe('Field: обязательное поле (№21)', () => {
   it('«не заполнено» всегда под полем — и с подписью, и без неё', () => {
     const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '')
-    const BELOW = /<input[^>]*>\s*<span class="message warn[^"]*">not filled<\/span>/
+    const BELOW = /<input[^>]*>\s*<span class="message[^"]*" role="alert">not filled<\/span>/
     const labeled = strip(render(Field, { props: { label: 'Path', value: '', required: true, onsave: noop } }).body)
     expect(labeled).toMatch(/<span class="title[^"]*">Path<\/span>/)
     expect(labeled).toMatch(BELOW)

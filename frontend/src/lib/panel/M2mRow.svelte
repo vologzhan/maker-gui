@@ -40,7 +40,7 @@
       <GoToField target={tableTarget(section, select.fkTable)}>
         <Select
           label={TEXT.linkColumn(i + 1)}
-          missing={select.empty}
+          invalid={select.empty}
           value={select.value ?? ''}
           options={select.options.map((option) => option.id)}
           optionLabel={(id) => select.options.find((option) => option.id === id)?.name_db ?? id}

@@ -20,10 +20,10 @@ describe('Select', () => {
     expect(body).toMatch(/<option value="post"[^>]*selected/)
   })
 
-  it('подпись варианта, aria-label и жёлтая рамка missing', () => {
-    const body = html({ value: 'user', label: 'FK table', missing: true, optionLabel: (o: string) => o.toUpperCase() })
+  it('подпись варианта, aria-label и красная рамка invalid', () => {
+    const body = html({ value: 'user', label: 'FK table', invalid: true, optionLabel: (o: string) => o.toUpperCase() })
     expect(body).toMatch(/<option value="user"[^>]*>USER</)
     expect(body).toContain('aria-label="FK table"')
-    expect(body).toMatch(/<select[^>]*class="[^"]*\bmissing\b/)
+    expect(body).toMatch(/<select[^>]*class="[^"]*\binvalid\b/)
   })
 })

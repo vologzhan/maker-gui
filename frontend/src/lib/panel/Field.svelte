@@ -65,22 +65,22 @@
   }
 </script>
 
-<label class="field" class:missing={needsValue} class:invalid={error !== null} class:warned={warning !== ''} class:checkbox={kind === 'checkbox'}>
+<label class="field" class:invalid={needsValue || error !== null} class:warned={warning !== ''} class:checkbox={kind === 'checkbox'}>
   {#if !hideLabel}
     <span class="title">{label}</span>
   {/if}
   {#if kind === 'checkbox'}
     <Checkbox {label} checked={local as boolean} {disabled} onchange={(v) => commit(v, 'change')} />
   {:else if kind === 'select'}
-    <Select {label} {options} {optionLabel} {disabled} missing={needsValue} value={local as string} onchange={(v) => commit(v, 'change')} />
+    <Select {label} {options} {optionLabel} {disabled} invalid={needsValue || error !== null} value={local as string} onchange={(v) => commit(v, 'change')} />
   {:else}
     <TextInput
       {label}
       value={local as string}
       {placeholder}
       {disabled}
-      missing={needsValue || warning !== ''}
-      invalid={error !== null}
+      invalid={needsValue || error !== null}
+      warning={warning !== ''}
       oninput={(v) => {
         local = v
         oninput?.(v)
@@ -91,9 +91,9 @@
       }}
     />
   {/if}
-  {#if needsValue}<Message tone="warn" text={TEXT.notFilled} />{/if}
+  {#if needsValue}<Message text={TEXT.notFilled} />{/if}
   {#if error}<Message text={error} />{/if}
-  {#if warning}<Message tone="warn" text={warning} />{/if}
+  {#if warning}<Message warning text={warning} />{/if}
 </label>
 
 <style>

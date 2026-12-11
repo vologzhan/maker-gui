@@ -5,7 +5,7 @@
     optionLabel = (option: string) => option,
     placeholder = '',
     label,
-    missing = false,
+    invalid = false,
     disabled = false,
     onchange,
   }: {
@@ -14,7 +14,7 @@
     optionLabel?: (option: string) => string
     placeholder?: string
     label?: string
-    missing?: boolean
+    invalid?: boolean
     disabled?: boolean
     onchange?: (value: string) => void
   } = $props()
@@ -25,7 +25,7 @@
   }
 </script>
 
-<select aria-label={label} class:missing {disabled} {value} onchange={(e) => change(e.currentTarget.value)}>
+<select aria-label={label} class:invalid {disabled} {value} onchange={(e) => change(e.currentTarget.value)}>
   {#if !options.includes(value)}
     <option {value} disabled hidden>{placeholder}</option>
   {/if}
@@ -38,8 +38,8 @@
   select {
     max-width: var(--field-max-width);
   }
-  .missing {
-    background: var(--missing-bg);
-    border-color: var(--warn);
+  .invalid {
+    background: var(--invalid-bg);
+    border-color: var(--danger);
   }
 </style>

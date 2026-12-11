@@ -367,7 +367,7 @@ async function shoot(page, base, out, svc, self) {
   const pathInput = page.locator('.suffix input[type="text"]')
   await pathInput.fill('bad')
   await pathInput.blur()
-  await page.locator('.suffix .error').waitFor()
+  await page.locator('.suffix [role="alert"]').waitFor()
   await shot('11d-page-endpoint-bad-path')
   await pathInput.fill('')
   await pathInput.blur()

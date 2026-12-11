@@ -4,7 +4,7 @@
     label,
     placeholder = '',
     disabled = false,
-    missing = false,
+    warning = false,
     invalid = false,
     autofocus = false,
     width,
@@ -17,7 +17,7 @@
     label?: string
     placeholder?: string
     disabled?: boolean
-    missing?: boolean
+    warning?: boolean
     invalid?: boolean
     autofocus?: boolean
     width?: string
@@ -37,7 +37,7 @@
 <input
   type="text"
   aria-label={label}
-  class:missing
+  class:warning
   class:invalid
   {value}
   placeholder={placeholder || undefined}
@@ -57,12 +57,12 @@
   input {
     max-width: var(--field-max-width);
   }
-  .missing {
-    background: var(--missing-bg);
-    border-color: var(--warn);
-  }
   .invalid {
     background: var(--invalid-bg);
     border-color: var(--danger);
+  }
+  .warning {
+    background: var(--warning-bg);
+    border-color: var(--warn);
   }
 </style>
