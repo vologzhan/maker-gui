@@ -36,7 +36,6 @@
   }
   table {
     border-collapse: collapse;
-    font-size: var(--font-base);
   }
   th {
     text-align: left;

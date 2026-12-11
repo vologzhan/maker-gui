@@ -70,6 +70,7 @@
     background: rgb(0 0 0 / 0.25);
   }
   .dialog {
+    font-size: var(--font-base);
     width: 380px;
     padding: 16px;
     background: #fff;
@@ -82,7 +83,6 @@
   .error {
     margin: 0 0 12px;
     color: var(--danger);
-    font-size: var(--font-base);
   }
   .actions {
     display: flex;

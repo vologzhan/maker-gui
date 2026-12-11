@@ -116,7 +116,6 @@
     flex-direction: column;
     gap: 4px;
     margin-bottom: var(--field-gap, 12px);
-    font-size: var(--font-base);
   }
   .title {
     color: var(--label);

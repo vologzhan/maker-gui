@@ -65,6 +65,5 @@
   }
   .back {
     flex: none;
-    font-size: var(--font-base);
   }
 </style>

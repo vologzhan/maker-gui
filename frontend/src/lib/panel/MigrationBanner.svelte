@@ -65,7 +65,6 @@
     background: #fff8e6;
     border-radius: 6px;
     padding: 2px 10px;
-    font-size: var(--font-base);
     white-space: nowrap;
   }
   .name {

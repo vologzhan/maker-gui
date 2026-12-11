@@ -86,7 +86,6 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    font-size: var(--font-base);
   }
   .title {
     color: var(--label);

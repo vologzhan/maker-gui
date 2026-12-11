@@ -84,7 +84,6 @@
     flex-direction: column;
     gap: 4px;
     margin-bottom: 12px;
-    font-size: var(--font-base);
   }
   input {
     font: inherit;
