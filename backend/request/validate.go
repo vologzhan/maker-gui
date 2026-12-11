@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 
+	"github.com/google/uuid"
 	"github.com/vologzhan/maker-gui/backend/util/typeconv"
 )
 
@@ -98,7 +99,23 @@ func validateField(name, typeName, source string) error {
 }
 
 func (r EntityCreate) Validate() error { return validateRequiredName(r.Name) }
-func (r EntityUpdate) Validate() error { return validateRequiredName(r.Name) }
+func (r EntityUpdate) Validate() error {
+	return errors.Join(validateRequiredName(r.Name), validateLinkColumns(r.M2m, r.LinkColumns))
+}
+
+// validateLinkColumns — связующая пара связки (FAQ 11, 13, 18): без галочки m2m пусто, с ней —
+// пусто (пара не меняется) или две разные колонки.
+func validateLinkColumns(m2m bool, ids []uuid.UUID) error {
+	switch {
+	case !m2m && len(ids) > 0:
+		return errors.New("link_columns: must be empty when m2m is false")
+	case len(ids) != 0 && len(ids) != 2:
+		return errors.New("link_columns: must be empty or contain 2 columns")
+	case len(ids) == 2 && ids[0] == ids[1]:
+		return errors.New("link_columns: columns must differ")
+	}
+	return nil
+}
 
 // у колонки type может быть пустым — черновик (FAQ 13)
 func (r AttributeCreate) Validate() error { return validateName("name_db", r.NameDb) }

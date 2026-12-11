@@ -22,7 +22,7 @@ type AttributeValues struct {
 	Nullable   bool
 	PrimaryKey bool
 	Unique     bool
-	// Link — связующая колонка связки m2m (по позиции, Attribute.Link); задаётся сервером, не запросом (FAQ 57)
+	// Link — связующая колонка связки m2m (входит в связующую пару, Attribute.Link); задаётся сервером, не запросом
 	Link bool
 	// PkRow — строка PK таблицы, в том числе выключенная строка PK связки; задаётся сервером (FAQ 40)
 	PkRow bool

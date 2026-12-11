@@ -8,10 +8,12 @@
   import ColumnTable from './ColumnTable.svelte'
   import RelationTable from './RelationTable.svelte'
   import PageHeader from './PageHeader.svelte'
+  import M2mRow from './M2mRow.svelte'
   import SectionHeader from './SectionHeader.svelte'
   import AddButton from '../AddButton.svelte'
   import { hasColumn, timestampColumns } from './columnRows'
   import { addColumn, addTimestampColumn } from './create'
+  import { entityUpdate } from './requests'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -22,7 +24,8 @@
 
 <div>
   <PageHeader {node} />
-  <Field label="Имя" value={data.name} required onsave={(name) => saveForm(() => entity.update({ id: node.id, name: name as string }))} />
+  <Field label="Имя" value={data.name} required onsave={(name) => saveForm(() => entity.update(entityUpdate(data, { name: name as string })))} />
+  <M2mRow data={data} section={node.parent} />
   <SectionHeader level="h3" heading="Колонки" />
   <ColumnTable attributes={data.attributes} {tables} m2m={data.m2m} section={node.parent} />
   <ListAdd>

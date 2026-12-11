@@ -259,6 +259,15 @@ async function seedService(api, name, template) {
   const lid = id()
   // связка m2m создаётся сразу с двумя таблицами (FAQ 57)
   await api('POST', `/api/entity/service/${sid}`, { id: lid, name: 'product_tag', link_tables: ['product', 'tag'] })
+
+  // связка без пары (FAQ 9, 17): три FK, галочка m2m — оба select пусты
+  const tripleId = id()
+  await api('POST', `/api/entity/service/${sid}`, { id: tripleId, name: 'triple_tag', link_tables: [] })
+  const triple = (/** @type {object} */ c) => api('POST', `/api/attribute/entity/${tripleId}`, { id: id(), ...c })
+  await triple({ name_db: 'product_id', type: 'fk', fk_table: 'product' })
+  await triple({ name_db: 'tag_id', type: 'fk', fk_table: 'tag' })
+  await triple({ name_db: 'author_id', type: 'fk', fk_table: 'author' })
+  await api('PUT', `/api/entity/${tripleId}`, { id: tripleId, name: 'triple_tag', m2m: true, link_columns: [] })
 }
 
 /** Свободный POSTGRES_PORT в .env тестового сервиса: порт по умолчанию на машине может быть занят. */
@@ -416,6 +425,17 @@ async function shoot(page, base, out, svc, self) {
   await page.getByRole('button', { name: 'Перейти к таблице' }).nth(1).click()
   await page.locator('.page-header').getByText('tag', { exact: true }).waitFor()
   await shot('13h-goto-table')
+  // связка без пары: оба select пусты и «не заполнено» (FAQ 9, 10, 17)
+  await open(page, base, [svc, 'entities', 'triple_tag'])
+  await page.getByRole('combobox', { name: 'Связующая колонка 1' }).waitFor()
+  await shot('13i-page-entity-m2m-empty')
+  // связка с выключенным PK: чекбокс неактивен, подсказка «Сначала включите PK» (FAQ 4)
+  await open(page, base, [svc, 'entities', 'product_tag'])
+  await page.getByRole('button', { name: 'Выключить PK', exact: true }).click()
+  const pkCheck = page.getByRole('checkbox', { name: 'many-to-many' })
+  await page.getByText('Сначала включите PK', { exact: true }).waitFor()
+  if (!(await pkCheck.isDisabled())) throw new Error('чекбокс many-to-many при выключенном PK не неактивен')
+  await shot('13j-page-entity-m2m-pk-off')
   if (self) {
     // у копии maker-gui два сервиса с одним именем (наборы go и maker): путь в хэше неоднозначен, выбор — щелчком по строке с меткой maker
     const fixed = page.getByRole('treeitem').filter({ has: page.getByText(self, { exact: true }) }).filter({ has: page.getByText('maker', { exact: true }) })

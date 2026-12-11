@@ -47,6 +47,12 @@ func (r *Repository) ChangeTables(s *models.Service, edit func() error) error {
 	return r.changeTables(s, edit, nil)
 }
 
+// ChangeTablesNames — ChangeTables; rename меняет ручные имена связей, снятые до правки, перед
+// синхронизацией файлов.
+func (r *Repository) ChangeTablesNames(s *models.Service, edit func() error, rename func(models.RelationNames) error) error {
+	return r.changeTables(s, edit, rename)
+}
+
 // changeTables — правка таблиц; rename (если задан) меняет ручные имена связей до синхронизации файлов.
 func (r *Repository) changeTables(s *models.Service, edit func() error, rename func(models.RelationNames) error) error {
 	before, err := s.FkTargets()

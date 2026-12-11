@@ -2,6 +2,7 @@ package models
 
 import (
 	"fmt"
+	stdslices "slices"
 
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker"
@@ -38,12 +39,10 @@ func (s *Service) RelSchema() (RelSchema, error) {
 		if err != nil {
 			return RelSchema{}, err
 		}
-		t := RelTable{Id: e.Id(), Name: e.NameDb(), M2m: e.M2m(), Columns: make([]RelColumn, 0, len(attrs))}
-		for _, a := range attrs {
-			t.Columns = append(t.Columns, RelColumn{
-				Id: a.Id(), Name: a.NameDb(), FkTable: a.FkTable(), FkColumn: a.FkColumn(),
-				Unique: a.Unique(), Pk: a.PrimaryKey(), Link: a.Link(),
-			})
+		t := e.relTable()
+		links := e.Links()
+		for i, a := range attrs {
+			t.Columns[i].Link = e.M2m() && t.Columns[i].FkTable != "" && stdslices.Contains(links, a)
 		}
 		schema.Tables = append(schema.Tables, t)
 	}

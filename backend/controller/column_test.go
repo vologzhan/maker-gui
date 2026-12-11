@@ -381,8 +381,8 @@ func linkIds(a *api, entity string) []string {
 }
 
 // Связка m2m (FAQ 28, 57): создаётся сразу с двумя таблицами — PK id, маркер и связующие
-// post_id, tag_id в файле, имя post_tag; связующие — первые две FK (без метки в файле): их не
-// удалить и не сменить им тип, обычную FK после них — можно; после перечитывания роли те же.
+// post_id, tag_id в файле, имя post_tag; связующие — пара созданных колонок (без метки в файле): их не
+// удалить и не сменить им тип, обычную FK после них — можно; после перечитывания роли те же (по m2m-связи).
 func TestM2mTable(t *testing.T) {
 	dir := t.TempDir()
 	a := newAPI(t, dir)
@@ -449,6 +449,51 @@ func TestM2mTable(t *testing.T) {
 	assert.Equal(t, true, attributeNamed(a, "user_user", "user_id_2")["link"])
 	code, _ = a.do("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "post_tag", "link_tables": []string{"post", "tag"}})
 	assert.Equal(t, http.StatusConflict, code, "занятое имя таблицы")
+}
+
+// replaceInFile заменяет old на new в файле; old должен быть в файле.
+func replaceInFile(t *testing.T, path, old, new string) {
+	t.Helper()
+	src := readFile(t, path)
+	require.Contains(t, src, old)
+	require.NoError(t, os.WriteFile(path, []byte(strings.Replace(src, old, new, 1)), 0o644))
+}
+
+// Связующие колонки — пара из кода связей, а не первые две FK (FAQ 3, 7): связка с тремя FK, m2m-связь
+// в коде выбирает 2-ю и 3-ю — они связующие после перечитывания, первую можно удалить; переименование
+// связки пару сохраняет (связи переписываются по ней).
+func TestM2mLinkPairFromRelations(t *testing.T) {
+	dir := t.TempDir()
+	a := newAPI(t, dir)
+
+	serviceId := uuid.New().String()
+	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop"})
+	for _, name := range []string{"post", "tag", "user"} {
+		a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": name})
+	}
+	linkId := uuid.New().String()
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": linkId, "name": "post_tag", "link_tables": []string{"post", "tag"}})
+	a.ok("POST", "/api/attribute/entity/"+linkId, map[string]any{"id": uuid.New().String(), "name_db": "owner_id", "type": "fk", "fk_table": "user"})
+
+	// m2m-связь в коде — tag ↔ user через tag_id и owner_id
+	replaceInFile(t, filepath.Join(dir, "shop/entity/post.go"), "\tTags []Tag `bun:\"m2m:post_tag,join:Post=Tag\"`\n", "")
+	replaceInFile(t, filepath.Join(dir, "shop/entity/tag.go"), "\tPosts []Post `bun:\"m2m:post_tag,join:Tag=Post\"`", "\tUsers []User `bun:\"m2m:post_tag,join:Tag=Owner\"`")
+	a.ok("POST", "/api/service/reload", nil)
+
+	assert.Equal(t, false, attributeNamed(a, "post_tag", "post_id")["link"])
+	assert.Equal(t, true, attributeNamed(a, "post_tag", "tag_id")["link"])
+	assert.Equal(t, true, attributeNamed(a, "post_tag", "owner_id")["link"])
+	code, _ := a.do("DELETE", "/api/attribute/"+attributeNamed(a, "post_tag", "tag_id")["id"].(string), nil)
+	assert.Equal(t, http.StatusConflict, code, "связующую не удалить")
+	a.ok("DELETE", "/api/attribute/"+attributeNamed(a, "post_tag", "post_id")["id"].(string), nil)
+
+	a.ok("PUT", "/api/entity/"+entityIdNamed(a, "post_tag"), map[string]any{"name": "tag_user", "m2m": true})
+	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/tag.go")), "m2m:tag_user,join:Tag=Owner")
+	a.ok("POST", "/api/service/reload", nil)
+	assert.Equal(t, []string{
+		attributeNamed(a, "tag_user", "tag_id")["id"].(string),
+		attributeNamed(a, "tag_user", "owner_id")["id"].(string),
+	}, linkIds(a, "tag_user"))
 }
 
 // newPostTag — сервис shop с таблицами post, tag и связкой post_tag.

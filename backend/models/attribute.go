@@ -1,6 +1,8 @@
 package models
 
 import (
+	stdslices "slices"
+
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker"
 	"github.com/vologzhan/maker-common/slices"
@@ -37,26 +39,13 @@ func (a *Attribute) Nullable() bool   { return a.node.ValueBool(attrNullable) }
 func (a *Attribute) PrimaryKey() bool { return a.node.ValueBool(attrPk) }
 func (a *Attribute) Unique() bool     { return a.node.ValueBool(attrUnique) }
 
-// Link — связующая колонка связки m2m: одна из первых двух FK-колонок связки (M2m)
-// в порядке файла (FAQ 57). Связка создаётся сразу с ними, новые колонки встают после.
+// Link — связующая колонка связки m2m: входит в связующую пару (Entity.Links, FAQ 3, 7).
 func (a *Attribute) Link() bool {
 	if !a.entity.M2m() || a.FkTable() == "" {
 		return false
 	}
-	n := 0
-	for _, x := range a.entity.attributes {
-		if x.FkTable() == "" {
-			continue
-		}
-		if x == a {
-			return true
-		}
-		if n++; n == LinkSlots {
-			return false
-		}
-	}
 
-	return false
+	return stdslices.Contains(a.entity.Links(), a)
 }
 
 // pkRow — колонка — строка PK (не связующая колонка составного ключа связки).

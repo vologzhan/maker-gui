@@ -184,8 +184,12 @@ func (b *treeBuilder) entity(e *models.Entity) (*EntityNode, error) {
 	for _, a := range attrs {
 		b.r.CreateAttribute(a)
 		if d := b.r.attrDrafts.find(a.Id()); d != nil {
-			// черновик поверх записанной колонки показывается вместо неё (FAQ 44)
-			node.Attributes = append(node.Attributes, &AttributeNode{d.Id, d.Values, true, d.Values.Missing(), "", b.r.DefaultName(d.Id)})
+			// черновик поверх записанной колонки показывается вместо неё (FAQ 44); роли — колонки:
+			// после смены связующей пары сохранённые в черновике устарели бы
+			v := d.Values
+			cur := a.Values()
+			v.Link, v.PkRow = cur.Link, cur.PkRow
+			node.Attributes = append(node.Attributes, &AttributeNode{d.Id, v, true, v.Missing(), "", b.r.DefaultName(d.Id)})
 			continue
 		}
 		node.Attributes = append(node.Attributes, b.r.newAttributeNode(a))

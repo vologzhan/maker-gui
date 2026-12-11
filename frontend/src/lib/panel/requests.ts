@@ -2,9 +2,10 @@ import { defaultFits } from './columnDefault'
 import type { AttributeUpdate } from '../../api/request/attribute'
 import type { ControllerUpdate } from '../../api/request/controller'
 import type { EndpointUpdate } from '../../api/request/endpoint'
+import type { EntityUpdate } from '../../api/request/entity'
 import type { FieldUpdate } from '../../api/request/field'
 import type { RelationUpdate } from '../../api/request/relation'
-import type { TreeAttribute, TreeController, TreeEndpoint, TreeField, TreeRelation } from '../../api/response/tree'
+import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeRelation } from '../../api/response/tree'
 
 /**
  * Сборка запросов обновления из текущих данных узла (а не из снимка формы):
@@ -68,6 +69,11 @@ function keptDefault(d: TreeAttribute, type: string, nullable: boolean, fkTable?
  * При переименовании уходит текущий путь: выведенный из старого имени путь бэкенд
  * сам переводит на новое имя, заданный вручную сохраняет (FAQ 15, models/path.go).
  */
+/** Правка таблицы — полное состояние формы: галочка m2m как в дереве, пустая пара — пара не меняется. */
+export function entityUpdate(d: TreeEntity, change: { name?: string }): EntityUpdate {
+  return { id: d.id, name: change.name ?? d.name, m2m: d.m2m, link_columns: [] }
+}
+
 export function controllerUpdate(d: TreeController, change: { name?: string; path?: string }): ControllerUpdate {
   return { id: d.id, name: change.name ?? d.name, path: change.path ?? d.path }
 }

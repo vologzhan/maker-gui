@@ -3,6 +3,7 @@ package entity
 import (
 	"context"
 
+	"github.com/vologzhan/maker-gui/backend/models"
 	"github.com/vologzhan/maker-gui/backend/repository"
 	"github.com/vologzhan/maker-gui/backend/request"
 	"github.com/vologzhan/maker-gui/backend/response"
@@ -18,8 +19,19 @@ func (c *Update) Handle(ctx context.Context, req request.EntityUpdate) (*respons
 		return nil, err
 	}
 
-	err = c.rep.ChangeTables(entity.Service(), func() error {
-		return entity.Update(req.Name)
+	// смена связующей пары сбрасывает ручные имена m2m-сторон связки
+	changed := false
+	err = c.rep.ChangeTablesNames(entity.Service(), func() error {
+		if err := entity.Update(req.Name); err != nil {
+			return err
+		}
+		changed, err = entity.SetLinks(req.M2m, req.LinkColumns)
+		return err
+	}, func(names models.RelationNames) error {
+		if changed {
+			entity.ResetM2mNames(names)
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err

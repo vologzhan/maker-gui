@@ -1,6 +1,7 @@
 package controller_test
 
 import (
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -195,4 +196,25 @@ func TestGoDiRegistersLinkTables(t *testing.T) {
 
 	a.ok("DELETE", "/api/entity/"+entityIdNamed(a, "post_tag"), nil)
 	assert.Equal(t, plain, readFile(t, di))
+}
+
+// Чекбокс m2m (FAQ 16): сервис собирается после включения связки, смены пары и снятия.
+func TestGoServiceBuildsM2mCheckbox(t *testing.T) {
+	if testing.Short() {
+		t.Skip("собирает сгенерированный сервис")
+	}
+	dir := t.TempDir()
+	a := newPlainPostTag(t, dir)
+	a.ok("POST", "/api/attribute/entity/"+entityIdNamed(a, "post_tag"), map[string]any{"id": uuid.New().String(), "name_db": "main_tag_id", "type": "fk", "fk_table": "tag"})
+	svc := filepath.Join(dir, "shop")
+
+	code, _ := putPostTag(a, true, "post_id", "tag_id")
+	require.Equal(t, http.StatusOK, code)
+	goServiceBuild(t, svc)
+	code, _ = putPostTag(a, true, "post_id", "main_tag_id")
+	require.Equal(t, http.StatusOK, code)
+	goServiceBuild(t, svc)
+	code, _ = putPostTag(a, false)
+	require.Equal(t, http.StatusOK, code)
+	goServiceBuild(t, svc)
 }

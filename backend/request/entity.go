@@ -10,8 +10,10 @@ type EntityCreate struct {
 }
 
 type EntityUpdate struct {
-	Id   uuid.UUID `param:"id"`
-	Name string    `json:"name"`
+	Id          uuid.UUID   `param:"id"`
+	Name        string      `json:"name"`
+	M2m         bool        `json:"m2m"`
+	LinkColumns []uuid.UUID `json:"link_columns"`
 }
 
 type EntityDelete struct {

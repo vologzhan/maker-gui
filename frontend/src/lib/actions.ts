@@ -3,8 +3,8 @@ import { endpoint } from '../api/controller/endpoint'
 import { entity } from '../api/controller/entity'
 import { service } from '../api/controller/service'
 import { HttpError } from '../api/http'
-import type { TreeController, TreeEndpoint, TreeService } from '../api/response/tree'
-import { controllerUpdate, endpointUpdate } from './panel/requests'
+import type { TreeController, TreeEndpoint, TreeEntity, TreeService } from '../api/response/tree'
+import { controllerUpdate, endpointUpdate, entityUpdate } from './panel/requests'
 import { addLabel, M2M_ADD_LABEL } from './labels'
 import type { NodeCreateKind, CreateRequest, CreateValues } from './createDialog'
 import { createDialog } from './createDialog.svelte'
@@ -148,7 +148,7 @@ function renameCall(node: TreeNode, name: string): Promise<unknown> {
     case 'service':
       return service.update({ id, name })
     case 'entity':
-      return entity.update({ id, name })
+      return entity.update(entityUpdate(node.data as TreeEntity, { name }))
     case 'controller':
       return controller.update(controllerUpdate(node.data as TreeController, { name }))
     case 'endpoint':

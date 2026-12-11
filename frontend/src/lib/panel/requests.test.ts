@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { TreeAttribute, TreeController, TreeEndpoint, TreeField, TreeRelation } from '../../api/response/tree'
-import { attributeUpdate, controllerUpdate, endpointUpdate, fieldUpdate, httpMethod, relationUpdate } from './requests'
+import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeRelation } from '../../api/response/tree'
+import { attributeUpdate, controllerUpdate, endpointUpdate, entityUpdate, fieldUpdate, httpMethod, relationUpdate } from './requests'
 
 const column: TreeAttribute = { default_name: false,
   id: 'col', name_db: 'title', type: 'text', length: 0, error: '', default: '', fk_table: '', fk_column: '', fk_type: '',
@@ -65,6 +65,14 @@ describe('attributeUpdate', () => {
     const str: TreeAttribute = { ...column, type: 'string', length: 255 }
     expect(attributeUpdate(str, { type: 'int' }).length).toBe(0)
     expect(attributeUpdate(str, { nullable: true }).length).toBe(255)
+  })
+})
+
+describe('entityUpdate', () => {
+  it('переименование связки шлёт галочку m2m и пустую пару — связка и пара не меняются', () => {
+    const link: TreeEntity = { id: 'pt', name: 'post_tag', m2m: true, attributes: [], relations: [] }
+    expect(entityUpdate(link, { name: 'tag_post' })).toEqual({ id: 'pt', name: 'tag_post', m2m: true, link_columns: [] })
+    expect(entityUpdate({ ...link, m2m: false }, { name: 'x' })).toEqual({ id: 'pt', name: 'x', m2m: false, link_columns: [] })
   })
 })
 

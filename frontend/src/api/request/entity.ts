@@ -10,6 +10,8 @@ export type EntityCreate = {
 export type EntityUpdate = {
   id: Uuid
   name: string
+  m2m: boolean
+  link_columns: Uuid[]
 }
 
 export type EntityDelete = {

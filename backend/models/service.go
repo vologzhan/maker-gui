@@ -77,9 +77,30 @@ func (s *Service) Entities() ([]*Entity, error) {
 		for _, node := range nodes {
 			_ = newEntity(node, s, nil)
 		}
+		// s.entities уже заданы: чтение связей (fileRelations) снова зовёт Entities
+		if err := s.readLinkPairs(); err != nil {
+			s.entities = nil
+			return nil, err
+		}
 	}
 
 	return s.entities, nil
+}
+
+// readLinkPairs — связующие пары связок из файлов до любой правки (FAQ 7): переименование связки
+// до SyncRelations пару не теряет.
+func (s *Service) readLinkPairs() error {
+	files, err := s.fileRelations()
+	if err != nil {
+		return err
+	}
+	for _, e := range s.entities {
+		if err := e.readLinkPair(files); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (s *Service) Controllers() ([]*Controller, error) {
