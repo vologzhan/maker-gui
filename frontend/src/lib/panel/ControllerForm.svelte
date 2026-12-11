@@ -4,7 +4,7 @@
   import { controller } from '../../api/controller/controller'
   import { panelCreate, saveForm } from '../actions'
   import AddButton from '../ui/AddButton.svelte'
-  import { addProps } from '../labels'
+  import { ENTITY, FIELD, addProps } from '../dictionary'
   import CreateButton from './CreateButton.svelte'
   import SectionHeader from './SectionHeader.svelte'
   import { addDto } from './create'
@@ -31,7 +31,7 @@
 <div>
   <PageHeader {node} />
   <Field
-    label="Имя"
+    label={FIELD.name}
     value={d.name}
     required
     missing={node.missing.includes('name')}
@@ -39,22 +39,22 @@
     onsave={(name) => saveForm(() => controller.update(controllerUpdate(d, { name: name as string })))}
   />
   <Field
-    label="Путь"
+    label={FIELD.path}
     value={path.target}
     required
     onsave={(v) => saveForm(() => controller.update(controllerUpdate(d, { path: v as string })))}
   />
-  <SectionHeader level="h3" heading="Endpoints" />
+  <SectionHeader level="h3" heading={ENTITY.endpoint.many} />
   <RowGrid columns={4}>
     <EndpointList group={node} />
   </RowGrid>
   {#if endpointCreate}<ListAdd><CreateButton action={endpointCreate} /></ListAdd>{/if}
   {#if withFields}
-    <SectionHeader level="h3" heading="Типы DTO" />
+    <SectionHeader level="h3" heading={ENTITY.dto.many} />
     {#each d.dtos as t (t.id)}
       <DtoBlock dto={t} {dtoNames} />
     {/each}
-    {#if d.dtos.length === 0}<p class="hint">Типов пока нет.</p>{/if}
+    {#if d.dtos.length === 0}<p class="hint">{ENTITY.dto.none}</p>{/if}
     <ListAdd><AddButton {...addProps('dto')} onclick={() => addDto(d.id)} /></ListAdd>
   {/if}
 </div>

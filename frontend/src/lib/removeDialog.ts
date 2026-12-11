@@ -1,4 +1,4 @@
-import { removeLabel, type ItemKind } from './labels'
+import { removeLabel, type ItemKind } from './dictionary'
 import type { TreeNode } from './tree'
 import type { RemoveDialog } from './ui/RemoveConfirm.svelte'
 

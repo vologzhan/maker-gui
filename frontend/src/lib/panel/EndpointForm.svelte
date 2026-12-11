@@ -9,7 +9,7 @@
   import PageHeader from './PageHeader.svelte'
   import SectionHeader from './SectionHeader.svelte'
   import AddButton from '../ui/AddButton.svelte'
-  import { addProps } from '../labels'
+  import { FIELD, addProps } from '../dictionary'
   import { addField } from './create'
   import { ancestor, endpointDtoNames, hasFieldsOf } from './fieldRows'
   import type { TreeController } from '../../api/response/tree'
@@ -29,7 +29,7 @@
 <div>
   <PageHeader {node} />
   <Field
-    label="Имя"
+    label={FIELD.name}
     value={d.name}
     required
     missing={node.missing.includes('name')}
@@ -38,7 +38,7 @@
   />
   <div class="field-row route">
     <Field
-      label="Метод"
+      label={FIELD.method}
       kind="select"
       options={HTTP_METHODS}
       value={httpMethod(d.method)}
@@ -46,20 +46,20 @@
       onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { method: v as string })))}
     />
     <div class="path-pair">
-      <span class="title">Путь</span>
+      <span class="title">{FIELD.path}</span>
       <div class="pair">
         <input
           type="text"
           disabled
           value={groupPath}
-          aria-label="Путь группы"
+          aria-label={FIELD.groupPath}
           class="prefix"
           style:width={`calc(${groupPath.length}ch + var(--input-chrome))`}
         />
         <div class="suffix">
           <Field
             hideLabel
-            label="Путь"
+            label={FIELD.path}
             value={path.target}
             onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v as string })))}
           />
@@ -68,10 +68,10 @@
     </div>
   </div>
   {#if withFields}
-    <SectionHeader level="h3" heading="Request" />
+    <SectionHeader level="h3" heading={FIELD.request} />
     <FieldTable part="request" fields={d.request} {dtoNames} />
     <ListAdd><AddButton {...addProps('field')} onclick={() => addField(d.id, 'request', httpMethod(d.method), dtoNames)} /></ListAdd>
-    <SectionHeader level="h3" heading="Response" />
+    <SectionHeader level="h3" heading={FIELD.response} />
     <FieldTable part="response" fields={d.response} {dtoNames} />
     <ListAdd><AddButton {...addProps('field')} onclick={() => addField(d.id, 'response', httpMethod(d.method), dtoNames)} /></ListAdd>
   {/if}

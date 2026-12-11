@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { FIELD } from '../dictionary'
   import { hasNameEdit, nameInput, namePlaceholder } from '../names'
   import Field from './Field.svelte'
 
@@ -21,7 +22,7 @@
 
 <Field
   {hideLabel}
-  label="Имя"
+  label={FIELD.name}
   value={nameInput(defaultName, name)}
   placeholder={namePlaceholder(defaultName, name)}
   {missing}

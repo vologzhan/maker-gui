@@ -11,7 +11,7 @@
   import M2mRow from './M2mRow.svelte'
   import SectionHeader from './SectionHeader.svelte'
   import AddButton from '../ui/AddButton.svelte'
-  import { addProps } from '../labels'
+  import { ENTITY, FIELD, addProps } from '../dictionary'
   import { hasColumn, timestampColumns } from './columnRows'
   import { addColumn, addTimestampColumn } from './create'
   import { entityUpdate } from './requests'
@@ -24,9 +24,9 @@
 
 <div>
   <PageHeader {node} />
-  <Field label="Имя" value={data.name} required onsave={(name) => saveForm(() => entity.update(entityUpdate(data, { name: name as string })))} />
+  <Field label={FIELD.name} value={data.name} required onsave={(name) => saveForm(() => entity.update(entityUpdate(data, { name: name as string })))} />
   <M2mRow data={data} section={node.parent} />
-  <SectionHeader level="h3" heading="Колонки" />
+  <SectionHeader level="h3" heading={ENTITY.column.many} />
   <ColumnTable attributes={data.attributes} {tables} m2m={data.m2m} section={node.parent} />
   <ListAdd>
     <AddButton {...addProps('column')} onclick={() => addColumn(node.id)} />
@@ -37,6 +37,6 @@
       />
     {/each}
   </ListAdd>
-  <SectionHeader level="h3" heading="Связи" />
+  <SectionHeader level="h3" heading={ENTITY.relation.many} />
   <RelationTable relations={data.relations} section={node.parent} />
 </div>

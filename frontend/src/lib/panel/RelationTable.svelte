@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ENTITY, FIELD } from '../dictionary'
   import EditTable from './EditTable.svelte'
   import type { TreeRelation } from '../../api/response/tree'
   import { relation } from '../../api/controller/relation'
@@ -17,13 +18,13 @@
   }
 </script>
 
-<EditTable heads={['Имя', 'Тип', 'Таблица', 'JoinFrom', 'JoinTo']} empty={relations.length === 0} emptyText="Связей пока нет.">
+<EditTable heads={[FIELD.name, FIELD.type, FIELD.table, FIELD.joinFrom, FIELD.joinTo]} empty={relations.length === 0} emptyText={ENTITY.relation.none}>
     {#each relations as r (r.id)}
       <tr>
         <td>
           <Field
             hideLabel
-            label="Имя"
+            label={FIELD.name}
             value={r.name}
             placeholder={r.placeholder}
             missing={r.missing.includes('name')}
@@ -32,14 +33,14 @@
           />
           {#if r.missing.includes('name')}<span class="required">не заполнено</span>{/if}
         </td>
-        <td><Field hideLabel label="Тип" value={r.kind} disabled onsave={noSave} /></td>
+        <td><Field hideLabel label={FIELD.type} value={r.kind} disabled onsave={noSave} /></td>
         <td>
           <GoToField target={tableTarget(section, r.table)}>
-            <Field hideLabel label="Таблица" value={r.table} disabled onsave={noSave} />
+            <Field hideLabel label={FIELD.table} value={r.table} disabled onsave={noSave} />
           </GoToField>
         </td>
-        <td><Field hideLabel label="JoinFrom" value={r.join_from} disabled onsave={noSave} /></td>
-        <td><Field hideLabel label="JoinTo" value={r.join_to} disabled onsave={noSave} /></td>
+        <td><Field hideLabel label={FIELD.joinFrom} value={r.join_from} disabled onsave={noSave} /></td>
+        <td><Field hideLabel label={FIELD.joinTo} value={r.join_to} disabled onsave={noSave} /></td>
       </tr>
     {/each}
 </EditTable>

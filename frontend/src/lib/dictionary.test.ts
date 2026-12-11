@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addLabel, addProps, removeLabel } from './labels'
+import { addLabel, addProps, removeLabel } from './dictionary'
 
 describe('подписи + и корзины (FAQ 13)', () => {
   it('«Добавить <что>» для всех видов', () => {

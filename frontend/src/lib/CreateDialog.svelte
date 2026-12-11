@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { FIELD } from './dictionary'
   import Modal from './Modal.svelte'
   import Select from './ui/Select.svelte'
   import { untrack } from 'svelte'
@@ -36,24 +37,24 @@
     <p>Выберите две таблицы: связка получит FK-колонки на них.</p>
   {/if}
   <label>
-    Имя
+    {FIELD.name}
     <input bind:value={() => values.name, (name) => (values = withName(kind, values, name))} />
   </label>
   {#if kind === 'service'}
     <label>
-      Шаблон
+      {FIELD.template}
       <Select bind:value={values.template} options={templates} />
     </label>
   {/if}
   {#if kind === 'endpoint'}
     <label>
-      Метод
+      {FIELD.method}
       <Select bind:value={values.method} options={HTTP_METHODS} />
     </label>
   {/if}
   {#if kind === 'controller' || kind === 'endpoint'}
     <label>
-      Путь
+      {FIELD.path}
       <input bind:value={values.path} />
     </label>
   {/if}

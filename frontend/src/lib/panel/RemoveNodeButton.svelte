@@ -1,7 +1,7 @@
 <script lang="ts">
   import { deleteNode } from '../actions'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
-  import { removeLabel } from '../labels'
+  import { removeLabel } from '../dictionary'
   import { removeDialog } from '../removeDialog'
   import { countRemoved, type TreeNode } from '../tree'
 

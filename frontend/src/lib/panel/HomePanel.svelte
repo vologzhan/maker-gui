@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ENTITY } from '../dictionary'
   import ListAdd from './ListAdd.svelte'
   import CreateButton from './CreateButton.svelte'
   import { serviceCreateAction } from '../actions'
@@ -14,7 +15,7 @@
 </script>
 
 <div class="home">
-  <SectionHeader heading="Сервисы" />
+  <SectionHeader heading={ENTITY.service.many} />
   <div class="reload">
     <ReloadButton />
   </div>

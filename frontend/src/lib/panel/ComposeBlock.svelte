@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ENTITY } from '../dictionary'
   import { service } from '../../api/controller/service'
   import type { ServiceContainers } from '../../api/response/service'
   import { composeErrorText, composeVisible } from './compose'
@@ -50,7 +51,7 @@
 
 {#if composeVisible(status, failed)}
   <div class="compose">
-    <SectionHeader level="h3" heading="Контейнеры" />
+    <SectionHeader level="h3" heading={ENTITY.container.many} />
     <ComposeActions
       {busy}
       onup={() => run((serviceId) => service.composeUp({ id: serviceId }))}
@@ -64,7 +65,7 @@
         {/each}
       </ul>
     {:else if status}
-      <p class="hint">Контейнеров нет</p>
+      <p class="hint">{ENTITY.container.none}</p>
     {/if}
     {#if error}
       <pre class="error" role="alert">{error}</pre>

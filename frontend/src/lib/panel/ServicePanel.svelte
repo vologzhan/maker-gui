@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { FIELD } from '../dictionary'
   import Field from './Field.svelte'
   import type { TreeService } from '../../api/response/tree'
   import { service } from '../../api/controller/service'
@@ -27,7 +28,7 @@
     {#snippet meta()}<span class="template">{data.template}</span>{/snippet}
   </PageHeader>
   <Field
-    label="Имя"
+    label={FIELD.name}
     value={data.name}
     required
     disabled={fixed}

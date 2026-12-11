@@ -4,7 +4,7 @@
   import { attribute } from '../../api/controller/attribute'
   import { saveForm, saveOrReport } from '../actions'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
-  import { removeLabel } from '../labels'
+  import { ENTITY, FIELD, removeLabel } from '../dictionary'
   import { columnRemoveDialog } from '../removeDialog'
   import { treeStore } from '../state.svelte'
   import Field from './Field.svelte'
@@ -32,7 +32,7 @@
 
 </script>
 
-<EditTable heads={['Имя', 'Тип', 'FK-таблица', 'Длина', 'Unique', 'Nullable', 'Default', '']} empty={rows.length === 0} emptyText="Колонок пока нет.">
+<EditTable heads={[FIELD.name, FIELD.type, FIELD.fkTable, FIELD.length, FIELD.unique, FIELD.nullable, FIELD.default, '']} empty={rows.length === 0} emptyText={ENTITY.column.none}>
     {#each rows as row (row.attribute.id)}
       {@const a = row.attribute}
       {@const suggested = typeDefault(a.type, a.nullable)}
@@ -40,7 +40,7 @@
         <td>
           <Field
             hideLabel
-            label="Имя"
+            label={FIELD.name}
             value={columnNameInput(a)}
             placeholder={namePlaceholder(a.default_name, a.name_db)}
             missing={a.missing.includes('name_db')}
@@ -50,14 +50,14 @@
           {#if a.error}<span class="error" role="alert">Тип в файле не распознан: {a.error}</span>{/if}
         </td>
         <td class="type">
-          <Field hideLabel label="Тип" kind="select" options={rowTypeOptions(row, treeStore.columnTypes)} optionLabel={rowTypeLabel(row)} value={a.type} missing={a.missing.includes('type')} disabled={typeLocked(row) || rowInactive(row)} onsave={(v) => save(a, { type: v as string })} />
+          <Field hideLabel label={FIELD.type} kind="select" options={rowTypeOptions(row, treeStore.columnTypes)} optionLabel={rowTypeLabel(row)} value={a.type} missing={a.missing.includes('type')} disabled={typeLocked(row) || rowInactive(row)} onsave={(v) => save(a, { type: v as string })} />
         </td>
         {#if row.isFk}
           <td>
             <GoToField target={tableTarget(section, a.fk_table)}>
               <Field
                 hideLabel
-                label="FK-таблица"
+                label={FIELD.fkTable}
                 kind="select"
                 options={fkTableOptions(tables, a.fk_table)}
                 value={a.fk_table}
@@ -71,18 +71,18 @@
         {/if}
         <td>
           {#if row.showLength}
-            <Field hideLabel label="Длина" value={String(a.length)} disabled={rowInactive(row)} onsave={(v) => save(a, { length: Number(v) || 0 })} />
+            <Field hideLabel label={FIELD.length} value={String(a.length)} disabled={rowInactive(row)} onsave={(v) => save(a, { length: Number(v) || 0 })} />
           {/if}
         </td>
         <td>
-          <Field hideLabel label="Unique" kind="checkbox" value={uniqueByKey(row) || a.unique} disabled={uniqueByKey(row) || rowInactive(row)} onsave={(v) => save(a, { unique: v as boolean })} />
+          <Field hideLabel label={FIELD.unique} kind="checkbox" value={uniqueByKey(row) || a.unique} disabled={uniqueByKey(row) || rowInactive(row)} onsave={(v) => save(a, { unique: v as boolean })} />
         </td>
         <td>
-          <Field hideLabel label="Nullable" kind="checkbox" value={a.nullable} disabled={row.isPk || rowInactive(row)} onsave={(v) => save(a, { nullable: v as boolean })} />
+          <Field hideLabel label={FIELD.nullable} kind="checkbox" value={a.nullable} disabled={row.isPk || rowInactive(row)} onsave={(v) => save(a, { nullable: v as boolean })} />
         </td>
         <td class="default">
           <div class="default-cell">
-            <Field hideLabel label="Default" value={a.default} disabled={row.isPk || rowInactive(row)} onsave={(v) => save(a, { default: v as string })} />
+            <Field hideLabel label={FIELD.default} value={a.default} disabled={row.isPk || rowInactive(row)} onsave={(v) => save(a, { default: v as string })} />
             <TextButton
               text="auto"
               label="Default auto"

@@ -1,3 +1,4 @@
+import { ENTITY } from './dictionary'
 import type {
   TreeController,
   TreeEndpoint,
@@ -79,11 +80,11 @@ export function buildTree(data: TreeGet): TreeNode[] {
 function buildService(s: TreeService): TreeNode {
   const root = makeNode('service', s.id, s.name, null, s.fixed ? 'none' : 'service', s)
   if (s.has_controllers) {
-    const section = makeNode('controllers', s.id, 'Контроллеры', root, 'section', null)
+    const section = makeNode('controllers', s.id, ENTITY.controller.many, root, 'section', null)
     for (const c of s.controllers) buildController(c, section)
   }
   if (s.has_entities) {
-    const section = makeNode('entities', s.id, 'Таблицы', root, 'section', null)
+    const section = makeNode('entities', s.id, ENTITY.entity.many, root, 'section', null)
     for (const e of s.entities) buildEntity(e, section)
   }
   return root

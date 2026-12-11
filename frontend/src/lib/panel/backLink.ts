@@ -1,3 +1,4 @@
+import { ENTITY } from '../dictionary'
 import type { TreeNode } from '../tree'
 
 export interface BackLink {
@@ -7,5 +8,5 @@ export interface BackLink {
 
 export function backLink(node: TreeNode): BackLink {
   const parent = node.parent
-  return parent ? { node: parent, label: parent.name } : { node: null, label: 'Сервисы' }
+  return parent ? { node: parent, label: parent.name } : { node: null, label: ENTITY.service.many }
 }

@@ -1,4 +1,4 @@
-import { addLabel } from './labels'
+import { addLabel } from './dictionary'
 import { HTTP_METHODS } from './panel/requests'
 import { CONTROLLER_PATH, ENDPOINT_PATH, followed, type FollowRule } from './follow'
 import type { TreeNode } from './tree'

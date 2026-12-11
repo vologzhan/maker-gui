@@ -1,6 +1,7 @@
+import { ENTITY } from './dictionary'
 import { isVirtual, type TreeNode } from './tree'
 
-export const HOME_TITLE = 'Сервисы'
+export const HOME_TITLE = ENTITY.service.many
 
 export function pageTitle(node: TreeNode | null): string {
   if (!node) return HOME_TITLE

@@ -7,7 +7,7 @@
   import { sourceOptions, typeOptions } from '../fieldType'
   import { treeStore } from '../state.svelte'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
-  import { removeLabel } from '../labels'
+  import { ENTITY, FIELD, removeLabel } from '../dictionary'
   import { fieldRemoveDialog } from '../removeDialog'
   import Field from './Field.svelte'
   import { fieldRows, type TablePart } from './fieldRows'
@@ -31,10 +31,10 @@
     return saveForm(() => field.update(fieldUpdate(f, change)))
   }
 
-  const heads = $derived(['Имя', 'Тип', 'Массив', 'Необязательное', ...(hasSource ? ['Источник'] : []), ''])
+  const heads = $derived([FIELD.name, FIELD.type, FIELD.array, FIELD.optional, ...(hasSource ? [FIELD.source] : []), ''])
 </script>
 
-<EditTable heads={heads} empty={rows.length === 0} emptyText="Полей пока нет.">
+<EditTable heads={heads} empty={rows.length === 0} emptyText={ENTITY.field.none}>
     {#each rows as row (row.field.id)}
       {@const f = row.field}
       <tr>
@@ -50,17 +50,17 @@
           {#if f.error}<span class="error" role="alert">Тип в коде не распознан: {f.error}</span>{/if}
         </td>
         <td>
-          <Field hideLabel label="Тип" kind="select" options={types} value={f.type} missing={f.missing.includes('type')} onsave={(v) => save(f, { type: v as string })} />
+          <Field hideLabel label={FIELD.type} kind="select" options={types} value={f.type} missing={f.missing.includes('type')} onsave={(v) => save(f, { type: v as string })} />
         </td>
         <td>
-          <Field hideLabel label="Массив" kind="checkbox" value={f.array} onsave={(v) => save(f, { array: v as boolean })} />
+          <Field hideLabel label={FIELD.array} kind="checkbox" value={f.array} onsave={(v) => save(f, { array: v as boolean })} />
         </td>
         <td>
-          <Field hideLabel label="Необязательное" kind="checkbox" value={f.optional} onsave={(v) => save(f, { optional: v as boolean })} />
+          <Field hideLabel label={FIELD.optional} kind="checkbox" value={f.optional} onsave={(v) => save(f, { optional: v as boolean })} />
         </td>
         {#if hasSource}
           <td>
-            <Field hideLabel label="Источник" kind="select" options={sourceOptions(row.locks.source)} value={f.source} disabled={row.locks.source} missing={f.missing.includes('source')} onsave={(v) => save(f, { source: v as string })} />
+            <Field hideLabel label={FIELD.source} kind="select" options={sourceOptions(row.locks.source)} value={f.source} disabled={row.locks.source} missing={f.missing.includes('source')} onsave={(v) => save(f, { source: v as string })} />
           </td>
         {/if}
         <td class="actions">
