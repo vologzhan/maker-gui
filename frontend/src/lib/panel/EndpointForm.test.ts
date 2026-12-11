@@ -38,7 +38,7 @@ describe('EndpointForm', () => {
     expect(method).toBeGreaterThan(-1)
     expect(prefix).toBeGreaterThan(method)
     expect(path).toBeGreaterThan(prefix)
-    expect(html.slice(prefix - 200, prefix)).toContain('disabled')
+    expect(html).toMatch(/<input[^>]*value="\/api\/item"[^>]*disabled/)
   })
 
   it('подпись «Путь» стоит над парой префикс + путь, до префикса; после префикса видимой подписи «Путь» нет', () => {

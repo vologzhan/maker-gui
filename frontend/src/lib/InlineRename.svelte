@@ -1,4 +1,6 @@
 <script lang="ts">
+  import TextInput from './ui/TextInput.svelte'
+
   let {
     value,
     onsubmit,
@@ -9,15 +11,10 @@
     oncancel: () => void
   } = $props()
 
-  function focusOnMount(node: HTMLInputElement) {
-    node.focus()
-    node.select()
-  }
-
-  function onkeydown(event: KeyboardEvent) {
+  function onkeydown(event: KeyboardEvent & { currentTarget: HTMLInputElement }) {
     if (event.key === 'Enter') {
       event.preventDefault()
-      const name = (event.currentTarget as HTMLInputElement).value.trim()
+      const name = event.currentTarget.value.trim()
       if (name === value) oncancel()
       else onsubmit(name)
     } else if (event.key === 'Escape') {
@@ -27,19 +24,4 @@
   }
 </script>
 
-<input
-  class="rename"
-  {value}
-  use:focusOnMount
-  onkeydown={onkeydown}
-  onblur={oncancel}
-  onpointerdown={(e) => e.stopPropagation()}
-/>
-
-<style>
-  .rename {
-    font: inherit;
-    padding: 1px 4px;
-    min-width: var(--input-width);
-  }
-</style>
+<TextInput {value} autofocus {onkeydown} onblur={oncancel} onpointerdown={(e) => e.stopPropagation()} />

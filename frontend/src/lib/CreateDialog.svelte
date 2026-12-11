@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TextInput from './ui/TextInput.svelte'
   import { FIELD, TEXT } from './dictionary'
   import Modal from './Modal.svelte'
   import Select from './ui/Select.svelte'
@@ -38,7 +39,7 @@
   {/if}
   <label>
     {FIELD.name}
-    <input bind:value={() => values.name, (name) => (values = withName(kind, values, name))} />
+    <TextInput bind:value={() => values.name, (name) => (values = withName(kind, values, name))} />
   </label>
   {#if kind === 'service'}
     <label>
@@ -55,7 +56,7 @@
   {#if kind === 'controller' || kind === 'endpoint'}
     <label>
       {FIELD.path}
-      <input bind:value={values.path} />
+      <TextInput bind:value={values.path} />
     </label>
   {/if}
   {#if kind === 'm2m'}
@@ -81,9 +82,5 @@
     flex-direction: column;
     gap: 4px;
     margin-bottom: 12px;
-  }
-  input {
-    font: inherit;
-    padding: 4px 6px;
   }
 </style>

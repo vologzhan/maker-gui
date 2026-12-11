@@ -5,6 +5,7 @@
   import { reportSaveError } from '../actions'
   import Checkbox from '../ui/Checkbox.svelte'
   import Select from '../ui/Select.svelte'
+  import TextInput from '../ui/TextInput.svelte'
 
   type Value = string | boolean
 
@@ -75,17 +76,18 @@
   {:else if kind === 'select'}
     <Select {label} {options} {optionLabel} {disabled} missing={needsValue} value={local as string} onchange={(v) => commit(v, 'change')} />
   {:else}
-    <input
-      type="text"
-      aria-label={label}
-      value={local}
-      placeholder={placeholder || undefined}
+    <TextInput
+      {label}
+      value={local as string}
+      {placeholder}
       {disabled}
-      oninput={(e) => {
-        local = e.currentTarget.value
-        oninput?.(local)
+      missing={needsValue || warning !== ''}
+      invalid={error !== null}
+      oninput={(v) => {
+        local = v
+        oninput?.(v)
       }}
-      onblur={(e) => commit(e.currentTarget.value, 'blur')}
+      onblur={(v) => commit(v, 'blur')}
       onkeydown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur()
       }}
@@ -112,23 +114,11 @@
     font-size: var(--font-small);
     color: var(--warn);
   }
-  input[type='text'] {
-    max-width: var(--field-max-width);
-  }
   .checkbox {
     flex-direction: row;
     align-items: center;
     justify-content: center;
     height: var(--control-height);
-  }
-  .missing input[type='text'],
-  .warned input[type='text'] {
-    background: var(--missing-bg);
-    border-color: var(--warn);
-  }
-  .invalid input[type='text'] {
-    border-color: var(--danger);
-    background: var(--invalid-bg);
   }
   .error {
     color: var(--danger);

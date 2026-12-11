@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TextInput from './ui/TextInput.svelte'
   import { TEXT } from './dictionary'
   import Modal from './Modal.svelte'
 
@@ -27,7 +28,7 @@
   {#if requireName !== null}
     <label>
       {TEXT.confirmName(requireName)}
-      <input bind:value={typed} />
+      <TextInput bind:value={typed} />
     </label>
   {/if}
 {/snippet}
@@ -43,9 +44,5 @@
     flex-direction: column;
     gap: 4px;
     margin-bottom: 12px;
-  }
-  input {
-    font: inherit;
-    padding: 4px 6px;
   }
 </style>

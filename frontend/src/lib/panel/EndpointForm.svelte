@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TextInput from '../ui/TextInput.svelte'
   import ListAdd from './ListAdd.svelte'
   import type { TreeEndpoint } from '../../api/response/tree'
   import { endpoint } from '../../api/controller/endpoint'
@@ -48,14 +49,7 @@
     <div class="path-pair">
       <span class="title">{FIELD.path}</span>
       <div class="pair">
-        <input
-          type="text"
-          disabled
-          value={groupPath}
-          aria-label={FIELD.groupPath}
-          class="prefix"
-          style:width={`calc(${groupPath.length}ch + var(--input-chrome))`}
-        />
+        <TextInput disabled value={groupPath} label={FIELD.groupPath} width={`calc(${groupPath.length}ch + var(--input-chrome))`} />
         <div class="suffix">
           <Field
             hideLabel
@@ -92,19 +86,6 @@
   .pair {
     display: flex;
     align-items: flex-start;
-  }
-  .prefix {
-    background: var(--badge);
-    color: var(--muted);
-    border: 1px solid var(--border);
-    border-right: none;
-  }
-  .suffix :global(input[type='text']) {
-    border-style: solid;
-    border-width: 1px;
-    border-left: none;
-  }
-  .suffix :global(.field:not(.invalid):not(.warned):not(.missing) input[type='text']) {
-    border-color: var(--border);
+    gap: 4px;
   }
 </style>
