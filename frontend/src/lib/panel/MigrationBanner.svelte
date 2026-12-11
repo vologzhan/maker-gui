@@ -59,8 +59,8 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
-    border: 1px solid var(--migration-border);
-    background: var(--migration-bg);
+    border: 1px solid var(--warn-line);
+    background: var(--warn-bg);
     border-radius: 6px;
     padding: 2px 10px;
     white-space: nowrap;
@@ -85,8 +85,8 @@
     max-height: var(--popup-max-height);
     overflow: auto;
     margin-top: 4px;
-    border: 1px solid var(--migration-border);
-    background: var(--migration-bg);
+    border: 1px solid var(--warn-line);
+    background: var(--warn-bg);
     border-radius: 6px;
     padding: 8px 12px;
     font-size: var(--font-large);
@@ -95,13 +95,13 @@
   .sql + .sql {
     margin-top: 6px;
     padding-top: 6px;
-    border-top: 1px dashed var(--migration-border);
+    border-top: 1px dashed var(--warn-line);
   }
   .label {
     font-size: var(--font-small);
     font-weight: 600;
     letter-spacing: 0.05em;
-    color: var(--migration-label);
+    color: var(--warn);
   }
   pre {
     white-space: pre-wrap;

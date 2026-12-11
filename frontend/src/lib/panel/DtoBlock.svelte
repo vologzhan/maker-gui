@@ -40,7 +40,7 @@
 
 <style>
   .dto {
-    border-top: 1px solid var(--divider);
+    border-top: 1px solid var(--border);
     padding: 8px 0 12px;
   }
 </style>

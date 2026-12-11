@@ -39,7 +39,7 @@
     max-width: var(--field-max-width);
   }
   .invalid {
-    background: var(--invalid-bg);
+    background: var(--danger-bg);
     border-color: var(--danger);
   }
 </style>

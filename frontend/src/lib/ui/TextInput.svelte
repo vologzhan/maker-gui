@@ -58,11 +58,11 @@
     max-width: var(--field-max-width);
   }
   .invalid {
-    background: var(--invalid-bg);
+    background: var(--danger-bg);
     border-color: var(--danger);
   }
   .warning {
-    background: var(--warning-bg);
+    background: var(--warn-bg);
     border-color: var(--warn);
   }
 </style>

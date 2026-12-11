@@ -33,7 +33,7 @@
     max-width: var(--dialog-width);
     padding: 8px 10px;
     border-radius: 4px;
-    background: var(--toast-bg);
+    background: var(--danger);
     color: var(--on-fill);
   }
   .toast button {

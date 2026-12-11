@@ -126,15 +126,17 @@
   .issue-error,
   .issue-warning {
     text-decoration-line: underline;
-    text-decoration-style: wavy;
     text-decoration-skip-ink: none;
     text-underline-offset: 3px;
   }
   .issue-error {
+    text-decoration-style: wavy;
     text-decoration-color: var(--danger);
   }
   .issue-warning {
-    text-decoration-color: var(--warn);
+    text-decoration-style: dotted;
+    text-decoration-thickness: 2px;
+    text-decoration-color: var(--warn-line);
   }
   .draft {
     font-style: italic;
