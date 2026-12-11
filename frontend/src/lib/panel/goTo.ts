@@ -6,10 +6,7 @@ import type { TreeNode } from '../tree'
 export function nodeTarget(node: TreeNode, label: string): GoTarget {
   return {
     label,
-    go: () => {
-      treeStore.expandWithAncestors(node)
-      treeStore.select(node)
-    },
+    go: () => treeStore.select(node),
   }
 }
 

@@ -6,12 +6,10 @@
 
   let {
     node,
-    onopen,
     cells,
     actions,
   }: {
     node: TreeNode
-    onopen?: () => void
     cells?: Snippet
     actions?: Snippet
   } = $props()
@@ -23,8 +21,7 @@
     if (!inActions) event.preventDefault()
     const click = { inActions, keyboard: event.detail === 0, selectedText: window.getSelection()?.toString() ?? '' }
     if (!rowClickOpens(click)) return
-    if (onopen) onopen()
-    else treeStore.select(node)
+    treeStore.select(node)
   }
 </script>
 

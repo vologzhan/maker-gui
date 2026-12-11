@@ -6,7 +6,6 @@
   import type { TreeService } from '../../api/response/tree'
   import { service } from '../../api/controller/service'
   import { saveForm } from '../actions'
-  import { treeStore } from '../state.svelte'
   import type { TreeNode } from '../tree'
   import ComposeBlock from './ComposeBlock.svelte'
   import ListRow from './ListRow.svelte'
@@ -20,11 +19,6 @@
   const data = $derived(node.data as TreeService)
   const fixed = $derived(data.fixed)
   const sections = $derived(node.children.filter((c) => c.kind === 'controllers' || c.kind === 'entities'))
-
-  function openSection(section: TreeNode) {
-    treeStore.select(section)
-    treeStore.expandWithAncestors(node)
-  }
 </script>
 
 <div class="service">
@@ -40,7 +34,7 @@
   />
   <RowGrid columns={3}>
     {#each sections as section (section.key)}
-      <ListRow node={section} onopen={() => openSection(section)}>
+      <ListRow node={section}>
         {#snippet cells()}
           <span class="cell count">· {section.children.length}</span>
         {/snippet}

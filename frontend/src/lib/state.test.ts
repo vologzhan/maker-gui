@@ -79,6 +79,40 @@ describe('TreeStore.onHashChange', () => {
   })
 })
 
+describe('TreeStore.select', () => {
+  it('выбор узла раскрывает его и свёрнутые ветки над ним', async () => {
+    const store = new TreeStore()
+    get.mockResolvedValueOnce(response(service('c1', 'e1')))
+    await store.reload()
+    const root = store.roots[0]
+    const svc = root.children[0]
+    const section = svc.children[0]
+    const ctl = section.children[0]
+    store.toggle(root)
+    expect(store.isExpanded(root)).toBe(false)
+
+    store.select(ctl)
+
+    expect(store.isExpanded(root)).toBe(true)
+    expect(store.isExpanded(svc)).toBe(true)
+    expect(store.isExpanded(section)).toBe(true)
+    expect(store.isExpanded(ctl)).toBe(true)
+  })
+
+  it('перечитывание дерева не раскрывает ветку, свёрнутую после выбора', async () => {
+    const store = new TreeStore()
+    get.mockResolvedValue(response(service('c1', 'e1')))
+    await store.reload()
+    const svc = store.roots[0].children[0]
+    store.select(svc)
+    store.toggle(store.roots[0])
+
+    await store.reload()
+
+    expect(store.isExpanded(store.roots[0])).toBe(false)
+  })
+})
+
 describe('TreeStore.toggle', () => {
   it('корень «Services» раскрыт по умолчанию и сворачивается', async () => {
     const store = new TreeStore()

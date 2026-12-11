@@ -103,7 +103,6 @@ export async function submitCreate(request: CreateRequest, values: CreateValues)
   const id = crypto.randomUUID()
   await createCall(request, values, id)
   createDialog.request = null
-  if (request.kind !== 'service') treeStore.expandWithAncestors(request.anchor)
   try {
     await treeStore.reload()
   } catch (error) {

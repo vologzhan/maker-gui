@@ -48,13 +48,17 @@ export class TreeStore {
     this.templates = data.templates
     this.fieldTypes = data.field_types
     this.columnTypes = data.column_types
+    const first = this.selected === null
     const prev = { key: this.selected?.key ?? null, path: this.selected?.path ?? resolveLegacyPath(this.lastPath) }
     this.selected = resolveSelection(this.roots, prev)
-    if (this.selected) this.lastPath = this.selected.path
+    if (!this.selected) return
+    this.lastPath = this.selected.path
+    if (first) this.reveal(this.selected)
   }
 
   select(node: TreeNode | null): void {
     this.selected = node
+    if (node) this.reveal(node)
     this.lastPath = node?.path ?? []
     const hash = hashFromPath(this.lastPath)
     if (typeof location !== 'undefined' && location.hash !== hash) location.hash = hash
@@ -72,9 +76,12 @@ export class TreeStore {
     return node.kind === 'services' ? value !== false : value === true
   }
 
-  expandWithAncestors(node: TreeNode): void {
+  private reveal(node: TreeNode): void {
+    const hidden: TreeNode[] = []
+    for (let n: TreeNode | null = node; n; n = n.parent) if (n.children.length > 0 && !this.isExpanded(n)) hidden.push(n)
+    if (hidden.length === 0) return
     const next = { ...this.expanded }
-    for (let n: TreeNode | null = node; n; n = n.parent) next[JSON.stringify(n.path)] = true
+    for (const n of hidden) next[JSON.stringify(n.path)] = true
     this.expanded = next
     writeExpanded(next)
   }
