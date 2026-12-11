@@ -68,7 +68,8 @@ export class TreeStore {
   }
 
   isExpanded(node: TreeNode): boolean {
-    return this.expanded[JSON.stringify(node.path)] === true
+    const value = this.expanded[JSON.stringify(node.path)]
+    return node.kind === 'services' ? value !== false : value === true
   }
 
   expandWithAncestors(node: TreeNode): void {
@@ -80,7 +81,7 @@ export class TreeStore {
 
   toggle(node: TreeNode): void {
     const key = JSON.stringify(node.path)
-    const next = { ...this.expanded, [key]: !this.expanded[key] }
+    const next = { ...this.expanded, [key]: !this.isExpanded(node) }
     if (!next[key]) for (const child of flatten(node.children)) delete next[JSON.stringify(child.path)]
     this.expanded = next
     writeExpanded(next)

@@ -41,7 +41,7 @@ describe('TreeStore.reload', () => {
     const store = new TreeStore()
     get.mockResolvedValueOnce(response(service('c1', 'e1')))
     await store.reload()
-    store.selected = store.roots[0].children[0].children[0].children[0]
+    store.selected = store.roots[0].children[0].children[0].children[0].children[0]
     expect(store.selected.name).toBe('create')
 
     get.mockResolvedValueOnce(response(service('c2', 'e2')))
@@ -55,7 +55,7 @@ describe('TreeStore.reload', () => {
     const store = new TreeStore()
     get.mockResolvedValueOnce(response(service('c1', 'e1')))
     await store.reload()
-    store.selected = store.roots[0].children[0].children[0]
+    store.selected = store.roots[0].children[0].children[0].children[0]
 
     get.mockResolvedValueOnce({ templates: [], field_types: [], column_types: [], services: [] })
     await store.reload()
@@ -80,11 +80,24 @@ describe('TreeStore.onHashChange', () => {
 })
 
 describe('TreeStore.toggle', () => {
+  it('корень «Services» раскрыт по умолчанию и сворачивается', async () => {
+    const store = new TreeStore()
+    get.mockResolvedValueOnce(response(service('c1', 'e1')))
+    await store.reload()
+    const root = store.roots[0]
+
+    expect(store.isExpanded(root)).toBe(true)
+    store.toggle(root)
+    expect(store.isExpanded(root)).toBe(false)
+    store.toggle(root)
+    expect(store.isExpanded(root)).toBe(true)
+  })
+
   it('раскрытие переключается и держится по пути узла', async () => {
     const store = new TreeStore()
     get.mockResolvedValueOnce(response(service('c1', 'e1')))
     await store.reload()
-    const svc = store.roots[0]
+    const svc = store.roots[0].children[0]
 
     expect(store.isExpanded(svc)).toBe(false)
     store.toggle(svc)
@@ -97,7 +110,7 @@ describe('TreeStore.toggle', () => {
     const store = new TreeStore()
     get.mockResolvedValueOnce(response(service('c1', 'e1')))
     await store.reload()
-    const svc = store.roots[0]
+    const svc = store.roots[0].children[0]
     const section = svc.children[0]
 
     store.toggle(svc)

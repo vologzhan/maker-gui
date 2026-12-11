@@ -31,13 +31,13 @@ function expandedBy(names: string[]) {
 
 describe('visibleNodes', () => {
   it('скрывает детей свёрнутых узлов', () => {
-    const roots = buildTree(data)
+    const roots = buildTree(data)[0].children
     const names = visibleNodes(roots, () => false).map((n) => n.name)
     expect(names).toEqual(['svc'])
   })
 
   it('показывает детей раскрытых узлов в порядке дерева', () => {
-    const roots = buildTree(data)
+    const roots = buildTree(data)[0].children
     const names = visibleNodes(roots, expandedBy(['svc', 'Controllers', 'a'])).map((n) => n.name)
     expect(names).toEqual(['svc', 'Controllers', 'a', 'one', 'b'])
   })
@@ -45,7 +45,7 @@ describe('visibleNodes', () => {
 
 describe('navigate', () => {
   it('вниз с последнего ребёнка раскрытого узла переходит к следующему соседу родителя', () => {
-    const roots = buildTree(data)
+    const roots = buildTree(data)[0].children
     const isExpanded = expandedBy(['svc', 'Controllers', 'a'])
     const last = find(roots, 'one')
     const action = navigate(roots, last, 'ArrowDown', isExpanded)
@@ -53,33 +53,33 @@ describe('navigate', () => {
   })
 
   it('вверх с первого видимого узла остаётся на нём', () => {
-    const roots = buildTree(data)
+    const roots = buildTree(data)[0].children
     const svc = find(roots, 'svc')
     expect(navigate(roots, svc, 'ArrowUp', () => false)).toEqual({ type: 'select', node: svc })
   })
 
   it('влево на свёрнутом узле переходит к родителю', () => {
-    const roots = buildTree(data)
+    const roots = buildTree(data)[0].children
     const collapsedA = find(roots, 'a')
     const action = navigate(roots, collapsedA, 'ArrowLeft', expandedBy(['svc', 'Controllers']))
     expect(action).toEqual({ type: 'select', node: find(roots, 'Controllers') })
   })
 
   it('влево на раскрытом узле сворачивает его', () => {
-    const roots = buildTree(data)
+    const roots = buildTree(data)[0].children
     const a = find(roots, 'a')
     expect(navigate(roots, a, 'ArrowLeft', expandedBy(['a']))).toEqual({ type: 'collapse', node: a })
   })
 
   it('вправо на свёрнутом узле с детьми раскрывает его, на раскрытом — к первому ребёнку', () => {
-    const roots = buildTree(data)
+    const roots = buildTree(data)[0].children
     const a = find(roots, 'a')
     expect(navigate(roots, a, 'ArrowRight', () => false)).toEqual({ type: 'expand', node: a })
     expect(navigate(roots, a, 'ArrowRight', expandedBy(['a']))).toEqual({ type: 'select', node: find(roots, 'one') })
   })
 
   it('без выбора вниз выбирает первый видимый узел', () => {
-    const roots = buildTree(data)
+    const roots = buildTree(data)[0].children
     expect(navigate(roots, null, 'ArrowDown', () => false)).toEqual({ type: 'select', node: find(roots, 'svc') })
   })
 })

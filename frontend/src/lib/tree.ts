@@ -8,6 +8,7 @@ import type {
 } from '../api/response/tree'
 
 export type NodeKind =
+  | 'services'
   | 'service'
   | 'entities'
   | 'entity'
@@ -38,7 +39,7 @@ export interface TreeNode {
   data: NodeData
 }
 
-const VIRTUAL: ReadonlySet<NodeKind> = new Set<NodeKind>(['entities', 'controllers'])
+const VIRTUAL: ReadonlySet<NodeKind> = new Set<NodeKind>(['services', 'entities', 'controllers'])
 
 export function isVirtual(kind: NodeKind): boolean {
   return VIRTUAL.has(kind)
@@ -56,12 +57,13 @@ function makeNode(
   extra: Extra = {},
 ): TreeNode {
   const segment = isVirtual(kind) ? kind : name
+  const path = kind === 'services' ? [] : parent ? [...parent.path, segment] : [segment]
   const node: TreeNode = {
     key: `${kind}:${id}`,
     kind,
     id,
     name,
-    path: parent ? [...parent.path, segment] : [segment],
+    path,
     menu,
     draft: extra.draft ?? false,
     missing: extra.missing ?? [],
@@ -74,11 +76,13 @@ function makeNode(
 }
 
 export function buildTree(data: TreeGet): TreeNode[] {
-  return data.services.map(buildService)
+  const root = makeNode('services', 'root', ENTITY.service.many, null, 'section', null)
+  for (const s of data.services) buildService(s, root)
+  return [root]
 }
 
-function buildService(s: TreeService): TreeNode {
-  const root = makeNode('service', s.id, s.name, null, s.fixed ? 'none' : 'service', s)
+function buildService(s: TreeService, parent: TreeNode): void {
+  const root = makeNode('service', s.id, s.name, parent, s.fixed ? 'none' : 'service', s)
   if (s.has_controllers) {
     const section = makeNode('controllers', s.id, ENTITY.controller.many, root, 'section', null)
     for (const c of s.controllers) buildController(c, section)
@@ -87,7 +91,6 @@ function buildService(s: TreeService): TreeNode {
     const section = makeNode('entities', s.id, ENTITY.entity.many, root, 'section', null)
     for (const e of s.entities) buildEntity(e, section)
   }
-  return root
 }
 
 function buildEntity(e: TreeEntity, parent: TreeNode): void {

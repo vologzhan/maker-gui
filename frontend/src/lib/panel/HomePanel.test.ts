@@ -15,7 +15,7 @@ function roots(): TreeNode[] {
     svc({ id: 'a', name: 'shop', template: 'go' }),
     svc({ id: 'm', name: 'maker-gui', template: 'maker', fixed: true }),
   ] }
-  return buildTree(data)
+  return buildTree(data)[0].children
 }
 
 describe('HomePanel: главная «Сервисы» (TASK 1; FAQ 2, 3, 4)', () => {

@@ -69,8 +69,16 @@ function byPath(roots: TreeNode[], ...path: string[]): TreeNode {
 }
 
 describe('buildTree', () => {
-  it('сервис go получает разделы «Контроллеры» и «Таблицы»', () => {
+  it('единственный корень «Services» с пустым путём, сервисы — его дети', () => {
     const roots = buildTree(data)
+    expect(roots).toHaveLength(1)
+    expect(roots[0]).toEqual(expect.objectContaining({ kind: 'services', name: 'Services', path: [], parent: null }))
+    expect(roots[0].children.map((c) => c.name)).toEqual(['shop', 'maker-gui'])
+    expect(roots[0].children[0].path).toEqual(['shop'])
+  })
+
+  it('сервис go получает разделы «Контроллеры» и «Таблицы»', () => {
+    const roots = buildTree(data)[0].children
     const go = roots[0]
     expect(go.name).toBe('shop')
     expect(go.children.map((c) => c.kind)).toEqual(['controllers', 'entities'])
@@ -78,7 +86,7 @@ describe('buildTree', () => {
   })
 
   it('сервис maker получает только раздел «Контроллеры»', () => {
-    const maker = buildTree(data)[1]
+    const maker = buildTree(data)[0].children[1]
     expect(maker.children.map((c) => c.kind)).toEqual(['controllers'])
   })
 
@@ -113,7 +121,7 @@ describe('buildTree', () => {
   })
 
   it('меню: фиксированный сервис без меню, сервис — меню сервиса, разделы — раздел, элементы — элемент', () => {
-    const roots = buildTree(data)
+    const roots = buildTree(data)[0].children
     expect(roots[1].menu).toBe('none')
     expect(roots[0].menu).toBe('service')
     expect(roots[0].children[0].menu).toBe('section')
@@ -155,7 +163,7 @@ describe('resolveLegacyPath (FAQ 12)', () => {
 
 describe('resolveSelection', () => {
   it('находит узел по ключу', () => {
-    const roots = buildTree(data)
+    const roots = buildTree(data)[0].children
     const hit = resolveSelection(roots, { key: 'endpoint:ep', path: [] })
     expect(hit?.name).toBe('create')
   })

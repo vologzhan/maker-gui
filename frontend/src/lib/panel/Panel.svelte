@@ -11,7 +11,7 @@
 </script>
 
 <div class="panel">
-  {#if treeStore.selected}
+  {#if treeStore.selected && treeStore.selected.kind !== 'services'}
     {@const node = treeStore.selected}
     {@const back = backLink(node)}
     <div class="header">
@@ -34,7 +34,7 @@
       {/key}
     </div>
   {:else}
-    <div class="home"><HomePanel services={treeStore.roots} /></div>
+    <div class="home"><HomePanel services={treeStore.roots[0]?.children ?? []} /></div>
   {/if}
 </div>
 

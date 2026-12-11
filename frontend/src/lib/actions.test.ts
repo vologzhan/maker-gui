@@ -95,6 +95,11 @@ describe('serviceCreateAction («+ Сервис», №20)', () => {
 })
 
 describe('menuItems', () => {
+  it('корень «Services»: пункт «Добавить сервис»', () => {
+    const root = buildTree(data)[0]
+    expect(menuItems(root)).toEqual([expect.objectContaining({ label: 'Add service', op: 'create', request: expect.objectContaining({ kind: 'service' }) })])
+  })
+
   it('раздел таблиц: пункт «Добавить таблицу many-to-many» создаёт таблицу-связку (FAQ 56)', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
@@ -128,7 +133,7 @@ describe('menuItems', () => {
   })
 
   it('фиксированный сервис maker — меню пустое', () => {
-    const maker = buildTree(data)[1]
+    const maker = buildTree(data)[0].children[1]
     expect(menuItems(maker)).toEqual([])
   })
 
@@ -267,7 +272,7 @@ describe('renameNode', () => {
 
 describe('подписи меню сервиса и раздела таблиц (FAQ 8, 15)', () => {
   it('меню сервиса без пунктов создания: только миграции, переименование, удаление', () => {
-    const svc = buildTree(data)[0]
+    const svc = buildTree(data)[0].children[0]
     expect(menuItems(svc).some((i) => i.op === 'create')).toBe(false)
     expect(menuItems(svc).map((i) => i.op)).toEqual(expect.arrayContaining(['rename', 'delete']))
   })

@@ -304,7 +304,9 @@ async function shoot(page, base, out, svc, self) {
   await shot('01-page-service')
   await hover(page.locator('.list-row').first(), '01b-hover-row-section')
 
-  await page.locator('.toolbar button').first().click()
+  await menu('Services', '02a-menu-services')
+  await row('Services').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Add service' }).click()
   const svcDlg = page.getByRole('dialog', { name: 'Add service' })
   await svcDlg.waitFor()
   if (!(await svcDlg.getByRole('button', { name: 'Create' }).isDisabled())) throw new Error('«Создать» активна при пустом имени')

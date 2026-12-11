@@ -35,6 +35,7 @@ function hasMigrations(node: TreeNode): boolean {
 
 export function menuItems(node: TreeNode): MenuItem[] {
   if (node.menu === 'none') return []
+  if (node.kind === 'services') return [serviceCreateAction()]
   if (node.menu === 'section') {
     const kind = SECTION_CREATE[node.kind]
     if (!kind) return []

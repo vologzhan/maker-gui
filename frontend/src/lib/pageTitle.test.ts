@@ -38,6 +38,10 @@ describe('pageTitle', () => {
     expect(pageTitle(null)).toBe('Services')
   })
 
+  it('корень «Services» — «Services»', () => {
+    expect(pageTitle(node())).toBe('Services')
+  })
+
   it('сам сервис — только его имя', () => {
     expect(pageTitle(node('catalog'))).toBe('catalog')
   })

@@ -7,7 +7,7 @@
 
   let { node }: { node: TreeNode } = $props()
 
-  const kind = $derived(node.kind === 'entities' || node.kind === 'controllers' ? null : node.kind)
+  const kind = $derived(node.kind === 'entities' || node.kind === 'controllers' || node.kind === 'services' ? null : node.kind)
 </script>
 
 {#if kind && node.menu !== 'none'}

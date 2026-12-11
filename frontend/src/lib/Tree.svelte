@@ -2,9 +2,7 @@
   import { TEXT } from './dictionary'
   import { treeStore } from './state.svelte'
   import { navigate, visibleNodes, type NavKey } from './keys'
-  import { menuItems, renameNode, deleteNode, runCreate, serviceCreateAction, type MenuItem } from './actions'
-  import CreateButton from './panel/CreateButton.svelte'
-  import ReloadButton from './ReloadButton.svelte'
+  import { menuItems, renameNode, deleteNode, runCreate, type MenuItem } from './actions'
   import { countRemoved, type TreeNode } from './tree'
   import { hasRenameValue } from './names'
   import TreeNodeRow from './TreeNode.svelte'
@@ -23,7 +21,11 @@
   const isExpanded = (n: TreeNode) => treeStore.isExpanded(n)
   const visible = $derived(visibleNodes(treeStore.roots, isExpanded))
 
-  const depthOf = (n: TreeNode) => n.path.length - 1
+  const depthOf = (n: TreeNode) => {
+    let depth = 0
+    for (let p = n.parent; p; p = p.parent) depth++
+    return depth
+  }
 
   let treeEl = $state<HTMLElement | null>(null)
 
@@ -101,10 +103,6 @@
 </script>
 
 <div class="tree-wrap">
-<div class="toolbar">
-  <CreateButton action={serviceCreateAction()} />
-  <ReloadButton />
-</div>
 <div
   class="tree"
   role="tree"
@@ -148,12 +146,6 @@
 {/if}
 
 <style>
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 8px 0;
-  }
   .tree {
     padding: 8px 4px;
     outline: none;
