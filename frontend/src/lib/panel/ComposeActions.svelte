@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT } from '../dictionary'
   let {
     busy = false,
     onup,
@@ -13,9 +14,9 @@
 </script>
 
 <div class="compose-actions">
-  <button onclick={onup} disabled={busy}>docker compose up -d</button>
-  <button onclick={ondown} disabled={busy}>docker compose down</button>
-  <button onclick={onreload} disabled={busy}>↻ Обновить</button>
+  <button onclick={onup} disabled={busy}>{TEXT.composeUp}</button>
+  <button onclick={ondown} disabled={busy}>{TEXT.composeDown}</button>
+  <button onclick={onreload} disabled={busy}>{TEXT.refresh}</button>
 </div>
 
 <style>

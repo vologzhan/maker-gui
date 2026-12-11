@@ -23,35 +23,35 @@ describe('EntityForm: «+ created_at», «+ updated_at», «+ deleted_at» по�
       fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false, unique: false, link: false, pk_row: false,
       draft: false, missing: [], error: '' }]
     const html = render(EntityForm, { props: { node } }).body.replace(/<!--[\s\S]*?-->/g, '')
-    const at = (name: string) => html.indexOf(`aria-label="Добавить колонку ${name}"`)
+    const at = (name: string) => html.indexOf(`aria-label="Add column ${name}"`)
     expect(at('created_at')).toBe(-1)
-    expect(at('updated_at')).toBeGreaterThan(html.indexOf('aria-label="Добавить колонку"'))
+    expect(at('updated_at')).toBeGreaterThan(html.indexOf('aria-label="Add column"'))
     expect(at('deleted_at')).toBeGreaterThan(at('updated_at'))
-    expect(html).not.toMatch(/<button[^>]*disabled[^>]*aria-label="Добавить колонку/)
+    expect(html).not.toMatch(/<button[^>]*disabled[^>]*aria-label="Add column/)
   })
 })
 
 describe('EntityForm: «+ Колонка» внизу таблицы колонок', () => {
   it('плюс «Колонка» после таблицы колонок, до раздела «Связи»', () => {
     const html = render(EntityForm, { props: { node: entityNode() } }).body
-    const plus = listAddAt(html, 'Добавить колонку', 'Колонка')
+    const plus = listAddAt(html, 'Add column', 'Column')
     expect(plus).toBeGreaterThan(html.indexOf('</table>'))
-    expect(plus).toBeLessThan(html.indexOf('>Связи<'))
+    expect(plus).toBeLessThan(html.indexOf('>Relations<'))
   })
 })
 
 describe('EntityForm: поле «Имя» (FAQ 15)', () => {
   it('поле называется «Имя», текста «Имя таблицы» нет', () => {
     const html = render(EntityForm, { props: { node: entityNode() } }).body.replace(/<!--[\s\S]*?-->/g, '')
-    expect(html).not.toContain('Имя таблицы')
-    expect(html).toMatch(/<span class="title[^"]*">\s*Имя\s*<\/span>/)
+    expect(html).not.toContain('Table name')
+    expect(html).toMatch(/<span class="title[^"]*">\s*Name\s*<\/span>/)
   })
 })
 
 describe('EntityForm: подписи «Таблица» над заголовком нет (FAQ 20)', () => {
   it('нет элемента с текстом «Таблица»', () => {
     const html = render(EntityForm, { props: { node: entityNode() } }).body.replace(/<!--[\s\S]*?-->/g, '')
-    expect(html.slice(0, html.indexOf('>Колонки<'))).not.toMatch(/>\s*Таблица\s*</)
+    expect(html.slice(0, html.indexOf('>Columns<'))).not.toMatch(/>\s*Table\s*</)
   })
 })
 
@@ -75,31 +75,31 @@ function entityWithRelations() {
 describe('EntityForm: раздел «Связи» (FAQ 36)', () => {
   it('под колонками выводит раздел «Связи»: столбцы Имя, Тип, Таблица, JoinFrom, JoinTo', () => {
     const html = render(EntityForm, { props: { node: entityWithRelations() } }).body.replace(/<!--[\s\S]*?-->/g, '')
-    expect(html.indexOf('>Связи<')).toBeGreaterThan(html.indexOf('>Колонки<'))
+    expect(html.indexOf('>Relations<')).toBeGreaterThan(html.indexOf('>Columns<'))
     expect(html).toContain('belongs-to')
     expect(html).toContain('has-many')
     expect(html).toContain('Parent')
-    const relations = html.slice(html.indexOf('>Связи<'))
+    const relations = html.slice(html.indexOf('>Relations<'))
     const heads = [...relations.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1])
-    expect(heads).toEqual(['Имя', 'Тип', 'Таблица', 'JoinFrom', 'JoinTo'])
+    expect(heads).toEqual(['Name', 'Type', 'Table', 'JoinFrom', 'JoinTo'])
     expect(relations).toContain('value="parent_id"')
   })
 
   it('связь без имени помечена незаполненной', () => {
     const html = render(EntityForm, { props: { node: entityWithRelations() } }).body
-    expect(html).toContain('не заполнено')
+    expect(html).toContain('not filled')
   })
 
   it('кнопок добавления и удаления связей нет', () => {
     const html = render(EntityForm, { props: { node: entityWithRelations() } }).body
-    expect(html).not.toContain('Добавить связь')
+    expect(html).not.toContain('Add relation')
   })
 })
 
 describe('EntityForm: обязательное имя (№21)', () => {
   it('имя выводится значением поля, подсказки по умолчанию нет', () => {
     const html = render(EntityForm, { props: { node: entityNode() } }).body
-    expect(html).toMatch(/<input type="text" aria-label="Имя"[^>]*value="item"/)
+    expect(html).toMatch(/<input type="text" aria-label="Name"[^>]*value="item"/)
     expect(html).not.toContain('placeholder="item"')
   })
 })
@@ -108,7 +108,7 @@ describe('EntityForm: столбцы таблицы колонок', () => {
   it('порядок: Имя, Тип, FK-таблица, Длина, Unique, Nullable, Default', () => {
     const html = render(EntityForm, { props: { node: entityNode() } }).body.replace(/<!--[\s\S]*?-->/g, '')
     const heads = [...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]).filter((h) => h !== '')
-    expect(heads.slice(0, 7)).toEqual(['Имя', 'Тип', 'FK-таблица', 'Длина', 'Unique', 'Nullable', 'Default'])
+    expect(heads.slice(0, 7)).toEqual(['Name', 'Type', 'FK table', 'Length', 'Unique', 'Nullable', 'Default'])
   })
 })
 
@@ -116,7 +116,7 @@ describe('EntityForm: предупреждение у условного име�
   it('значка нет; поле имени связи с warn (Categories, Articles1) в жёлтой рамке, под полем — «change me»', () => {
     const html = render(EntityForm, { props: { node: entityWithRelations() } }).body
     expect(html).not.toContain('⚠️')
-    const relations = html.slice(html.indexOf('>Связи<'))
+    const relations = html.slice(html.indexOf('>Relations<'))
     expect(relations.match(/<label class="field[^"]*\bwarned\b/g)).toHaveLength(2)
     expect(relations).not.toMatch(/\binvalid\b/)
     expect(relations.match(/<span class="warning[^"]*">change me<\/span>/g)).toHaveLength(2)
@@ -143,8 +143,8 @@ describe('EntityForm: кнопка «auto» у Default', () => {
   }
 
   it('подсказка — значение по типу, у Nullable — NULL', () => {
-    expect(html([col({ type: 'json' })])).toContain(`title="Значение по умолчанию: '{}'"`)
-    expect(html([col({ type: 'json', nullable: true })])).toContain('title="Значение по умолчанию: NULL"')
+    expect(html([col({ type: 'json' })])).toContain(`title="Default value: '{}'"`)
+    expect(html([col({ type: 'json', nullable: true })])).toContain('title="Default value: NULL"')
   })
 
   const disabled = (h: string) => /<button[^>]*aria-label="Default auto"[^>]*disabled/.test(h)
@@ -169,9 +169,9 @@ describe('EntityForm: PK связки — кнопка «enable»/«disable» в
   }
 
   it('включённый PK — «disable», выключенный — «enable»; чекбокса «Включить» нет', () => {
-    expect(html(true, true)).toMatch(/aria-label="Выключить PK"[^>]*>disable<\/button>/)
-    expect(html(true, false)).toMatch(/aria-label="Включить PK"[^>]*>enable<\/button>/)
-    expect(html(true, true)).not.toContain('aria-label="Включить"')
+    expect(html(true, true)).toMatch(/aria-label="Disable PK"[^>]*>disable<\/button>/)
+    expect(html(true, false)).toMatch(/aria-label="Enable PK"[^>]*>enable<\/button>/)
+    expect(html(true, true)).not.toContain('aria-label="Enable"')
   })
 
   it('«disable» — красная заливка, «enable» — зелёная, текст белый (№14)', () => {

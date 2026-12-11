@@ -1,4 +1,4 @@
-import { addLabel } from './dictionary'
+import { TEXT, addLabel } from './dictionary'
 import { HTTP_METHODS } from './panel/requests'
 import { CONTROLLER_PATH, ENDPOINT_PATH, followed, type FollowRule } from './follow'
 import type { TreeNode } from './tree'
@@ -46,7 +46,7 @@ export function isReady(kind: CreateKind, values: CreateValues): boolean {
 }
 
 export function createTitle(kind: CreateKind): string {
-  return kind === 'm2m' ? 'Связь many-to-many' : addLabel(kind)
+  return kind === 'm2m' ? TEXT.m2mTitle : addLabel(kind)
 }
 
 export function linkTableOptions(anchor: TreeNode): string[] {

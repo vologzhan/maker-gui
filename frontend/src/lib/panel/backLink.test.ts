@@ -25,7 +25,7 @@ function nodeOf(kind: TreeNode['kind']): TreeNode {
 
 describe('backLink: стрелка назад (TASK 2, FAQ 6)', () => {
   it('сервис: на главную «Сервисы»', () => {
-    expect(backLink(nodeOf('service'))).toEqual({ node: null, label: 'Сервисы' })
+    expect(backLink(nodeOf('service'))).toEqual({ node: null, label: 'Services' })
   })
 
   it('разделы «Контроллеры» и «Таблицы»: на сервис', () => {
@@ -37,8 +37,8 @@ describe('backLink: стрелка назад (TASK 2, FAQ 6)', () => {
   })
 
   it('контроллер — на «Контроллеры», endpoint — на контроллер, таблица — на «Таблицы»', () => {
-    expect(backLink(nodeOf('controller')).label).toBe('Контроллеры')
+    expect(backLink(nodeOf('controller')).label).toBe('Controllers')
     expect(backLink(nodeOf('endpoint')).label).toBe('item')
-    expect(backLink(nodeOf('entity')).label).toBe('Таблицы')
+    expect(backLink(nodeOf('entity')).label).toBe('Tables')
   })
 })

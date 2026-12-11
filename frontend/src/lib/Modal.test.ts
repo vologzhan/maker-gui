@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import Modal from './Modal.svelte'
 
-const base = { title: 'Новое', confirmLabel: 'Создать', onconfirm: () => {}, oncancel: () => {} }
+const base = { title: 'Новое', confirmLabel: 'Create', onconfirm: () => {}, oncancel: () => {} }
 
 describe('Modal', () => {
   it('ошибка показывается внутри окна с role=alert, без ошибки — нет', () => {
@@ -16,15 +16,15 @@ describe('Modal', () => {
 
   it('основная кнопка неактивна, пока не ready; по умолчанию активна', () => {
     const notReady = render(Modal, { props: { ...base, ready: false } }).body
-    expect(notReady).toMatch(/<button class="primary[^"]*" disabled[^>]*>Создать</)
+    expect(notReady).toMatch(/<button class="primary[^"]*" disabled[^>]*>Create</)
 
     const ready = render(Modal, { props: base }).body
-    expect(ready).toMatch(/<button class="primary[^"]*"[^>]*>Создать</)
+    expect(ready).toMatch(/<button class="primary[^"]*"[^>]*>Create</)
     expect(ready).not.toMatch(/disabled/)
   })
 
   it('вид danger — класс danger у основной кнопки', () => {
-    const html = render(Modal, { props: { ...base, confirmVariant: 'danger', confirmLabel: 'Удалить' } }).body
-    expect(html).toMatch(/<button class="danger[^"]*"[^>]*>Удалить</)
+    const html = render(Modal, { props: { ...base, confirmVariant: 'danger', confirmLabel: 'Delete' } }).body
+    expect(html).toMatch(/<button class="danger[^"]*"[^>]*>Delete</)
   })
 })

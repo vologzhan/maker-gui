@@ -7,14 +7,14 @@ const children = createRawSnippet(() => ({ render: () => '<tr><td>x</td></tr>' }
 
 describe('EditTable: общая таблица колонок, полей и связей', () => {
   it('шапка по heads, строки — в tbody', () => {
-    const html = render(EditTable, { props: { heads: ['Имя', 'Тип', ''], empty: false, emptyText: 'Пусто.', children } }).body
-    expect([...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1])).toEqual(['Имя', 'Тип', ''])
+    const html = render(EditTable, { props: { heads: ['Name', 'Type', ''], empty: false, emptyText: 'Empty.', children } }).body
+    expect([...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1])).toEqual(['Name', 'Type', ''])
     expect(html).toMatch(/<tbody[^>]*>(?:<!--[^>]*-->)*<tr><td>x<\/td><\/tr>/)
-    expect(html).not.toContain('Пусто.')
+    expect(html).not.toContain('Empty.')
   })
 
   it('пустая — подсказка emptyText', () => {
-    const html = render(EditTable, { props: { heads: ['Имя'], empty: true, emptyText: 'Колонок пока нет.', children } }).body
-    expect(html).toContain('Колонок пока нет.')
+    const html = render(EditTable, { props: { heads: ['Name'], empty: true, emptyText: 'No columns yet.', children } }).body
+    expect(html).toContain('No columns yet.')
   })
 })

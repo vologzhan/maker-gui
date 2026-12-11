@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT } from './dictionary'
   import Modal from './Modal.svelte'
 
   let {
@@ -25,7 +26,7 @@
   <p>{text}</p>
   {#if requireName !== null}
     <label>
-      Введите «{requireName}» для подтверждения
+      {TEXT.confirmName(requireName)}
       <input bind:value={typed} />
     </label>
   {/if}

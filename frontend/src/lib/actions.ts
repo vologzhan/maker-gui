@@ -5,7 +5,7 @@ import { service } from '../api/controller/service'
 import { HttpError } from '../api/http'
 import type { TreeController, TreeEndpoint, TreeEntity, TreeService } from '../api/response/tree'
 import { controllerUpdate, endpointUpdate, entityUpdate } from './panel/requests'
-import { addProps } from './dictionary'
+import { TEXT, addProps } from './dictionary'
 import type { NodeCreateKind, CreateRequest, CreateValues } from './createDialog'
 import { createDialog } from './createDialog.svelte'
 import { treeStore } from './state.svelte'
@@ -42,9 +42,9 @@ export function menuItems(node: TreeNode): MenuItem[] {
   }
   return [
     ...(node.kind === 'controller' ? [createItem('endpoint', node)] : []),
-    ...(hasMigrations(node) ? [{ label: 'Применить миграции', op: 'migrate' as const, node }] : []),
-    { label: 'Переименовать', op: 'rename', node },
-    { label: 'Удалить', op: 'delete', node },
+    ...(hasMigrations(node) ? [{ label: TEXT.applyMigrations, op: 'migrate' as const, node }] : []),
+    { label: TEXT.rename, op: 'rename', node },
+    { label: TEXT.delete, op: 'delete', node },
   ]
 }
 

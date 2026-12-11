@@ -30,15 +30,15 @@ function controllerNode(has_fields: boolean, template = 'maker', endpoints: Tree
 describe('ControllerForm: типы DTO', () => {
   it('у контроллера maker есть раздел и блок типа с таблицей полей без источника', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true) } }).body
-    expect(html).toContain('Типы DTO')
+    expect(html).toContain('Dto types')
     expect(html).toContain('ItemDto')
     expect(html.match(/<table/g)?.length).toBe(1)
-    expect(html).not.toContain('Источник')
+    expect(html).not.toContain('Source')
   })
 
   it('у контроллера go раздела нет (FAQ 13)', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(false, 'go') } }).body
-    expect(html).not.toContain('Типы DTO')
+    expect(html).not.toContain('Dto types')
   })
 })
 
@@ -48,30 +48,30 @@ describe('ControllerForm: endpoint и удаление (FAQ 11)', () => {
   it('список endpoint, «+ Endpoint» нет и «Удалить контроллер»', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true, 'maker', [ep]) } }).body
     expect(html).toContain('list')
-    expect(html).toContain('Удалить контроллер')
+    expect(html).toContain('Delete controller')
     expect(html).not.toContain('+ Endpoint')
   })
 
   it('подписи вида над заголовком нет, имя в заголовке, корзина в той же строке справа (TASK 2, 13, 14, FAQ 4, 20)', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true) } }).body
-    expect(html).not.toMatch(/>(?:<!--[^>]*-->)*Контроллер(?:<!--[^>]*-->)*</)
-    expect(html).toMatch(ROW_RE('item', 'Удалить контроллер'))
-    expect(html).not.toMatch(/>Удалить контроллер</)
+    expect(html).not.toMatch(/>(?:<!--[^>]*-->)*Controller(?:<!--[^>]*-->)*</)
+    expect(html).toMatch(ROW_RE('item', 'Delete controller'))
+    expect(html).not.toMatch(/>Delete controller</)
   })
 })
 
 describe('ControllerForm: «+ Тип DTO» внизу списка типов', () => {
   it('плюс «Тип DTO» после всех типов', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true) } }).body
-    expect(listAddAt(html, 'Добавить тип', 'Тип DTO')).toBeGreaterThan(html.lastIndexOf('</table>'))
+    expect(listAddAt(html, 'Add dto type', 'Dto type')).toBeGreaterThan(html.lastIndexOf('</table>'))
   })
 })
 
 describe('DtoBlock: корзина в строке имени типа, «+ Поле» под полями (решение 5, FAQ 8)', () => {
   it('корзина «Удалить тип» в строке имени, «+ Поле» после таблицы полей', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true) } }).body
-    expect(html).toMatch(/<div class="head field-row[^"]*">(?:(?!<\/div>)[\s\S])*?aria-label="Удалить тип"/)
-    const plus = listAddAt(html, 'Добавить поле', 'Поле')
+    expect(html).toMatch(/<div class="head field-row[^"]*">(?:(?!<\/div>)[\s\S])*?aria-label="Delete dto type"/)
+    const plus = listAddAt(html, 'Add field', 'Field')
     expect(plus).toBeGreaterThan(html.indexOf('</table>'))
   })
 })
@@ -82,7 +82,7 @@ describe('ControllerForm: раздел «Endpoints» с «+ Endpoint» под с
   it('заголовок «Endpoints», «+ Endpoint» после строк endpoint', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true, 'maker', [ep]) } }).body
     expect(html).toMatch(/<h3>Endpoints(?:<!--[^>]*-->)*<\/h3>/)
-    expect(listAddAt(html, 'Добавить endpoint', 'Endpoint')).toBeGreaterThan(html.indexOf('/api/item/list'))
+    expect(listAddAt(html, 'Add endpoint', 'Endpoint')).toBeGreaterThan(html.indexOf('/api/item/list'))
   })
 })
 
@@ -93,7 +93,7 @@ describe('ControllerForm: endpoint — строки общей сетки (TASK 
   const ROW = (name: string, method: string, path: string) => new RegExp(
     `<li class="list-row[^"]*">\\s*<a class="link cell[^"]*"[^>]*>${name}</a>\\s*` +
     `<span class="cell[^"]*"(?: style="[^"]*")?>${method}</span>\\s*<span class="cell[^"]*">${path}</span>\\s*` +
-    `<div class="cell actions[^"]*">(?:(?!</li>)[\\s\\S])*aria-label="Удалить endpoint"`)
+    `<div class="cell actions[^"]*">(?:(?!</li>)[\\s\\S])*aria-label="Delete endpoint"`)
 
   it('имя, метод и путь — отдельные ячейки, корзина в ячейке кнопок, без « · »; сетка из 4 колонок', () => {
     const node = controllerNode(true, 'maker', [ep('e1', 'list', 'Get', '/api/item/list'), ep('e2', 'create', 'Post', '/api/item')])
@@ -110,6 +110,6 @@ describe('ControllerForm: обязательные имя и путь (№21)', 
     const node = controllerNode(true)
     node.data = { ...(node.data as TreeController), path: '' }
     const html = render(ControllerForm, { props: { node } }).body
-    expect(html).toContain('не заполнено')
+    expect(html).toContain('not filled')
   })
 })

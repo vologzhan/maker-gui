@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT } from './dictionary'
   import { saveOrReport } from './actions'
   import { service } from '../api/controller/service'
 
@@ -7,4 +8,4 @@
   }
 </script>
 
-<button onclick={reload}>↻ Перечитать с диска</button>
+<button onclick={reload}>{TEXT.reloadFromDisk}</button>

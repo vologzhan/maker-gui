@@ -41,17 +41,17 @@ describe('SectionPanel: группы с endpoint (TASK 17, 18, 21, 22, FAQ 9)', 
     const html = render(SectionPanel, { props: { node: section } }).body
     expect(html).toContain('/api/item')
     expect(strip(html)).toMatch(/<span class="cell[^"]*"(?: style="[^"]*")?>POST<\/span>\s*<span class="cell[^"]*">\/api\/item\/list<\/span>/)
-    const plus = listAddAt(html, 'Добавить endpoint', 'Endpoint')
+    const plus = listAddAt(html, 'Add endpoint', 'Endpoint')
     expect(plus).toBeGreaterThan(html.indexOf('/api/item/list'))
-    expect(html.indexOf('aria-label="Удалить контроллер"')).toBeGreaterThan(-1)
+    expect(html.indexOf('aria-label="Delete controller"')).toBeGreaterThan(-1)
   })
 })
 
 describe('SectionPanel: заголовок раздела групп контроллеров (TASK 20, FAQ 5, 11)', () => {
   it('заголовок — «Контроллеры», «+ Контроллер» под списком', () => {
     const html = render(SectionPanel, { props: { node: controllersSection() } }).body
-    expect(html).toMatch(/<h2>Контроллеры(?:<!--[^>]*-->)*<\/h2>/)
-    expect(listAddAt(html, 'Добавить контроллер', 'Контроллер')).toBeGreaterThan(html.indexOf('Пока пусто.'))
+    expect(html).toMatch(/<h2>Controllers(?:<!--[^>]*-->)*<\/h2>/)
+    expect(listAddAt(html, 'Add controller', 'Controller')).toBeGreaterThan(html.indexOf('Nothing yet.'))
   })
 })
 
@@ -59,22 +59,22 @@ describe('SectionPanel: список детей, плюсы под списко�
   it('показывает таблицы, корзину в строке, «+ Таблица» и «+ Таблица m2m» под списком', () => {
     const html = render(SectionPanel, { props: { node: entitiesSection() } }).body
     expect(html).toContain('product')
-    expect(html).toContain('aria-label="Удалить таблицу"')
+    expect(html).toContain('aria-label="Delete table"')
     const end = html.lastIndexOf('</ul>')
-    expect(listAddAt(html, 'Добавить таблицу', 'Таблица')).toBeGreaterThan(end)
-    expect(html.slice(end)).toContain('>Таблица many-to-many<')
+    expect(listAddAt(html, 'Add table', 'Table')).toBeGreaterThan(end)
+    expect(html.slice(end)).toContain('>Many-to-many table<')
   })
 
   it('строка таблицы — ячейка имени и ячейка кнопок в сетке из 2 колонок (TASK 4, FAQ 9, 10)', () => {
     const html = strip(render(SectionPanel, { props: { node: entitiesSection() } }).body)
-    expect(html).toMatch(/<ul class="row-grid[^"]*" style="grid-template-columns: repeat\(2, max-content\);?">\s*<li class="list-row[^"]*">\s*<a class="link cell[^"]*"[^>]*>product<\/a>\s*<div class="cell actions[^"]*">(?:(?!<\/li>)[\s\S])*aria-label="Удалить таблицу"/)
+    expect(html).toMatch(/<ul class="row-grid[^"]*" style="grid-template-columns: repeat\(2, max-content\);?">\s*<li class="list-row[^"]*">\s*<a class="link cell[^"]*"[^>]*>product<\/a>\s*<div class="cell actions[^"]*">(?:(?!<\/li>)[\s\S])*aria-label="Delete table"/)
   })
 })
 
 describe('SectionHeader: действия сразу за заголовком, без прижатия вправо (TASK 9, FAQ 5)', () => {
   it('блок действий идёт непосредственно после h2 в общем контейнере заголовка', () => {
     const html = strip(render(SectionPanel, { props: { node: controllersSection() } }).body)
-    expect(html).toMatch(/<div class="section-header[^"]*"><h2>Контроллеры<\/h2>\s*<div class="actions[^"]*">/)
+    expect(html).toMatch(/<div class="section-header[^"]*"><h2>Controllers<\/h2>\s*<div class="actions[^"]*">/)
   })
 })
 
@@ -109,7 +109,7 @@ describe('SectionPanel: одна сетка на странице «Контро
 
 describe('SectionPanel: подписи «Сервис <имя>» над заголовком нет (FAQ 20)', () => {
   it('на странице раздела нет текста «Сервис shop»', () => {
-    expect(strip(render(SectionPanel, { props: { node: entitiesSection() } }).body)).not.toContain('Сервис shop')
-    expect(strip(render(SectionPanel, { props: { node: controllersSection() } }).body)).not.toContain('Сервис shop')
+    expect(strip(render(SectionPanel, { props: { node: entitiesSection() } }).body)).not.toContain('Service shop')
+    expect(strip(render(SectionPanel, { props: { node: controllersSection() } }).body)).not.toContain('Service shop')
   })
 })

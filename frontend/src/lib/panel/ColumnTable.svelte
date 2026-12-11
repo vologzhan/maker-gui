@@ -4,7 +4,7 @@
   import { attribute } from '../../api/controller/attribute'
   import { saveForm, saveOrReport } from '../actions'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
-  import { ENTITY, FIELD, removeLabel } from '../dictionary'
+  import { ENTITY, FIELD, TEXT, removeLabel } from '../dictionary'
   import { columnRemoveDialog } from '../removeDialog'
   import { treeStore } from '../state.svelte'
   import Field from './Field.svelte'
@@ -47,7 +47,7 @@
             disabled={rowInactive(row)}
             onsave={(v) => (columnNameEdit(a, v as string) ? save(a, { name_db: v as string }) : Promise.resolve())}
           />
-          {#if a.error}<span class="error" role="alert">Тип в файле не распознан: {a.error}</span>{/if}
+          {#if a.error}<span class="error" role="alert">{TEXT.typeUnknownInFile(a.error)}</span>{/if}
         </td>
         <td class="type">
           <Field hideLabel label={FIELD.type} kind="select" options={rowTypeOptions(row, treeStore.columnTypes)} optionLabel={rowTypeLabel(row)} value={a.type} missing={a.missing.includes('type')} disabled={typeLocked(row) || rowInactive(row)} onsave={(v) => save(a, { type: v as string })} />
@@ -84,9 +84,9 @@
           <div class="default-cell">
             <Field hideLabel label={FIELD.default} value={a.default} disabled={row.isPk || rowInactive(row)} onsave={(v) => save(a, { default: v as string })} />
             <TextButton
-              text="auto"
-              label="Default auto"
-              title={suggested === '' ? 'У типа нет значения по умолчанию' : `Значение по умолчанию: ${suggested}`}
+              text={TEXT.auto}
+              label={TEXT.defaultAuto}
+              title={suggested === '' ? TEXT.noDefault : TEXT.defaultValue(suggested)}
               disabled={row.isPk || rowInactive(row) || suggested === '' || suggested === a.default}
               onclick={() => save(a, { default: suggested })}
             />
@@ -96,9 +96,9 @@
           {#if row.isPkToggle}
             <TextButton
               tone={a.primary_key ? 'danger' : 'add'}
-              text={a.primary_key ? 'disable' : 'enable'}
-              label={a.primary_key ? 'Выключить PK' : 'Включить PK'}
-              title={a.primary_key ? 'Выключить PK: ключ — две связующие колонки' : 'Включить PK'}
+              text={a.primary_key ? TEXT.disable : TEXT.enable}
+              label={a.primary_key ? TEXT.disablePk : TEXT.enablePk}
+              title={a.primary_key ? TEXT.disablePkTitle : TEXT.enablePk}
               onclick={() => save(a, { primary_key: !a.primary_key })}
             />
           {:else if canRemove(row)}

@@ -21,13 +21,13 @@ function roots(): TreeNode[] {
 describe('HomePanel: главная «Сервисы» (TASK 1; FAQ 2, 3, 4)', () => {
   it('«+ Сервис» внизу списка сервисов', () => {
     const html = render(HomePanel, { props: { services: roots() } }).body
-    expect(listAddAt(html, 'Добавить сервис', 'Сервис')).toBeGreaterThan(html.lastIndexOf('</ul>'))
+    expect(listAddAt(html, 'Add service', 'Service')).toBeGreaterThan(html.lastIndexOf('</ul>'))
   })
 
   it('«↻ Перечитать с диска» под заголовком', () => {
     const html = render(HomePanel, { props: { services: roots() } }).body
     const at = (s: string) => html.indexOf(s)
-    expect(at('↻ Перечитать с диска')).toBeGreaterThan(at('<h2>Сервисы</h2>'))
+    expect(at('↻ Reload from disk')).toBeGreaterThan(at('<h2>Services</h2>'))
   })
 
   it('у каждого сервиса имя и шаблон серым; корзина «Удалить сервис» только у нефиксированного', () => {
@@ -36,11 +36,11 @@ describe('HomePanel: главная «Сервисы» (TASK 1; FAQ 2, 3, 4)', (
     expect(html).toContain('maker-gui')
     expect(html).toContain('>go<')
     expect(html).toContain('>maker<')
-    expect(html.match(/aria-label="Удалить сервис"/g)).toHaveLength(1)
+    expect(html.match(/aria-label="Delete service"/g)).toHaveLength(1)
   })
 
   it('без сервисов — подсказка «Пока пусто.»', () => {
     const html = render(HomePanel, { props: { services: [] } }).body
-    expect(html).toContain('Пока пусто.')
+    expect(html).toContain('Nothing yet.')
   })
 })

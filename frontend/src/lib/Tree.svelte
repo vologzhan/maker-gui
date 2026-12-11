@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT } from './dictionary'
   import { treeStore } from './state.svelte'
   import { navigate, visibleNodes, type NavKey } from './keys'
   import { menuItems, renameNode, deleteNode, runCreate, serviceCreateAction, type MenuItem } from './actions'
@@ -140,7 +141,7 @@
     title={dlg.title}
     text={dlg.text}
     requireName={dlg.requireName}
-    confirmLabel="Удалить"
+    confirmLabel={TEXT.delete}
     onconfirm={commitDelete}
     oncancel={() => (confirm = null)}
   />

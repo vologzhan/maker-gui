@@ -26,18 +26,18 @@ beforeEach(() => {
 describe('Panel: стрелка назад (TASK 2, FAQ 3, 6)', () => {
   it('без выбора — главная «Сервисы», стрелки нет', () => {
     const html = render(Panel).body
-    expect(html).toContain('Сервисы')
+    expect(html).toContain('Services')
     expect(html).not.toContain('← ')
   })
 
   it('таблица: стрелка «← Таблицы»', () => {
     treeStore.selected = find('entity')
-    expect(render(Panel).body).toContain('← Таблицы')
+    expect(render(Panel).body).toContain('← Tables')
   })
 
   it('сервис: стрелка «← Сервисы»', () => {
     treeStore.selected = find('service')
-    expect(render(Panel).body).toContain('← Сервисы')
+    expect(render(Panel).body).toContain('← Services')
   })
 })
 
@@ -46,13 +46,13 @@ describe('Panel: шапка «← назад» с миграцией (стран
     treeStore.roots = buildTree({ ...data, services: [{ ...svc, has_migrations: true, migration: { name: '20260101000000', up: 'x', down: 'y' } }] })
     treeStore.selected = find('entity')
     const html = render(Panel).body.replace(/<!--[\s\S]*?-->/g, '')
-    expect(html).toMatch(/<div class="header[^"]*">\s*<button[^>]*>← Таблицы<\/button>\s*<div class="migration[^"]*">\s*<div class="banner[^"]*">[\s\S]*?Непримененная миграция 20260101000000/)
-    expect(html.indexOf('Непримененная миграция')).toBeLessThan(html.indexOf('>Колонки<'))
+    expect(html).toMatch(/<div class="header[^"]*">\s*<button[^>]*>← Tables<\/button>\s*<div class="migration[^"]*">\s*<div class="banner[^"]*">[\s\S]*?Unapplied migration 20260101000000/)
+    expect(html.indexOf('Unapplied migration')).toBeLessThan(html.indexOf('>Columns<'))
   })
 
   it('без миграции шапка та же — со стрелкой назад', () => {
     treeStore.selected = find('entity')
     const html = render(Panel).body.replace(/<!--[\s\S]*?-->/g, '')
-    expect(html).toMatch(/<div class="header[^"]*">\s*<button[^>]*>← Таблицы<\/button>\s*<\/div>/)
+    expect(html).toMatch(/<div class="header[^"]*">\s*<button[^>]*>← Tables<\/button>\s*<\/div>/)
   })
 })

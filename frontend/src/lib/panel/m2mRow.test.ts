@@ -68,7 +68,7 @@ describe('m2mRow', () => {
   it('PK выключен — чекбокс неактивен с подсказкой; без связки — активен', () => {
     const off = m2mRowState(entity([attr('id', { pk_row: true, primary_key: false }), fk('a', 'x'), fk('b', 'y')], true))
     expect(off.disabled).toBe(true)
-    expect(off.hint).toBe('Сначала включите PK')
+    expect(off.hint).toBe('Enable PK first')
 
     const on = m2mRowState(entity([attr('id', { pk_row: true, primary_key: true }), fk('a', 'x'), fk('b', 'y')], true))
     expect(on.disabled).toBe(false)

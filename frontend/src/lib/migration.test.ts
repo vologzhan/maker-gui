@@ -32,13 +32,13 @@ function find(name: string): TreeNode {
 describe('меню сервиса (FAQ 27)', () => {
   it('содержит «Применить миграции» с op migrate', () => {
     const items = menuItems(find('shop'))
-    expect(items).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Применить миграции', op: 'migrate' })]))
+    expect(items).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Apply migrations', op: 'migrate' })]))
   })
 
   it('у сервиса без миграций (набор maker) пункта нет', () => {
     const node = find('shop')
     const items = menuItems({ ...node, data: { ...shop, has_migrations: false } })
-    expect(items.map((i) => i.label)).not.toContain('Применить миграции')
+    expect(items.map((i) => i.label)).not.toContain('Apply migrations')
   })
 })
 
@@ -60,7 +60,7 @@ describe('applyMigration (FAQ 27)', () => {
   it('из меню: успех — тост', async () => {
     mocks.migrate.mockResolvedValue({})
     await applyMigration(find('shop'), true)
-    expect(toasts.map((t) => t.text)).toEqual(['Миграции сервиса shop применены'])
+    expect(toasts.map((t) => t.text)).toEqual(['Migrations of service shop applied'])
   })
 
   it('из плашки: ошибка только в плашке', async () => {

@@ -7,18 +7,18 @@ function node(kind: TreeNode['kind'], name: string, children: TreeNode[] = []): 
 }
 
 describe('tableTarget: кнопка «Перейти к таблице» (TASK 1, №15)', () => {
-  const section = node('entities', 'Таблицы', [node('entity', 'post'), node('entity', 'tag')])
+  const section = node('entities', 'Tables', [node('entity', 'post'), node('entity', 'tag')])
 
   it('пустое имя — неактивна, причина «Таблица не выбрана»', () => {
-    expect(tableTarget(section, '')).toEqual({ reason: 'Таблица не выбрана' })
+    expect(tableTarget(section, '')).toEqual({ reason: 'Table not selected' })
   })
 
   it('нет такой таблицы в разделе — неактивна, причина «Таблица не найдена»', () => {
-    expect(tableTarget(section, 'ghost')).toEqual({ reason: 'Таблица не найдена' })
-    expect(tableTarget(null, 'post')).toEqual({ reason: 'Таблица не найдена' })
+    expect(tableTarget(section, 'ghost')).toEqual({ reason: 'Table not found' })
+    expect(tableTarget(null, 'post')).toEqual({ reason: 'Table not found' })
   })
 
   it('имя существующей таблицы раздела — переход с подписью «Перейти к таблице»', () => {
-    expect(tableTarget(section, 'post')).toMatchObject({ label: 'Перейти к таблице', go: expect.any(Function) })
+    expect(tableTarget(section, 'post')).toMatchObject({ label: 'Go to table', go: expect.any(Function) })
   })
 })

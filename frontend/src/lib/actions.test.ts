@@ -99,21 +99,21 @@ describe('menuItems', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
     expect(menuItems(section)).toEqual([
-      expect.objectContaining({ label: 'Добавить таблицу', request: { kind: 'entity', anchor: section } }),
-      expect.objectContaining({ label: 'Добавить таблицу many-to-many', op: 'create', request: { kind: 'm2m', anchor: section } }),
+      expect.objectContaining({ label: 'Add table', request: { kind: 'entity', anchor: section } }),
+      expect.objectContaining({ label: 'Add many-to-many table', op: 'create', request: { kind: 'm2m', anchor: section } }),
     ])
   })
 
   it('раздел контроллеров: пункт «Добавить контроллер» (TASK 16, FAQ 8)', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'controllers')
     if (!section) throw new Error('нет раздела контроллеров')
-    expect(menuItems(section)).toEqual([expect.objectContaining({ label: 'Добавить контроллер', request: { kind: 'controller', anchor: section } })])
+    expect(menuItems(section)).toEqual([expect.objectContaining({ label: 'Add controller', request: { kind: 'controller', anchor: section } })])
   })
 
   it('раздел контроллеров: плюс «Добавить контроллер» (TASK 15, FAQ 13)', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'controllers')
     if (!section) throw new Error('нет раздела контроллеров')
-    expect(panelCreate(section)).toEqual(expect.objectContaining({ label: 'Добавить контроллер', request: { kind: 'controller', anchor: section } }))
+    expect(panelCreate(section)).toEqual(expect.objectContaining({ label: 'Add controller', request: { kind: 'controller', anchor: section } }))
   })
 
   it('endpoint — только «Переименовать» и «Удалить» (FAQ 9)', () => {
@@ -143,7 +143,7 @@ describe('panelCreate (правая панель, FAQ 5, 13)', () => {
   it('контроллер — создание endpoint с якорем-контроллером, подпись «Endpoint»', () => {
     const ctl = find(buildTree(data), 'field')
     const create = panelCreate(ctl)
-    expect(create).toEqual(expect.objectContaining({ op: 'create', label: 'Добавить endpoint' }))
+    expect(create).toEqual(expect.objectContaining({ op: 'create', label: 'Add endpoint' }))
     expect(create?.request.kind).toBe('endpoint')
     expect(create?.request).toHaveProperty('anchor', ctl)
   })
@@ -152,7 +152,7 @@ describe('panelCreate (правая панель, FAQ 5, 13)', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
     const create = panelCreate(section)
-    expect(create).toEqual(expect.objectContaining({ label: 'Добавить таблицу' }))
+    expect(create).toEqual(expect.objectContaining({ label: 'Add table' }))
     expect(create?.request.kind).toBe('entity')
     expect(create?.request).toHaveProperty('anchor', section)
   })
@@ -275,12 +275,12 @@ describe('подписи меню сервиса и раздела таблиц 
   it('раздел таблиц: пункт «Добавить таблицу» (FAQ 8)', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
-    expect(menuItems(section)[0]).toEqual(expect.objectContaining({ label: 'Добавить таблицу', request: { kind: 'entity', anchor: section } }))
+    expect(menuItems(section)[0]).toEqual(expect.objectContaining({ label: 'Add table', request: { kind: 'entity', anchor: section } }))
   })
 
   it('контроллер: пункт «Добавить endpoint»', () => {
     const ctl = find(buildTree(data), 'field')
-    expect(menuItems(ctl)).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Добавить endpoint', request: { kind: 'endpoint', anchor: ctl } })]))
+    expect(menuItems(ctl)).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Add endpoint', request: { kind: 'endpoint', anchor: ctl } })]))
   })
 })
 

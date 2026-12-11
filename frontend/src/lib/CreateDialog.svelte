@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FIELD } from './dictionary'
+  import { FIELD, TEXT } from './dictionary'
   import Modal from './Modal.svelte'
   import Select from './ui/Select.svelte'
   import { untrack } from 'svelte'
@@ -34,7 +34,7 @@
 
 {#snippet fields()}
   {#if kind === 'm2m'}
-    <p>Выберите две таблицы: связка получит FK-колонки на них.</p>
+    <p>{TEXT.m2mHint}</p>
   {/if}
   <label>
     {FIELD.name}
@@ -60,17 +60,17 @@
   {/if}
   {#if kind === 'm2m'}
     <label>
-      Первая таблица
-      <Select bind:value={values.links[0]} {options} placeholder="— выберите —" />
+      {TEXT.firstTable}
+      <Select bind:value={values.links[0]} {options} placeholder={TEXT.choose} />
     </label>
     <label>
-      Вторая таблица
-      <Select bind:value={values.links[1]} {options} placeholder="— выберите —" />
+      {TEXT.secondTable}
+      <Select bind:value={values.links[1]} {options} placeholder={TEXT.choose} />
     </label>
   {/if}
 {/snippet}
 
-<Modal title={createTitle(kind)} {error} {ready} confirmLabel="Создать" onconfirm={submit} oncancel={onclose} children={fields} />
+<Modal title={createTitle(kind)} {error} {ready} confirmLabel={TEXT.create} onconfirm={submit} oncancel={onclose} children={fields} />
 
 <style>
   p {

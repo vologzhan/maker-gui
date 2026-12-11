@@ -25,7 +25,7 @@ function nodeOf(kind: TreeNode['kind'], over: Partial<TreeService> = {}): TreeNo
 describe('RemoveNodeButton: общая корзина узла (TASK 13)', () => {
   it('узел таблицы: кнопка «Удалить таблицу»', () => {
     const html = strip(render(RemoveNodeButton, { props: { node: nodeOf('entity') } }).body)
-    expect(html).toContain('aria-label="Удалить таблицу"')
+    expect(html).toContain('aria-label="Delete table"')
   })
 
   it('фиксированный сервис (menu none): кнопки нет', () => {
@@ -35,6 +35,6 @@ describe('RemoveNodeButton: общая корзина узла (TASK 13)', () =>
 
   it('нефиксированный сервис: кнопка «Удалить сервис»', () => {
     const html = strip(render(RemoveNodeButton, { props: { node: nodeOf('service') } }).body)
-    expect(html).toContain('aria-label="Удалить сервис"')
+    expect(html).toContain('aria-label="Delete service"')
   })
 })

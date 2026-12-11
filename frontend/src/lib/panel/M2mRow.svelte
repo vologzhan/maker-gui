@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT } from '../dictionary'
   import type { TreeEntity } from '../../api/response/tree'
   import type { TreeNode } from '../tree'
   import { entity } from '../../api/controller/entity'
@@ -38,14 +39,14 @@
       disabled={row.disabled}
       onchange={(e) => toggle(e.currentTarget.checked)}
     />
-    <span>many-to-many</span>
+    <span>{TEXT.m2m}</span>
   </label>
   {#if row.hint}<span class="hint">{row.hint}</span>{/if}
   {#if row.checked}
     {#each row.selects as select, i (i)}
       <GoToField target={tableTarget(section, select.fkTable)}>
         <Select
-          label={`Связующая колонка ${i + 1}`}
+          label={TEXT.linkColumn(i + 1)}
           missing={select.empty}
           value={select.value ?? ''}
           options={select.options.map((option) => option.id)}

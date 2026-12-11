@@ -1,8 +1,9 @@
+import { TEXT } from '../dictionary'
 import type { EntityUpdate } from '../../api/request/entity'
 import type { TreeAttribute, TreeEntity } from '../../api/response/tree'
 import type { Uuid } from '../../api/types'
 
-export const m2mPkHint = 'Сначала включите PK'
+export const m2mPkHint = TEXT.m2mPkHint
 
 export type LinkValues = [Uuid | null, Uuid | null]
 

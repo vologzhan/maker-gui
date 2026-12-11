@@ -7,7 +7,7 @@
   import { sourceOptions, typeOptions } from '../fieldType'
   import { treeStore } from '../state.svelte'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
-  import { ENTITY, FIELD, removeLabel } from '../dictionary'
+  import { ENTITY, FIELD, TEXT, removeLabel } from '../dictionary'
   import { fieldRemoveDialog } from '../removeDialog'
   import Field from './Field.svelte'
   import { fieldRows, type TablePart } from './fieldRows'
@@ -47,7 +47,7 @@
             missing={f.missing.includes('name')}
             onsave={(name) => save(f, { name })}
           />
-          {#if f.error}<span class="error" role="alert">Тип в коде не распознан: {f.error}</span>{/if}
+          {#if f.error}<span class="error" role="alert">{TEXT.typeUnknownInCode(f.error)}</span>{/if}
         </td>
         <td>
           <Field hideLabel label={FIELD.type} kind="select" options={types} value={f.type} missing={f.missing.includes('type')} onsave={(v) => save(f, { type: v as string })} />

@@ -27,14 +27,14 @@ function endpointNode(service: Partial<TreeService>, ep: Partial<TreeEndpoint> =
 describe('EndpointForm', () => {
   it('пустой путь endpoint не помечен «не заполнено» (FAQ 26)', () => {
     const html = render(EndpointForm, { props: { node: endpointNode({}, { path: '' }) } }).body
-    expect(html).not.toContain('не заполнено')
+    expect(html).not.toContain('not filled')
   })
 
   it('строка маршрута: метод, серый префикс группы и путь endpoint по порядку (TASK 8, 9)', () => {
     const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
     const method = html.indexOf('<select')
     const prefix = html.indexOf('value="/api/item"')
-    const path = html.indexOf('aria-label="Путь"')
+    const path = html.indexOf('aria-label="Path"')
     expect(method).toBeGreaterThan(-1)
     expect(prefix).toBeGreaterThan(method)
     expect(path).toBeGreaterThan(prefix)
@@ -43,12 +43,12 @@ describe('EndpointForm', () => {
 
   it('подпись «Путь» стоит над парой префикс + путь, до префикса; после префикса видимой подписи «Путь» нет', () => {
     const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
-    const prefix = html.indexOf('aria-label="Путь группы"')
-    const title = html.indexOf('>Путь<')
+    const prefix = html.indexOf('aria-label="Group path"')
+    const title = html.indexOf('>Path<')
     expect(title).toBeGreaterThan(-1)
     expect(title).toBeLessThan(prefix)
-    expect(html.indexOf('>Путь<', prefix)).toBe(-1)
-    expect(html).toContain('aria-label="Путь"')
+    expect(html.indexOf('>Path<', prefix)).toBe(-1)
+    expect(html).toContain('aria-label="Path"')
   })
 
   it('строка маршрута — общий стиль строки полей (решение 8)', () => {
@@ -59,8 +59,8 @@ describe('EndpointForm', () => {
   it('подписи «Endpoint» нет, h2 с именем endpoint и корзина «Удалить endpoint» в одной строке (TASK 2, 10, 11, FAQ 4, 20)', () => {
     const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
     expect(html).not.toMatch(/>(?:<!--[^>]*-->)*Endpoint(?:<!--[^>]*-->)*</)
-    expect(html).toMatch(ROW_RE('list', 'Удалить endpoint'))
-    expect(html).not.toMatch(/>Удалить endpoint</)
+    expect(html).toMatch(ROW_RE('list', 'Delete endpoint'))
+    expect(html).not.toMatch(/>Delete endpoint</)
   })
 
   it('у endpoint сервиса maker две таблицы полей: Request и Response', () => {
@@ -89,8 +89,8 @@ describe('EndpointForm', () => {
 describe('EndpointForm: «+ Поле» внизу Request и Response', () => {
   it('плюс «Поле» под каждым списком полей, перед следующим разделом', () => {
     const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
-    const request = listAddAt(html, 'Добавить поле', 'Поле')
-    const response = listAddAt(html.slice(request + 1), 'Добавить поле', 'Поле') + request + 1
+    const request = listAddAt(html, 'Add field', 'Field')
+    const response = listAddAt(html.slice(request + 1), 'Add field', 'Field') + request + 1
     expect(request).toBeGreaterThan(html.indexOf('>Request<'))
     expect(request).toBeLessThan(html.indexOf('>Response<'))
     expect(response).toBeGreaterThan(html.indexOf('>Response<'))

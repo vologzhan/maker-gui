@@ -74,7 +74,7 @@ describe('buildTree', () => {
     const go = roots[0]
     expect(go.name).toBe('shop')
     expect(go.children.map((c) => c.kind)).toEqual(['controllers', 'entities'])
-    expect(go.children.map((c) => c.name)).toEqual(['Контроллеры', 'Таблицы'])
+    expect(go.children.map((c) => c.name)).toEqual(['Controllers', 'Tables'])
   })
 
   it('сервис maker получает только раздел «Контроллеры»', () => {
@@ -109,7 +109,7 @@ describe('buildTree', () => {
   it('под контроллером нет раздела «Типы DTO» (FAQ 4): только endpoint', () => {
     const ctl = byPath(buildTree(data), 'maker-gui', 'controllers', 'field')
     expect(ctl.children.map((c) => c.kind)).toEqual(['endpoint'])
-    expect(flatten(buildTree(data)).some((n) => n.name === 'FieldItem' || n.name === 'Типы DTO')).toBe(false)
+    expect(flatten(buildTree(data)).some((n) => n.name === 'FieldItem' || n.name === 'Dto types')).toBe(false)
   })
 
   it('меню: фиксированный сервис без меню, сервис — меню сервиса, разделы — раздел, элементы — элемент', () => {

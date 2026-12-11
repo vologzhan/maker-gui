@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT } from './dictionary'
   import { dismiss, toasts } from './toasts.svelte'
   import { icons } from './icons'
   import Icon from './Icon.svelte'
@@ -8,7 +9,7 @@
   {#each toasts as toast (toast.id)}
     <div class="toast" role="alert">
       <span>{toast.text}</span>
-      <button aria-label="Закрыть" onclick={() => dismiss(toast.id)}>
+      <button aria-label={TEXT.close} onclick={() => dismiss(toast.id)}>
         <Icon icon={icons.close} size="small" />
       </button>
     </div>

@@ -38,15 +38,15 @@ describe('visibleNodes', () => {
 
   it('показывает детей раскрытых узлов в порядке дерева', () => {
     const roots = buildTree(data)
-    const names = visibleNodes(roots, expandedBy(['svc', 'Контроллеры', 'a'])).map((n) => n.name)
-    expect(names).toEqual(['svc', 'Контроллеры', 'a', 'one', 'b'])
+    const names = visibleNodes(roots, expandedBy(['svc', 'Controllers', 'a'])).map((n) => n.name)
+    expect(names).toEqual(['svc', 'Controllers', 'a', 'one', 'b'])
   })
 })
 
 describe('navigate', () => {
   it('вниз с последнего ребёнка раскрытого узла переходит к следующему соседу родителя', () => {
     const roots = buildTree(data)
-    const isExpanded = expandedBy(['svc', 'Контроллеры', 'a'])
+    const isExpanded = expandedBy(['svc', 'Controllers', 'a'])
     const last = find(roots, 'one')
     const action = navigate(roots, last, 'ArrowDown', isExpanded)
     expect(action).toEqual({ type: 'select', node: find(roots, 'b') })
@@ -61,8 +61,8 @@ describe('navigate', () => {
   it('влево на свёрнутом узле переходит к родителю', () => {
     const roots = buildTree(data)
     const collapsedA = find(roots, 'a')
-    const action = navigate(roots, collapsedA, 'ArrowLeft', expandedBy(['svc', 'Контроллеры']))
-    expect(action).toEqual({ type: 'select', node: find(roots, 'Контроллеры') })
+    const action = navigate(roots, collapsedA, 'ArrowLeft', expandedBy(['svc', 'Controllers']))
+    expect(action).toEqual({ type: 'select', node: find(roots, 'Controllers') })
   })
 
   it('влево на раскрытом узле сворачивает его', () => {

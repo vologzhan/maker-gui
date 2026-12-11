@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import { TEXT } from '../dictionary'
   import ConfirmDialog from '../ConfirmDialog.svelte'
   import RemoveButton from './RemoveButton.svelte'
 
@@ -23,7 +24,7 @@
     title={dialog.title}
     text={dialog.text}
     requireName={dialog.requireName ?? null}
-    confirmLabel="Удалить"
+    confirmLabel={TEXT.delete}
     onconfirm={confirm}
     oncancel={() => (confirming = false)}
   />

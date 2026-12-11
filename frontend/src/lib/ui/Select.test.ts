@@ -8,8 +8,8 @@ function html(props: Record<string, unknown>): string {
 
 describe('Select', () => {
   it('значения нет в вариантах — скрытый недоступный вариант с подсказкой', () => {
-    const body = html({ value: '', placeholder: '— выберите —' })
-    expect(body).toMatch(/<option value="" disabled(="")? hidden(="")?[^>]*>— выберите —</)
+    const body = html({ value: '', placeholder: '— choose —' })
+    expect(body).toMatch(/<option value="" disabled(="")? hidden(="")?[^>]*>— choose —</)
     expect(body.match(/<option/g)).toHaveLength(3)
   })
 
@@ -21,9 +21,9 @@ describe('Select', () => {
   })
 
   it('подпись варианта, aria-label и жёлтая рамка missing', () => {
-    const body = html({ value: 'user', label: 'FK-таблица', missing: true, optionLabel: (o: string) => o.toUpperCase() })
+    const body = html({ value: 'user', label: 'FK table', missing: true, optionLabel: (o: string) => o.toUpperCase() })
     expect(body).toMatch(/<option value="user"[^>]*>USER</)
-    expect(body).toContain('aria-label="FK-таблица"')
+    expect(body).toContain('aria-label="FK table"')
     expect(body).toMatch(/<select[^>]*class="[^"]*\bmissing\b/)
   })
 })

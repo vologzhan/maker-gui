@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT } from './dictionary'
   import { icons } from './icons'
   import Icon from './Icon.svelte'
   import InlineRename from './InlineRename.svelte'
@@ -54,7 +55,7 @@
   }}
 >
   {#if hasChildren}
-    <button class="chevron" class:open={expanded} aria-label={expanded ? 'Свернуть' : 'Раскрыть'} onclick={() => ontoggle(node)}>
+    <button class="chevron" class:open={expanded} aria-label={expanded ? TEXT.collapse : TEXT.expand} onclick={() => ontoggle(node)}>
       <Icon icon={icons.chevron} size="small" />
     </button>
   {:else}
@@ -66,9 +67,9 @@
     <button class="label" onclick={() => onselect(node)}>
       <span class="name" class:draft={node.draft}>{node.name}</span>
       {#if template}<span class="badge">{template}</span>{/if}
-      {#if m2m}<span class="m2m-mark">m2m</span>{/if}
-      {#if node.kind === 'service' && migrationOf(node)}<span class="draft-mark" title="Есть незафиксированная миграция">миграция</span>{/if}
-      {#if node.draft}<span class="draft-mark" title="Черновик: не заполнено {node.missing.join(', ')}">черновик</span>{/if}
+      {#if m2m}<span class="m2m-mark">{TEXT.m2mMark}</span>{/if}
+      {#if node.kind === 'service' && migrationOf(node)}<span class="draft-mark" title={TEXT.migrationTitle}>{TEXT.migration}</span>{/if}
+      {#if node.draft}<span class="draft-mark" title={TEXT.draftTitle(node.missing.join(', '))}>{TEXT.draft}</span>{/if}
     </button>
   {/if}
 </div>

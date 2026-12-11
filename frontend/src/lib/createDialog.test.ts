@@ -57,13 +57,13 @@ describe('готовность окна создания (№4, №16, №18)', 
 
   it('заголовок окна по виду', () => {
     const titles = (['controller', 'endpoint', 'entity', 'm2m', 'service'] as CreateKind[]).map(createTitle)
-    expect(titles).toEqual(['Добавить контроллер', 'Добавить endpoint', 'Добавить таблицу', 'Связь many-to-many', 'Добавить сервис'])
+    expect(titles).toEqual(['Add controller', 'Add endpoint', 'Add table', 'Many-to-many relation', 'Add service'])
   })
 })
 
 describe('linkTableOptions (FAQ 57)', () => {
   it('в выборе — записанные таблицы раздела, без черновиков', () => {
-    const anchor = node('entities', 'Таблицы', [node('entity', 'post'), node('entity', 'tag'), node('entity', 'draft_one', [], true)])
+    const anchor = node('entities', 'Tables', [node('entity', 'post'), node('entity', 'tag'), node('entity', 'draft_one', [], true)])
     expect(linkTableOptions(anchor)).toEqual(['post', 'tag'])
   })
 })

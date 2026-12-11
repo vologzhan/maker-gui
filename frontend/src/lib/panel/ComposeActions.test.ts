@@ -7,7 +7,7 @@ describe('блок контейнеров: строка кнопок (TASK 8, 13
     const html = render(ComposeActions, { props: { busy: false, onup: () => {}, ondown: () => {}, onreload: () => {} } }).body
     const up = html.indexOf('docker compose up -d')
     const down = html.indexOf('docker compose down')
-    const reload = html.indexOf('↻ Обновить')
+    const reload = html.indexOf('↻ Refresh')
     expect(up).toBeGreaterThan(-1)
     expect(down).toBeGreaterThan(up)
     expect(reload).toBeGreaterThan(down)

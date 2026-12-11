@@ -23,28 +23,28 @@ describe('removeDialog', () => {
   it('сервис: требует ввод имени и показывает счётчик (FAQ 8)', () => {
     const dlg = removeDialog(nodeOf('service'), 3)
     expect(dlg.requireName).toBe('maker-gui')
-    expect(dlg.title).toContain('Удалить сервис')
+    expect(dlg.title).toContain('Delete service')
     expect(dlg.text).toContain('3')
   })
 
   it('контроллер: подписи и текст (FAQ 14)', () => {
     const dlg = removeDialog(nodeOf('controller'), 1)
-    expect(dlg.title).toContain('Удалить контроллер')
-    expect(dlg.text).toContain('Контроллер и его endpoint будут удалены.')
+    expect(dlg.title).toContain('Delete controller')
+    expect(dlg.text).toContain('The controller and its endpoints will be deleted.')
     expect(dlg.requireName).toBeNull()
   })
 
   it('endpoint и таблица: свой заголовок, без ввода имени', () => {
-    expect(removeDialog(nodeOf('endpoint'), 0).title).toContain('Удалить endpoint')
-    expect(removeDialog(nodeOf('entity'), 0).title).toContain('Удалить таблицу')
+    expect(removeDialog(nodeOf('endpoint'), 0).title).toContain('Delete endpoint')
+    expect(removeDialog(nodeOf('entity'), 0).title).toContain('Delete table')
     expect(removeDialog(nodeOf('entity'), 0).requireName).toBeNull()
   })
 
   it('колонка, поле и тип DTO: заголовок с именем, у типа — счётчик полей (FAQ 7)', () => {
-    expect(columnRemoveDialog('title').title).toBe('Удалить колонку «title»?')
-    expect(fieldRemoveDialog('query').title).toBe('Удалить поле «query»?')
-    expect(dtoRemoveDialog('tag', 2)).toMatchObject({ title: 'Удалить тип «tag»?', requireName: null })
-    expect(dtoRemoveDialog('tag', 2).text).toContain('полей: 2')
-    expect(dtoRemoveDialog('tag', 0).text).not.toContain('полей')
+    expect(columnRemoveDialog('title').title).toBe('Delete column "title"?')
+    expect(fieldRemoveDialog('query').title).toBe('Delete field "query"?')
+    expect(dtoRemoveDialog('tag', 2)).toMatchObject({ title: 'Delete dto type "tag"?', requireName: null })
+    expect(dtoRemoveDialog('tag', 2).text).toBe('Its fields will be deleted too: 2.')
+    expect(dtoRemoveDialog('tag', 0).text).toBe('The dto type will be deleted.')
   })
 })

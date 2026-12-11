@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { TEXT } from '../dictionary'
   import type { Snippet } from 'svelte'
 
   let { columns, empty = false, children }: { columns: number; empty?: boolean; children: Snippet } = $props()
 </script>
 
 {#if empty}
-  <p class="hint">Пока пусто.</p>
+  <p class="hint">{TEXT.empty}</p>
 {:else}
   <ul class="row-grid" style="grid-template-columns: repeat({columns}, max-content)">
     {@render children()}

@@ -1,3 +1,4 @@
+import { TEXT } from './dictionary'
 import { service } from '../api/controller/service'
 import type { TreeMigration, TreeService } from '../api/response/tree'
 import { notify, notifyError } from './toasts.svelte'
@@ -26,7 +27,7 @@ export async function applyMigration(serviceNode: TreeNode, fromMenu = false): P
     if (fromMenu) notifyError(error)
     return false
   }
-  if (fromMenu) notify(`Миграции сервиса ${serviceNode.name} применены`)
+  if (fromMenu) notify(TEXT.migrationsApplied(serviceNode.name))
   try {
     await treeStore.reload()
   } catch (error) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT } from './dictionary'
   import type { Snippet } from 'svelte'
   import { confirmKey } from './confirmKey'
 
@@ -48,7 +49,7 @@
       <p class="error" role="alert">{error}</p>
     {/if}
     <div class="actions">
-      <button onclick={oncancel}>Отмена</button>
+      <button onclick={oncancel}>{TEXT.cancel}</button>
       <button class={confirmVariant} disabled={!ready} onclick={onconfirm}>{confirmLabel}</button>
     </div>
   </div>

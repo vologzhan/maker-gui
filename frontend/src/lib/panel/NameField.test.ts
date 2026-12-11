@@ -8,7 +8,7 @@ describe('NameField: поле «Имя» с именем по умолчанию
   it('у default_name поле пустое, имя — подсказкой', () => {
     const html = render(NameField, { props: { name: 'item', defaultName: true, onsave } }).body
     expect(html).toContain('placeholder="item"')
-    expect(html).toMatch(/aria-label="Имя"[^>]*value=""|value=""[^>]*aria-label="Имя"/)
+    expect(html).toMatch(/aria-label="Name"[^>]*value=""|value=""[^>]*aria-label="Name"/)
   })
 
   it('у заданного имени — значение, подсказки нет', () => {

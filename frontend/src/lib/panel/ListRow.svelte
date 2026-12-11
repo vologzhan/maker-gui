@@ -35,14 +35,11 @@
   }
 </script>
 
-<!--
-  svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions
-  Клик по всей строке — только мышь (FAQ 9, 18); с клавиатуры строка открывается ссылкой имени, семантика списка li сохраняется.
--->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <li class="list-row" class:removing onclick={onrowclick}>
   <a class="link cell name" class:nested href={hashFromPath(node.path)} draggable="false">{node.name}</a>
   {@render cells?.()}
-  <!-- svelte-ignore a11y_no_static_element_interactions — наведение только подсвечивает строку, действий нет -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="cell actions"
     bind:this={actionsCell}

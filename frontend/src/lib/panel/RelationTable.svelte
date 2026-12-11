@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ENTITY, FIELD } from '../dictionary'
+  import { ENTITY, FIELD, TEXT } from '../dictionary'
   import EditTable from './EditTable.svelte'
   import type { TreeRelation } from '../../api/response/tree'
   import { relation } from '../../api/controller/relation'
@@ -28,10 +28,10 @@
             value={r.name}
             placeholder={r.placeholder}
             missing={r.missing.includes('name')}
-            warning={r.warn ? 'change me' : ''}
+            warning={r.warn ? TEXT.changeMe : ''}
             onsave={(v) => save(r, v as string)}
           />
-          {#if r.missing.includes('name')}<span class="required">не заполнено</span>{/if}
+          {#if r.missing.includes('name')}<span class="required">{TEXT.notFilled}</span>{/if}
         </td>
         <td><Field hideLabel label={FIELD.type} value={r.kind} disabled onsave={noSave} /></td>
         <td>

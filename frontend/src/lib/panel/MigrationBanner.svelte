@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT } from '../dictionary'
   import { applyMigration, migrationOf, serviceNodeOf } from '../migration'
   import { migrationErrors } from '../migrationErrors.svelte'
   import type { TreeNode } from '../tree'
@@ -21,25 +22,25 @@
   <div class="migration">
     <div class="banner">
       {#if migration}
-        <span class="name">Непримененная миграция {migration.name}</span>
-        <button onclick={() => apply(serviceNode)}>Применить</button>
-        <ToggleLink open={shown === 'sql'} showText="Показать SQL" hideText="Скрыть SQL" onclick={() => toggle('sql')} />
+        <span class="name">{TEXT.pendingMigration(migration.name)}</span>
+        <button onclick={() => apply(serviceNode)}>{TEXT.apply}</button>
+        <ToggleLink open={shown === 'sql'} showText={TEXT.showSql} hideText={TEXT.hideSql} onclick={() => toggle('sql')} />
       {:else}
-        <span class="failed">Ошибка миграции</span>
+        <span class="failed">{TEXT.migrationFailed}</span>
       {/if}
       {#if error}
-        <ToggleLink open={shown === 'error'} showText="Показать Error" hideText="Скрыть Error" danger onclick={() => toggle('error')} />
+        <ToggleLink open={shown === 'error'} showText={TEXT.showError} hideText={TEXT.hideError} danger onclick={() => toggle('error')} />
       {/if}
     </div>
     {#if (migration && shown === 'sql') || (error && shown === 'error')}
       <div class="popup">
         {#if migration && shown === 'sql'}
           <div class="sql">
-            <span class="label">UP</span>
+            <span class="label">{TEXT.migrationUp}</span>
             <pre>{migration.up}</pre>
           </div>
           <div class="sql">
-            <span class="label">DOWN</span>
+            <span class="label">{TEXT.migrationDown}</span>
             <pre>{migration.down}</pre>
           </div>
         {/if}

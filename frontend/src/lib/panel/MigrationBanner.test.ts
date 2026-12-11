@@ -25,18 +25,18 @@ function endpointNode(migration: TreeService['migration']): TreeNode {
 describe('MigrationBanner (FAQ 20–21)', () => {
   it('на узле сервиса с миграцией — имя, кнопка «Применить»', () => {
     const html = render(MigrationBanner, { props: { node: endpointNode({ name: '20260101000000', up: 'x', down: 'y' }) } }).body
-    expect(html).toContain('Непримененная миграция 20260101000000')
-    expect(html).toContain('Применить')
+    expect(html).toContain('Unapplied migration 20260101000000')
+    expect(html).toContain('Apply')
   })
 
   it('без миграции и ошибки — ничего не выводит', () => {
     const html = render(MigrationBanner, { props: { node: endpointNode(null) } }).body
-    expect(html).not.toContain('Непримененная миграция')
+    expect(html).not.toContain('Unapplied migration')
   })
 
   it('одна строка; SQL скрыт — всплывающего блока нет', () => {
     const html = render(MigrationBanner, { props: { node: endpointNode({ name: '20260101000000', up: 'x', down: 'y' }) } }).body
-    expect(html).toContain('Показать SQL')
+    expect(html).toContain('Show SQL')
     expect(html).not.toContain('class="popup')
   })
 
@@ -44,8 +44,8 @@ describe('MigrationBanner (FAQ 20–21)', () => {
     migrationErrors.shop = 'boom: relation exists'
     try {
       const html = render(MigrationBanner, { props: { node: endpointNode({ name: '20260101000000', up: 'x', down: 'y' }) } }).body
-      expect(html.indexOf('Показать Error')).toBeGreaterThan(html.indexOf('Показать SQL'))
-      expect(html).toMatch(/<button class="link toggle[^"]*\bdanger\b[^"]*" aria-label="Показать Error"/)
+      expect(html.indexOf('Show error')).toBeGreaterThan(html.indexOf('Show SQL'))
+      expect(html).toMatch(/<button class="link toggle[^"]*\bdanger\b[^"]*" aria-label="Show error"/)
       expect(html).not.toContain('boom: relation exists')
     } finally {
       delete migrationErrors.shop

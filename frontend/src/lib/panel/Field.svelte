@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT } from '../dictionary'
   import { untrack } from 'svelte'
   import { adoptIncoming, autosave, commitPolicy, type FieldKind } from '../autosave'
   import { reportSaveError } from '../actions'
@@ -65,7 +66,7 @@
   {#if !hideLabel}
     <span class="title">
       {label}
-      {#if needsValue}<span class="required">не заполнено</span>{/if}
+      {#if needsValue}<span class="required">{TEXT.notFilled}</span>{/if}
     </span>
   {/if}
   {#if kind === 'checkbox'}
@@ -95,7 +96,7 @@
       }}
     />
   {/if}
-  {#if hideLabel && emptyRequired}<span class="required">не заполнено</span>{/if}
+  {#if hideLabel && emptyRequired}<span class="required">{TEXT.notFilled}</span>{/if}
   {#if error}<span class="error">{error}</span>{/if}
   {#if warning}<span class="warning">{warning}</span>{/if}
 </label>

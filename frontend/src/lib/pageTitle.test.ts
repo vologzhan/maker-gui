@@ -23,7 +23,7 @@ function node(...path: string[]): TreeNode {
 
 describe('pageTitle', () => {
   it('таблица: имя — раздел — сервис', () => {
-    expect(pageTitle(node('catalog', 'entities', 'users'))).toBe('users — Таблицы — catalog')
+    expect(pageTitle(node('catalog', 'entities', 'users'))).toBe('users — Tables — catalog')
   })
 
   it('endpoint: раздел пропущен, т.к. контроллер — прямой родитель', () => {
@@ -31,11 +31,11 @@ describe('pageTitle', () => {
   })
 
   it('контроллер: раздел «Контроллеры» — прямой родитель', () => {
-    expect(pageTitle(node('catalog', 'controllers', 'user'))).toBe('user — Контроллеры — catalog')
+    expect(pageTitle(node('catalog', 'controllers', 'user'))).toBe('user — Controllers — catalog')
   })
 
   it('сервис без выбранного узла — «Сервисы»', () => {
-    expect(pageTitle(null)).toBe('Сервисы')
+    expect(pageTitle(null)).toBe('Services')
   })
 
   it('сам сервис — только его имя', () => {

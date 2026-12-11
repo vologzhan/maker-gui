@@ -11,13 +11,13 @@ function html(target: GoTarget): string {
 
 describe('GoToField', () => {
   it('поле, за ним активная кнопка с подписью цели', () => {
-    const body = html({ label: 'Перейти к таблице', go: () => {} })
+    const body = html({ label: 'Go to table', go: () => {} })
     expect(body.indexOf('<input')).toBeLessThan(body.indexOf('<button'))
-    expect(body).toContain('aria-label="Перейти к таблице"')
+    expect(body).toContain('aria-label="Go to table"')
     expect(body).not.toMatch(/<button[^>]*disabled/)
   })
 
   it('цели нет — кнопка видна, неактивна, подсказка — причина', () => {
-    expect(html({ reason: 'Таблица не выбрана' })).toMatch(/<button[^>]*disabled[^>]*title="Таблица не выбрана"/)
+    expect(html({ reason: 'Table not selected' })).toMatch(/<button[^>]*disabled[^>]*title="Table not selected"/)
   })
 })
