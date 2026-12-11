@@ -1,6 +1,6 @@
 <script lang="ts">
   import { TEXT } from './dictionary'
-  import { icons } from './icons'
+  import { icons, type IconDef } from './icons'
   import Icon from './Icon.svelte'
   import InlineRename from './InlineRename.svelte'
   import type { TreeEntity, TreeService } from '../api/response/tree'
@@ -36,6 +36,15 @@
 
   const template = $derived(node.kind === 'service' ? (node.data as TreeService).template : null)
   const hasChildren = $derived(node.children.length > 0)
+  const KIND_ICON: Partial<Record<TreeNode['kind'], IconDef>> = {
+    services: icons.folder,
+    service: icons.folder,
+    controllers: icons.folder,
+    entities: icons.folder,
+    controller: icons.controller,
+    entity: icons.table,
+  }
+  const kindIcon = $derived(KIND_ICON[node.kind])
   const issue = $derived(treeIssues.of(node.key))
   const m2m = $derived(node.kind === 'entity' && (node.data as TreeEntity | null)?.m2m === true)
 </script>
@@ -67,6 +76,7 @@
     <InlineRename value={node.name} onsubmit={(name) => onrename(node, name)} oncancel={oncancelrename} />
   {:else}
     <button class="label" onclick={() => onselect(node)}>
+      {#if kindIcon}<span class="kind-icon"><Icon icon={kindIcon} /></span>{/if}
       <span class="name" class:draft={node.draft} class:issue-error={issue === 'error'} class:issue-warning={issue === 'warning'}>{node.name}</span>
       {#if template}<span class="badge">{template}</span>{/if}
       {#if m2m}<span class="m2m-mark">{TEXT.m2mMark}</span>{/if}
@@ -96,6 +106,7 @@
     box-sizing: content-box;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     align-self: stretch;
     width: var(--icon-base);
     border: none;
@@ -122,6 +133,10 @@
     color: inherit;
     cursor: pointer;
     text-align: left;
+  }
+  .kind-icon {
+    display: inline-flex;
+    color: var(--muted);
   }
   .issue-error,
   .issue-warning {

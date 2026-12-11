@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import { buildTree, flatten, type TreeNode } from './tree'
 import TreeNodeRow from './TreeNode.svelte'
+import { icons } from './icons'
 
 function controllerNode(): TreeNode {
   const svc = { has_migrations: false, migration: null, id: 'go', name: 'shop', template: 'go',
@@ -52,5 +53,33 @@ describe('TreeNode: метка связки (FAQ 28)', () => {
 
   it('у обычной таблицы метки нет', () => {
     expect(entityRow(false)).not.toContain('m2m')
+  })
+})
+
+describe('TreeNode: значок по типу узла', () => {
+  function rowOf(kind: TreeNode['kind']): string {
+    const svc = { has_migrations: false, migration: null, id: 'go', name: 'shop', template: 'go',
+      has_entities: true, has_controllers: true, has_fields: false, fixed: false,
+      entities: [{ id: 'e', name: 'product', attributes: [], m2m: false, relations: [] }],
+      controllers: [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [
+        { id: 'ep', name: 'get', method: 'GET', path: '/x', full_path: '/api/item/x', draft: false, missing: [], request: [], response: [] },
+      ] }] }
+    const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === kind)
+    if (!node) throw new Error(`нет узла ${kind}`)
+    return render(TreeNodeRow, { props: props({ node }) }).body
+  }
+  const iconPath = (html: string) => html.match(/<span class="kind-icon[^"]*"><svg[^>]*><path d="([^"]+)"/)?.[1] ?? null
+
+  it('папка у Services, сервиса и разделов', () => {
+    for (const kind of ['services', 'service', 'controllers', 'entities'] as const) expect(iconPath(rowOf(kind))).toBe(icons.folder.d)
+  })
+
+  it('«C» у контроллера, «T» у таблицы', () => {
+    expect(iconPath(rowOf('controller'))).toBe(icons.controller.d)
+    expect(iconPath(rowOf('entity'))).toBe(icons.table.d)
+  })
+
+  it('у endpoint значка нет', () => {
+    expect(iconPath(rowOf('endpoint'))).toBeNull()
   })
 })

@@ -3,7 +3,7 @@ export type IconDef = { viewBox: string; d: string }
 export type IconSize = 'small' | 'base' | 'large'
 
 /**
- * trash, plus и goTo (arrow-top-right-on-square) — Heroicons outline 24px, лицензия MIT (https://github.com/tailwindlabs/heroicons).
+ * trash, plus, goTo (arrow-top-right-on-square) и folder — Heroicons outline 24px, лицензия MIT (https://github.com/tailwindlabs/heroicons).
  * Copyright (c) Tailwind Labs, Inc. — MIT.
  */
 export const icons = {
@@ -17,5 +17,17 @@ export const icons = {
   goTo: {
     viewBox: '0 0 24 24',
     d: 'M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25',
+  },
+  folder: {
+    viewBox: '0 0 24 24',
+    d: 'M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z',
+  },
+  controller: {
+    viewBox: '0 0 24 24',
+    d: 'M6 3.75h12A2.25 2.25 0 0 1 20.25 6v12A2.25 2.25 0 0 1 18 20.25H6A2.25 2.25 0 0 1 3.75 18V6A2.25 2.25 0 0 1 6 3.75ZM15.25 8.75a4.5 4.5 0 1 0 0 6.5',
+  },
+  table: {
+    viewBox: '0 0 24 24',
+    d: 'M6 3.75h12A2.25 2.25 0 0 1 20.25 6v12A2.25 2.25 0 0 1 18 20.25H6A2.25 2.25 0 0 1 3.75 18V6A2.25 2.25 0 0 1 6 3.75ZM8.25 8.25h7.5M12 8.25v7.5',
   },
 } as const satisfies Record<string, IconDef>
