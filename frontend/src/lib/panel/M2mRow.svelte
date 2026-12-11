@@ -4,6 +4,7 @@
   import type { TreeNode } from '../tree'
   import { entity } from '../../api/controller/entity'
   import { saveForm } from '../actions'
+  import Checkbox from '../ui/Checkbox.svelte'
   import Select from '../ui/Select.svelte'
   import GoToField from '../ui/GoToField.svelte'
   import { tableTarget } from './goTo'
@@ -32,15 +33,7 @@
 </script>
 
 <div class="m2m-row">
-  <label class="check" title={row.hint}>
-    <input
-      type="checkbox"
-      checked={row.checked}
-      disabled={row.disabled}
-      onchange={(e) => toggle(e.currentTarget.checked)}
-    />
-    <span>{TEXT.m2m}</span>
-  </label>
+  <Checkbox text={TEXT.m2m} title={row.hint} checked={row.checked} disabled={row.disabled} onchange={toggle} />
   {#if row.hint}<span class="hint">{row.hint}</span>{/if}
   {#if row.checked}
     {#each row.selects as select, i (i)}
@@ -65,16 +58,6 @@
     align-items: center;
     gap: 8px;
     margin: 8px 0;
-  }
-  .check {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .check input[type='checkbox'] {
-    width: var(--checkbox-size);
-    height: var(--checkbox-size);
-    margin: 0;
   }
   .hint {
     color: var(--muted);

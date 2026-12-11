@@ -3,6 +3,7 @@
   import { untrack } from 'svelte'
   import { adoptIncoming, autosave, commitPolicy, type FieldKind } from '../autosave'
   import { reportSaveError } from '../actions'
+  import Checkbox from '../ui/Checkbox.svelte'
   import Select from '../ui/Select.svelte'
 
   type Value = string | boolean
@@ -70,13 +71,7 @@
     </span>
   {/if}
   {#if kind === 'checkbox'}
-    <input
-      type="checkbox"
-      aria-label={label}
-      checked={local as boolean}
-      {disabled}
-      onchange={(e) => commit(e.currentTarget.checked, 'change')}
-    />
+    <Checkbox {label} checked={local as boolean} {disabled} onchange={(v) => commit(v, 'change')} />
   {:else if kind === 'select'}
     <Select {label} {options} {optionLabel} {disabled} missing={needsValue} value={local as string} onchange={(v) => commit(v, 'change')} />
   {:else}
@@ -125,11 +120,6 @@
     align-items: center;
     justify-content: center;
     height: var(--control-height);
-  }
-  .checkbox input[type='checkbox'] {
-    width: var(--checkbox-size);
-    height: var(--checkbox-size);
-    margin: 0;
   }
   .missing input[type='text'],
   .warned input[type='text'] {
