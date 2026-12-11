@@ -31,7 +31,6 @@
             warning={r.warn ? TEXT.changeMe : ''}
             onsave={(v) => save(r, v as string)}
           />
-          {#if r.missing.includes('name')}<span class="required">{TEXT.notFilled}</span>{/if}
         </td>
         <td><Field hideLabel label={FIELD.type} value={r.kind} disabled onsave={noSave} /></td>
         <td>
@@ -50,10 +49,5 @@
   td :global(select) {
     width: var(--input-width);
     max-width: var(--input-width);
-  }
-  .required {
-    margin-left: 6px;
-    font-size: var(--font-small);
-    color: var(--warn);
   }
 </style>

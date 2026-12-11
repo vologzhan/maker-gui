@@ -25,6 +25,7 @@
   --label: #4a5263;
   --content-width: 720px;
   --control-height: 26px;
+  --label-gap: 4px;
   --checkbox-size: 16px;
   --icon-small: 12px;
   --icon-base: 16px;
@@ -106,8 +107,3 @@ select {
   padding: 2px 6px;
 }
 
-.field-row {
-  --field-gap: 0px;
-  display: flex;
-  align-items: flex-end;
-}

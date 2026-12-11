@@ -10,6 +10,8 @@
   import { dtoRemoveDialog } from '../removeDialog'
   import { saveForm, saveOrReport } from '../actions'
   import FieldTable from './FieldTable.svelte'
+  import ControlRow from '../ui/ControlRow.svelte'
+  import ControlSlot from '../ui/ControlSlot.svelte'
   import { addField } from './create'
 
   let {
@@ -23,11 +25,13 @@
 </script>
 
 <div class="dto">
-  <div class="head field-row">
-    <NameField name={d.name} defaultName={d.default_name} onsave={(name) => saveForm(() => dto.update({ id: d.id, name }))} />
-    <div class="actions">
-      <RemoveConfirm label={removeLabel('dto')} dialog={dtoRemoveDialog(d.name, d.fields.length)} onremove={() => saveOrReport(() => dto.delete({ id: d.id }))} />
-    </div>
+  <div class="head">
+    <ControlRow gap="large">
+      <NameField name={d.name} defaultName={d.default_name} onsave={(name) => saveForm(() => dto.update({ id: d.id, name }))} />
+      <ControlSlot labeled>
+        <RemoveConfirm label={removeLabel('dto')} dialog={dtoRemoveDialog(d.name, d.fields.length)} onremove={() => saveOrReport(() => dto.delete({ id: d.id }))} />
+      </ControlSlot>
+    </ControlRow>
   </div>
   <FieldTable part="dto" fields={d.fields} {dtoNames} />
   <ListAdd><AddButton {...addProps('field')} onclick={() => addField(d.id, 'dto', '', dtoNames)} /></ListAdd>
@@ -38,14 +42,5 @@
   .dto {
     border-top: 1px solid var(--divider);
     padding: 8px 0 12px;
-  }
-  .head {
-    gap: 12px;
-  }
-  .actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex: none;
   }
 </style>

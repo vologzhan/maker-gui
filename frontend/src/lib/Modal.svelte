@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Message from './ui/Message.svelte'
   import { TEXT } from './dictionary'
   import type { Snippet } from 'svelte'
   import { confirmKey } from './confirmKey'
@@ -46,7 +47,7 @@
     <h3>{title}</h3>
     {@render children?.()}
     {#if error}
-      <p class="error" role="alert">{error}</p>
+      <div class="error"><Message text={error} /></div>
     {/if}
     <div class="actions">
       <button onclick={oncancel}>{TEXT.cancel}</button>
@@ -78,7 +79,6 @@
   }
   .error {
     margin: 0 0 12px;
-    color: var(--danger);
   }
   .actions {
     display: flex;

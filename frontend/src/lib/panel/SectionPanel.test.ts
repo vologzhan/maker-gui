@@ -39,7 +39,7 @@ describe('SectionPanel: контроллеры с редактируемыми e
     const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controllers')
     if (!section) throw new Error('нет раздела контроллеров')
     const html = strip(render(SectionPanel, { props: { node: section } }).body)
-    expect(html).toMatch(/<div class="collapse-head[^"]*"[^>]*>\s*<button class="chevron[^"]*"[^>]*aria-label="Collapse"[\s\S]*?value="item"[\s\S]*?value="\/api\/item"[\s\S]*?aria-label="Go to controller"[\s\S]*?aria-label="Delete controller"/)
+    expect(html).toMatch(/<div class="collapse-head[^"]*"[^>]*>[\s\S]*?<button class="chevron[^"]*"[^>]*aria-label="Collapse"[\s\S]*?value="item"[\s\S]*?value="\/api\/item"[\s\S]*?aria-label="Go to controller"[\s\S]*?aria-label="Delete controller"/)
     const table = html.slice(html.indexOf('<table'), html.indexOf('</table>'))
     expect(table).toMatch(/<th[^>]*>Name<\/th>\s*<th[^>]*>Method<\/th>\s*<th[^>]*>Path<\/th>/)
     expect(table).toMatch(/<tr[^>]*>[\s\S]*value="list"[\s\S]*<option value="POST"[^>]*selected[\s\S]*value="\/api\/item"[\s\S]*value="\/list"[\s\S]*aria-label="Go to endpoint"[\s\S]*aria-label="Delete endpoint"/)
@@ -67,7 +67,7 @@ describe('SectionPanel: список детей, плюсы под списко�
 
   it('строка таблицы — сворачивание, поле имени со значком перехода к таблице и корзина', () => {
     const html = strip(render(SectionPanel, { props: { node: entitiesSection() } }).body)
-    expect(html).toMatch(/<div class="collapse-head[^"]*"[^>]*>\s*<button class="chevron[^"]*"[^>]*aria-label="Collapse"[\s\S]*?value="product"[\s\S]*?aria-label="Go to table"[\s\S]*?aria-label="Delete table"/)
+    expect(html).toMatch(/<div class="collapse-head[^"]*"[^>]*>[\s\S]*?<button class="chevron[^"]*"[^>]*aria-label="Collapse"[\s\S]*?value="product"[\s\S]*?aria-label="Go to table"[\s\S]*?aria-label="Delete table"/)
   })
 })
 

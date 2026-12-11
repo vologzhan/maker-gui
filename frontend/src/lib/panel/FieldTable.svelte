@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Message from '../ui/Message.svelte'
   import EditTable from './EditTable.svelte'
   import NameField from './NameField.svelte'
   import type { TreeField } from '../../api/response/tree'
@@ -47,7 +48,7 @@
             missing={f.missing.includes('name')}
             onsave={(name) => save(f, { name })}
           />
-          {#if f.error}<span class="error" role="alert">{TEXT.typeUnknownInCode(f.error)}</span>{/if}
+          {#if f.error}<Message text={TEXT.typeUnknownInCode(f.error)} />{/if}
         </td>
         <td>
           <Field hideLabel label={FIELD.type} kind="select" options={types} value={f.type} missing={f.missing.includes('type')} onsave={(v) => save(f, { type: v as string })} />
@@ -74,8 +75,4 @@
 
 
 <style>
-  .error {
-    display: block;
-    color: var(--danger);
-  }
 </style>

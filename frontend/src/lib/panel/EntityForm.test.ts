@@ -119,7 +119,7 @@ describe('EntityForm: предупреждение у условного име�
     const relations = html.slice(html.indexOf('>Relations<'))
     expect(relations.match(/<label class="field[^"]*\bwarned\b/g)).toHaveLength(2)
     expect(relations).not.toMatch(/\binvalid\b/)
-    expect(relations.match(/<span class="warning[^"]*">change me<\/span>/g)).toHaveLength(2)
+    expect(relations.match(/<span class="message warn[^"]*">change me<\/span>/g)).toHaveLength(2)
     expect(relations).not.toContain('title="change me"')
   })
 })

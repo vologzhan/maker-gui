@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Message from '../ui/Message.svelte'
   import { ENTITY } from '../dictionary'
   import { service } from '../../api/controller/service'
   import type { ServiceContainers } from '../../api/response/service'
@@ -69,7 +70,7 @@
       <p class="hint">{ENTITY.container.none}</p>
     {/if}
     {#if error}
-      <pre class="error" role="alert">{error}</pre>
+      <Message pre text={error} />
     {/if}
   </div>
 {/if}
@@ -78,12 +79,5 @@
   .compose {
     margin: 8px 0 12px;
     font-size: var(--font-large);
-  }
-  pre {
-    white-space: pre-wrap;
-    font-size: var(--font-small);
-  }
-  .error {
-    color: var(--danger);
   }
 </style>

@@ -5,19 +5,13 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import GoToButton from './GoToButton.svelte'
+  import ControlRow from './ControlRow.svelte'
+  import ControlSlot from './ControlSlot.svelte'
 
   let { target, children }: { target: GoTarget; children: Snippet } = $props()
 </script>
 
-<span class="go-to-field">
+<ControlRow>
   {@render children()}
-  <GoToButton {target} />
-</span>
-
-<style>
-  .go-to-field {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-</style>
+  <ControlSlot><GoToButton {target} /></ControlSlot>
+</ControlRow>

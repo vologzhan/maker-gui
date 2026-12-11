@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Message from '../ui/Message.svelte'
   import EditTable from './EditTable.svelte'
   import type { TreeAttribute } from '../../api/response/tree'
   import { attribute } from '../../api/controller/attribute'
@@ -10,6 +11,8 @@
   import Field from './Field.svelte'
   import TextButton from './TextButton.svelte'
   import GoToField from '../ui/GoToField.svelte'
+  import ControlRow from '../ui/ControlRow.svelte'
+  import ControlSlot from '../ui/ControlSlot.svelte'
   import { tableTarget } from './goTo'
   import type { TreeNode } from '../tree'
   import { typeDefault } from './columnDefault'
@@ -47,7 +50,7 @@
             disabled={rowInactive(row)}
             onsave={(v) => (columnNameEdit(a, v as string) ? save(a, { name_db: v as string }) : Promise.resolve())}
           />
-          {#if a.error}<span class="error" role="alert">{TEXT.typeUnknownInFile(a.error)}</span>{/if}
+          {#if a.error}<Message text={TEXT.typeUnknownInFile(a.error)} />{/if}
         </td>
         <td class="type">
           <Field hideLabel label={FIELD.type} kind="select" options={rowTypeOptions(row, treeStore.columnTypes)} optionLabel={rowTypeLabel(row)} value={a.type} missing={a.missing.includes('type')} disabled={typeLocked(row) || rowInactive(row)} onsave={(v) => save(a, { type: v as string })} />
@@ -81,16 +84,16 @@
           <Field hideLabel label={FIELD.nullable} kind="checkbox" value={a.nullable} disabled={row.isPk || rowInactive(row)} onsave={(v) => save(a, { nullable: v as boolean })} />
         </td>
         <td class="default">
-          <div class="default-cell">
+          <ControlRow>
             <Field hideLabel label={FIELD.default} value={a.default} disabled={row.isPk || rowInactive(row)} onsave={(v) => save(a, { default: v as string })} />
-            <TextButton
+            <ControlSlot><TextButton
               text={TEXT.auto}
               label={TEXT.defaultAuto}
               title={suggested === '' ? TEXT.noDefault : TEXT.defaultValue(suggested)}
               disabled={row.isPk || rowInactive(row) || suggested === '' || suggested === a.default}
               onclick={() => save(a, { default: suggested })}
-            />
-          </div>
+            /></ControlSlot>
+          </ControlRow>
         </td>
         <td class="actions">
           {#if row.isPkToggle}
@@ -123,18 +126,5 @@
   td.default :global(input[type='text']) {
     width: var(--input-width-wide);
     max-width: var(--input-width-wide);
-  }
-  .default-cell {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    width: max-content;
-  }
-  .default-cell > :global(*) {
-    flex: none;
-  }
-  .error {
-    display: block;
-    color: var(--danger);
   }
 </style>

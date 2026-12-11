@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Message from '../ui/Message.svelte'
   import { TEXT } from '../dictionary'
   import { applyMigration, migrationOf, serviceNodeOf } from '../migration'
   import { migrationErrors } from '../migrationErrors.svelte'
@@ -45,7 +46,7 @@
           </div>
         {/if}
         {#if error && shown === 'error'}
-          <pre class="error" role="alert">{error}</pre>
+          <Message pre text={error} />
         {/if}
       </div>
     {/if}
@@ -106,8 +107,5 @@
     white-space: pre-wrap;
     font-size: var(--font-small);
     margin: 2px 0 0;
-  }
-  .error {
-    color: var(--danger);
   }
 </style>

@@ -6,6 +6,7 @@
   import Checkbox from '../ui/Checkbox.svelte'
   import Select from '../ui/Select.svelte'
   import TextInput from '../ui/TextInput.svelte'
+  import Message from '../ui/Message.svelte'
 
   type Value = string | boolean
 
@@ -66,10 +67,7 @@
 
 <label class="field" class:missing={needsValue} class:invalid={error !== null} class:warned={warning !== ''} class:checkbox={kind === 'checkbox'}>
   {#if !hideLabel}
-    <span class="title">
-      {label}
-      {#if needsValue}<span class="required">{TEXT.notFilled}</span>{/if}
-    </span>
+    <span class="title">{label}</span>
   {/if}
   {#if kind === 'checkbox'}
     <Checkbox {label} checked={local as boolean} {disabled} onchange={(v) => commit(v, 'change')} />
@@ -93,9 +91,9 @@
       }}
     />
   {/if}
-  {#if hideLabel && emptyRequired}<span class="required">{TEXT.notFilled}</span>{/if}
-  {#if error}<span class="error">{error}</span>{/if}
-  {#if warning}<span class="warning">{warning}</span>{/if}
+  {#if needsValue}<Message tone="warn" text={TEXT.notFilled} />{/if}
+  {#if error}<Message text={error} />{/if}
+  {#if warning}<Message tone="warn" text={warning} />{/if}
 </label>
 
 <style>
@@ -103,28 +101,16 @@
     align-self: flex-start;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--label-gap);
     margin-bottom: var(--field-gap, 12px);
   }
   .title {
     color: var(--label);
-  }
-  .required {
-    margin-left: 6px;
-    font-size: var(--font-small);
-    color: var(--warn);
   }
   .checkbox {
     flex-direction: row;
     align-items: center;
     justify-content: center;
     height: var(--control-height);
-  }
-  .error {
-    color: var(--danger);
-  }
-  .warning {
-    font-size: var(--font-small);
-    color: var(--warn);
   }
 </style>

@@ -4,6 +4,8 @@
   import Icon from '../Icon.svelte'
   import { icons } from '../icons'
   import { rowClickOpens } from './rowClick'
+  import ControlRow from '../ui/ControlRow.svelte'
+  import ControlSlot from '../ui/ControlSlot.svelte'
 
   let { head, actions, children }: { head: Snippet; actions?: Snippet; children: Snippet } = $props()
 
@@ -24,11 +26,15 @@
 <div class="collapse-row" onclick={onrowclick}>
   <div class="collapse-block">
     <div class="collapse-head" bind:this={headEl}>
-      <button class="chevron" class:open aria-label={open ? TEXT.collapse : TEXT.expand} aria-expanded={open} onclick={() => (open = !open)}>
-        <Icon icon={icons.chevron} size="small" />
-      </button>
-      {@render head()}
-      {#if actions}<span class="head-actions">{@render actions()}</span>{/if}
+      <ControlRow>
+        <ControlSlot>
+          <button class="chevron" class:open aria-label={open ? TEXT.collapse : TEXT.expand} aria-expanded={open} onclick={() => (open = !open)}>
+            <Icon icon={icons.chevron} size="small" />
+          </button>
+        </ControlSlot>
+        {@render head()}
+        {#if actions}<ControlSlot>{@render actions()}</ControlSlot>{/if}
+      </ControlRow>
     </div>
     {#if open}
       <div class="collapse-body">
@@ -50,14 +56,7 @@
     font-size: var(--font-base);
   }
   .collapse-head {
-    display: flex;
-    align-items: center;
-    gap: 4px;
     cursor: pointer;
-    --field-gap: 0;
-  }
-  .head-actions {
-    display: inline-flex;
   }
   .collapse-head :global(input[type='text']) {
     width: var(--input-width);

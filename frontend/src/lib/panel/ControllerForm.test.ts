@@ -70,7 +70,7 @@ describe('ControllerForm: «+ Тип DTO» внизу списка типов', 
 describe('DtoBlock: корзина в строке имени типа, «+ Поле» под полями (решение 5, FAQ 8)', () => {
   it('корзина «Удалить тип» в строке имени, «+ Поле» после таблицы полей', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true) } }).body
-    expect(html).toMatch(/<div class="head field-row[^"]*">(?:(?!<\/div>)[\s\S])*?aria-label="Delete dto type"/)
+    expect(html).toMatch(/<div class="head[^"]*">\s*<div class="control-row[^"]*">[\s\S]*?aria-label="Name"[\s\S]*?aria-label="Delete dto type"/)
     const plus = listAddAt(html, 'Add field', 'Field')
     expect(plus).toBeGreaterThan(html.indexOf('</table>'))
   })

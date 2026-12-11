@@ -7,6 +7,7 @@
   import Field from './Field.svelte'
   import FieldTable from './FieldTable.svelte'
   import PathPair from './PathPair.svelte'
+  import ControlRow from '../ui/ControlRow.svelte'
   import PageHeader from './PageHeader.svelte'
   import SectionHeader from './SectionHeader.svelte'
   import AddButton from '../ui/AddButton.svelte'
@@ -37,7 +38,7 @@
     oninput={path.input}
     onsave={(name) => saveForm(() => endpoint.update(endpointUpdate(d, { name: name as string })))}
   />
-  <div class="field-row route">
+  <ControlRow gap="large">
     <Field
       label={FIELD.method}
       kind="select"
@@ -50,7 +51,7 @@
       <span class="title">{FIELD.path}</span>
       <PathPair prefix={groupPath} value={path.target} onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v })))} />
     </div>
-  </div>
+  </ControlRow>
   {#if withFields}
     <SectionHeader level="h3" heading={FIELD.request} />
     <FieldTable part="request" fields={d.request} {dtoNames} />
@@ -62,13 +63,10 @@
 </div>
 
 <style>
-  .route {
-    column-gap: 12px;
-  }
   .path-pair {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--label-gap);
   }
   .title {
     color: var(--label);
