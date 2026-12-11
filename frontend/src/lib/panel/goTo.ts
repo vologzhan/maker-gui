@@ -3,7 +3,7 @@ import type { GoTarget } from '../ui/GoToField.svelte'
 import { treeStore } from '../state.svelte'
 import type { TreeNode } from '../tree'
 
-function nodeTarget(node: TreeNode, label: string): GoTarget {
+export function nodeTarget(node: TreeNode, label: string): GoTarget {
   return {
     label,
     go: () => {

@@ -82,6 +82,7 @@ body {
 .list-row.removing,
 tr:has(> td .icon-button.danger:hover),
 .dto:has(> .head .icon-button.danger:hover),
+.entity:has(> .entity-head .icon-button.danger:hover),
 .page:has(.page-header .icon-button.danger:hover) {
   background: var(--danger-bg);
 }

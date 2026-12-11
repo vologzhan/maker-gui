@@ -1,25 +1,20 @@
 <script lang="ts">
   import Field from './Field.svelte'
-  import ListAdd from './ListAdd.svelte'
   import type { TreeEntity } from '../../api/response/tree'
   import { entity } from '../../api/controller/entity'
   import { saveForm } from '../actions'
   import type { TreeNode } from '../tree'
-  import ColumnTable from './ColumnTable.svelte'
-  import RelationTable from './RelationTable.svelte'
   import PageHeader from './PageHeader.svelte'
   import M2mRow from './M2mRow.svelte'
+  import EntityColumns from './EntityColumns.svelte'
+  import RelationTable from './RelationTable.svelte'
   import SectionHeader from './SectionHeader.svelte'
-  import AddButton from '../ui/AddButton.svelte'
-  import { ENTITY, FIELD, addProps } from '../dictionary'
-  import { hasColumn, timestampColumns } from './columnRows'
-  import { addColumn, addTimestampColumn } from './create'
+  import { ENTITY, FIELD } from '../dictionary'
   import { entityUpdate } from './requests'
 
   let { node }: { node: TreeNode } = $props()
 
   const data = $derived(node.data as TreeEntity)
-  const tables = $derived((node.parent?.children ?? []).filter((c) => c.kind === 'entity').map((c) => (c.data as TreeEntity).name))
 </script>
 
 <div>
@@ -27,16 +22,7 @@
   <Field label={FIELD.name} value={data.name} required onsave={(name) => saveForm(() => entity.update(entityUpdate(data, { name: name as string })))} />
   <M2mRow data={data} section={node.parent} />
   <SectionHeader level="h3" heading={ENTITY.column.many} />
-  <ColumnTable attributes={data.attributes} {tables} m2m={data.m2m} section={node.parent} />
-  <ListAdd>
-    <AddButton {...addProps('column')} onclick={() => addColumn(node.id)} />
-    {#each timestampColumns.filter((c) => !hasColumn(data.attributes, c.name)) as column (column.name)}
-      <AddButton
-        {...addProps('column', column.name)}
-        onclick={() => addTimestampColumn(node.id, column)}
-      />
-    {/each}
-  </ListAdd>
+  <EntityColumns {node} />
   <SectionHeader level="h3" heading={ENTITY.relation.many} />
   <RelationTable relations={data.relations} section={node.parent} />
 </div>

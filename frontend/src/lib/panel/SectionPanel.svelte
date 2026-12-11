@@ -2,9 +2,9 @@
   import ListAdd from './ListAdd.svelte'
   import { m2mCreateAction, panelCreate } from '../actions'
   import type { TreeNode } from '../tree'
-  import ChildList from './ChildList.svelte'
   import CreateButton from './CreateButton.svelte'
   import GroupList from './GroupList.svelte'
+  import EntityList from './EntityList.svelte'
   import PageHeader from './PageHeader.svelte'
 
   let { node }: { node: TreeNode } = $props()
@@ -18,7 +18,7 @@
   {#if node.kind === 'controllers'}
     <GroupList {node} />
   {:else}
-    <ChildList {node} />
+    <EntityList {node} />
   {/if}
   {#if create || m2m}
     <ListAdd>

@@ -58,16 +58,29 @@ describe('SectionPanel: заголовок раздела групп контр�
 describe('SectionPanel: список детей, плюсы под списком и удаление в строке (FAQ 5, 11)', () => {
   it('показывает таблицы, корзину в строке, «+ Таблица» и «+ Таблица m2m» под списком', () => {
     const html = render(SectionPanel, { props: { node: entitiesSection() } }).body
-    expect(html).toContain('product')
+    expect(html).toContain('value="product"')
     expect(html).toContain('aria-label="Delete table"')
-    const end = html.lastIndexOf('</ul>')
+    const end = html.lastIndexOf('Add column')
     expect(listAddAt(html, 'Add table', 'Table')).toBeGreaterThan(end)
     expect(html.slice(end)).toContain('>Many-to-many table<')
   })
 
-  it('строка таблицы — ячейка имени и ячейка кнопок в сетке из 2 колонок (TASK 4, FAQ 9, 10)', () => {
+  it('строка таблицы — сворачивание, поле имени со значком перехода к таблице и корзина', () => {
     const html = strip(render(SectionPanel, { props: { node: entitiesSection() } }).body)
-    expect(html).toMatch(/<ul class="row-grid[^"]*" style="grid-template-columns: repeat\(2, max-content\);?">\s*<li class="list-row[^"]*">\s*<a class="link cell[^"]*"[^>]*>product<\/a>\s*<div class="cell actions[^"]*">(?:(?!<\/li>)[\s\S])*aria-label="Delete table"/)
+    expect(html).toMatch(/<div class="entity-head[^"]*"[^>]*>\s*<button class="chevron[^"]*"[^>]*aria-label="Collapse"[\s\S]*?value="product"[\s\S]*?aria-label="Go to table"[\s\S]*?aria-label="Delete table"/)
+  })
+})
+
+describe('SectionPanel: блок колонок под каждой таблицей', () => {
+  it('под строкой таблицы — таблица колонок как на странице таблицы, без заголовка «Columns» и без «Relations», раскрыт по умолчанию', () => {
+    const html = strip(render(SectionPanel, { props: { node: entitiesSection() } }).body)
+    const row = html.indexOf('value="product"')
+    expect(row).toBeGreaterThan(-1)
+    expect(html.indexOf('>Name</th>')).toBeGreaterThan(row)
+    expect(html).not.toContain('<h3>Columns</h3>')
+    expect(html).not.toContain('<h3>Relations</h3>')
+    expect(html).toContain('No columns yet.')
+    expect(html).toContain('aria-label="Add column"')
   })
 })
 
