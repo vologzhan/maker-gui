@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
+  import { setIssueNode } from '../issues.svelte'
   import { FIELD } from '../dictionary'
   import Field from './Field.svelte'
   import type { TreeService } from '../../api/response/tree'
@@ -12,6 +14,8 @@
   import RowGrid from './RowGrid.svelte'
 
   let { node }: { node: TreeNode } = $props()
+
+  setIssueNode(untrack(() => node.key))
 
   const data = $derived(node.data as TreeService)
   const fixed = $derived(data.fixed)

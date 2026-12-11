@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LabeledField from './ui/LabeledField.svelte'
   import TextInput from './ui/TextInput.svelte'
   import { TEXT } from './dictionary'
   import Modal from './Modal.svelte'
@@ -26,10 +27,9 @@
 {#snippet content()}
   <p>{text}</p>
   {#if requireName !== null}
-    <label>
-      {TEXT.confirmName(requireName)}
-      <TextInput bind:value={typed} />
-    </label>
+    <LabeledField title={TEXT.confirmName(requireName)}>
+      <TextInput label={TEXT.confirmName(requireName)} bind:value={typed} />
+    </LabeledField>
   {/if}
 {/snippet}
 
@@ -38,11 +38,5 @@
 <style>
   p {
     margin: 0 0 12px;
-  }
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-bottom: 12px;
   }
 </style>

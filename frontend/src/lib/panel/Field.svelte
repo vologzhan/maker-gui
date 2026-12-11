@@ -7,6 +7,7 @@
   import Select from '../ui/Select.svelte'
   import TextInput from '../ui/TextInput.svelte'
   import Message from '../ui/Message.svelte'
+  import { issueNode, liveErrors, newFieldId } from '../issues.svelte'
 
   type Value = string | boolean
 
@@ -56,6 +57,21 @@
   const emptyRequired = $derived(required && (local as unknown) === '')
   const needsValue = $derived(missing || emptyRequired)
 
+  const issueKey = issueNode()
+  const fieldId = newFieldId()
+
+  const hasError = $derived(needsValue || error !== null)
+
+  $effect(() => {
+    if (issueKey === undefined) return
+    const on = hasError
+    untrack(() => liveErrors.set(issueKey, fieldId, on))
+  })
+
+  $effect(() => () => {
+    if (issueKey !== undefined) liveErrors.set(issueKey, fieldId, false)
+  })
+
   async function commit(next: Value, event: 'blur' | 'change') {
     if (commitPolicy(kind) !== event) return
     local = next
@@ -65,7 +81,7 @@
   }
 </script>
 
-<label class="field" class:invalid={needsValue || error !== null} class:warned={warning !== ''} class:checkbox={kind === 'checkbox'}>
+<div class="field" class:invalid={needsValue || error !== null} class:warned={warning !== ''} class:checkbox={kind === 'checkbox'}>
   {#if !hideLabel}
     <span class="title">{label}</span>
   {/if}
@@ -94,7 +110,7 @@
   {#if needsValue}<Message text={TEXT.notFilled} />{/if}
   {#if error}<Message text={error} />{/if}
   {#if warning}<Message warning text={warning} />{/if}
-</label>
+</div>
 
 <style>
   .field {

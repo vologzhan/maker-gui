@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LabeledField from './ui/LabeledField.svelte'
   import TextInput from './ui/TextInput.svelte'
   import { FIELD, TEXT } from './dictionary'
   import Modal from './Modal.svelte'
@@ -37,37 +38,31 @@
   {#if kind === 'm2m'}
     <p>{TEXT.m2mHint}</p>
   {/if}
-  <label>
-    {FIELD.name}
-    <TextInput bind:value={() => values.name, (name) => (values = withName(kind, values, name))} />
-  </label>
+  <LabeledField title={FIELD.name}>
+    <TextInput label={FIELD.name} bind:value={() => values.name, (name) => (values = withName(kind, values, name))} />
+  </LabeledField>
   {#if kind === 'service'}
-    <label>
-      {FIELD.template}
-      <Select bind:value={values.template} options={templates} />
-    </label>
+    <LabeledField title={FIELD.template}>
+      <Select label={FIELD.template} bind:value={values.template} options={templates} />
+    </LabeledField>
   {/if}
   {#if kind === 'endpoint'}
-    <label>
-      {FIELD.method}
-      <Select bind:value={values.method} options={HTTP_METHODS} />
-    </label>
+    <LabeledField title={FIELD.method}>
+      <Select label={FIELD.method} bind:value={values.method} options={HTTP_METHODS} />
+    </LabeledField>
   {/if}
   {#if kind === 'controller' || kind === 'endpoint'}
-    <label>
-      {FIELD.path}
-      <TextInput bind:value={values.path} />
-    </label>
+    <LabeledField title={FIELD.path}>
+      <TextInput label={FIELD.path} bind:value={values.path} />
+    </LabeledField>
   {/if}
   {#if kind === 'm2m'}
-    <label>
-      {TEXT.firstTable}
-      <Select bind:value={values.links[0]} {options} placeholder={TEXT.choose} />
-    </label>
-    <label>
-      {TEXT.secondTable}
-      <Select bind:value={values.links[1]} {options} placeholder={TEXT.choose} />
-    </label>
+    <LabeledField title={TEXT.firstTable}>
+      <Select label={TEXT.firstTable} bind:value={values.links[0]} {options} placeholder={TEXT.choose} />
+    </LabeledField>
+    <LabeledField title={TEXT.secondTable}>
+      <Select label={TEXT.secondTable} bind:value={values.links[1]} {options} placeholder={TEXT.choose} />
+    </LabeledField>
   {/if}
 {/snippet}
 
@@ -76,11 +71,5 @@
 <style>
   p {
     margin: 0 0 12px;
-  }
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-bottom: 12px;
   }
 </style>

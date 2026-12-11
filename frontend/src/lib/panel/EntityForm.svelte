@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
+  import { setIssueNode } from '../issues.svelte'
   import Field from './Field.svelte'
   import type { TreeEntity } from '../../api/response/tree'
   import { entity } from '../../api/controller/entity'
@@ -13,6 +15,8 @@
   import { entityUpdate } from './requests'
 
   let { node }: { node: TreeNode } = $props()
+
+  setIssueNode(untrack(() => node.key))
 
   const data = $derived(node.data as TreeEntity)
 </script>

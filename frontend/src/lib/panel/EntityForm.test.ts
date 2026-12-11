@@ -117,8 +117,8 @@ describe('EntityForm: предупреждение у условного име�
     const html = render(EntityForm, { props: { node: entityWithRelations() } }).body
     expect(html).not.toContain('⚠️')
     const relations = html.slice(html.indexOf('>Relations<'))
-    expect(relations.match(/<label class="field[^"]*\bwarned\b/g)).toHaveLength(2)
-    expect(relations).not.toMatch(/<label class="field[^"]*\bwarned\b[^"]*\binvalid\b|<label class="field[^"]*\binvalid\b[^"]*\bwarned\b/)
+    expect(relations.match(/<div class="field[^"]*\bwarned\b/g)).toHaveLength(2)
+    expect(relations).not.toMatch(/<div class="field[^"]*\bwarned\b[^"]*\binvalid\b|<div class="field[^"]*\binvalid\b[^"]*\bwarned\b/)
     expect(relations.match(/<span class="message[^"]*\bwarning\b[^"]*">change me<\/span>/g)).toHaveLength(2)
     expect(relations).not.toContain('title="change me"')
   })

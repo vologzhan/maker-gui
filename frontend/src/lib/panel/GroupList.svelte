@@ -14,7 +14,7 @@
 </script>
 
 {#each groups as group (group.key)}
-  <CollapseBlock>
+  <CollapseBlock issueKey={group.key}>
     {#snippet head()}<ControllerHead node={group} />{/snippet}
     {#snippet actions()}
       <RowActions goTo={nodeTarget(group, TEXT.goToController)}><RemoveNodeButton node={group} /></RowActions>

@@ -262,6 +262,14 @@ async function expectValue(input, want) {
   if (got !== want) throw new Error(`ожидалось значение ${want}, получено ${got}`)
 }
 
+async function expectNoFocusBesideInput(page, input) {
+  const box = await input.boundingBox()
+  if (!box) throw new Error('поле не видно')
+  await page.mouse.click(box.x + box.width + 40, box.y + box.height / 2)
+  const focused = await input.evaluate((el) => el === document.activeElement)
+  if (focused) throw new Error('щелчок справа от поля поставил в него фокус')
+}
+
 async function shoot(page, base, out, svc, self) {
   const shot = async (/** @type {string} */ file) => {
     await page.screenshot({ path: join(out, `${file}.png`) })
@@ -389,6 +397,7 @@ async function shoot(page, base, out, svc, self) {
   await dlg.getByRole('button', { name: 'Cancel' }).click()
   await open(page, base, [svc, 'entities', 'product'])
   await shot('13-page-entity')
+  await expectNoFocusBesideInput(page, page.getByRole('textbox', { name: 'Name' }).first())
   await hover(page.locator('tr').nth(3).getByRole('button', { name: 'Delete column' }), '13d-hover-remove-column')
   await hover(page.locator('tbody tr').nth(1).locator('td').nth(4), '13e-hover-row-column')
   await page.getByRole('button', { name: 'Show SQL' }).click()

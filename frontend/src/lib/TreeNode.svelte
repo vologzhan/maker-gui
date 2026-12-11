@@ -6,6 +6,7 @@
   import type { TreeEntity, TreeService } from '../api/response/tree'
   import type { TreeNode } from './tree'
   import { migrationOf } from './migration'
+  import { treeIssues } from './issues.svelte'
 
   let {
     node,
@@ -35,6 +36,7 @@
 
   const template = $derived(node.kind === 'service' ? (node.data as TreeService).template : null)
   const hasChildren = $derived(node.children.length > 0)
+  const issue = $derived(treeIssues.of(node.key))
   const m2m = $derived(node.kind === 'entity' && (node.data as TreeEntity | null)?.m2m === true)
 </script>
 
@@ -65,7 +67,7 @@
     <InlineRename value={node.name} onsubmit={(name) => onrename(node, name)} oncancel={oncancelrename} />
   {:else}
     <button class="label" onclick={() => onselect(node)}>
-      <span class="name" class:draft={node.draft}>{node.name}</span>
+      <span class="name" class:draft={node.draft} class:issue-error={issue === 'error'} class:issue-warning={issue === 'warning'}>{node.name}</span>
       {#if template}<span class="badge">{template}</span>{/if}
       {#if m2m}<span class="m2m-mark">{TEXT.m2mMark}</span>{/if}
       {#if node.kind === 'service' && migrationOf(node)}<span class="draft-mark" title={TEXT.migrationTitle}>{TEXT.migration}</span>{/if}
@@ -120,6 +122,19 @@
     color: inherit;
     cursor: pointer;
     text-align: left;
+  }
+  .issue-error,
+  .issue-warning {
+    text-decoration-line: underline;
+    text-decoration-style: wavy;
+    text-decoration-skip-ink: none;
+    text-underline-offset: 3px;
+  }
+  .issue-error {
+    text-decoration-color: var(--danger);
+  }
+  .issue-warning {
+    text-decoration-color: var(--warn);
   }
   .draft {
     font-style: italic;

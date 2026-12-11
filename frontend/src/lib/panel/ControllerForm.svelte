@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
+  import { setIssueNode } from '../issues.svelte'
   import ListAdd from './ListAdd.svelte'
   import type { TreeController } from '../../api/response/tree'
   import { controller } from '../../api/controller/controller'
@@ -18,6 +20,8 @@
   import { follower } from '../follow.svelte'
 
   let { node }: { node: TreeNode } = $props()
+
+  setIssueNode(untrack(() => node.key))
 
   const d = $derived(node.data as TreeController)
   const withFields = $derived(hasFieldsOf(node))

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
+  import { untrack, type Snippet } from 'svelte'
+  import { setIssueNode } from '../issues.svelte'
   import { TEXT } from '../dictionary'
   import Icon from '../Icon.svelte'
   import { icons } from '../icons'
@@ -7,7 +8,9 @@
   import ControlRow from '../ui/ControlRow.svelte'
   import ControlSlot from '../ui/ControlSlot.svelte'
 
-  let { head, actions, children }: { head: Snippet; actions?: Snippet; children: Snippet } = $props()
+  let { issueKey, head, actions, children }: { issueKey: string; head: Snippet; actions?: Snippet; children: Snippet } = $props()
+
+  setIssueNode(untrack(() => issueKey))
 
   let open = $state(true)
   let headEl: HTMLDivElement | undefined = $state()

@@ -17,7 +17,7 @@
 
 {#each node.children as child (child.key)}
   {@const data = child.data as TreeEntity}
-  <CollapseBlock>
+  <CollapseBlock issueKey={child.key}>
     {#snippet head()}
       <span class="name">
         <Field hideLabel label={FIELD.name} value={data.name} required onsave={(name) => saveForm(() => entity.update(entityUpdate(data, { name: name as string })))} />
