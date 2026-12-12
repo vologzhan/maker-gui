@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeAttribute } from '../../api/response/tree'
-import { canRemove, hasColumn, isFkDefaultName, timestampColumnBody, timestampColumns, columnRows, createColumnBody, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLabel, typeLocked, uniqueByKey } from './columnRows'
+import { canRemove, hasColumn, timestampColumnBody, timestampColumns, columnRows, createColumnBody, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLabel, typeLocked, uniqueByKey } from './columnRows'
 
 function column(name: string, type: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
   return { id: name, name_db: name, type, length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
@@ -129,18 +129,5 @@ describe('колонки времени: created_at, updated_at, deleted_at', ()
     const attrs = [column('created_at', 'datetime')]
     expect(hasColumn(attrs, 'created_at')).toBe(true)
     expect(hasColumn(attrs, 'updated_at')).toBe(false)
-  })
-})
-
-describe('isFkDefaultName (Р7): имя FK-колонки, равное <fk_table>_<fk_column>, подсвечено', () => {
-  const fk = (name_db: string) =>
-    ({ ...column('user_id', 'fk', { fk_table: 'user', fk_column: 'id', fk_type: 'int' }), name_db }) as TreeAttribute
-
-  it('равное выведенному имени — подсвечено', () => {
-    expect(isFkDefaultName(fk('user_id'))).toBe(true)
-  })
-
-  it('ручное имя — не подсвечено', () => {
-    expect(isFkDefaultName(fk('author'))).toBe(false)
   })
 })

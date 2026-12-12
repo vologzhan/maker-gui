@@ -92,7 +92,6 @@
       {#if migration || migrationFailed}
         <span class="draft-mark" class:failed={migrationFailed} title={migrationFailed ? TEXT.migrationFailed : TEXT.newMigrationTitle}>{migration ? TEXT.newMigration : TEXT.migrationFailed}</span>
       {/if}
-      {#if node.draft}<span class="draft-mark" title={TEXT.draftTitle(node.errors.map((e) => e.name).join(', '))}>{TEXT.draft}</span>{/if}
     </button>
   {/if}
 </div>

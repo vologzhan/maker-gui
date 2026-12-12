@@ -4,19 +4,6 @@ import Field from './Field.svelte'
 
 const noop = () => Promise.resolve()
 
-describe('Field: предупреждение warning', () => {
-  it('жёлтая рамка (warned, не invalid) и текст под полем, без подсказки при наведении; без warning — нет', () => {
-    const html = render(Field, { props: { label: 'Name', value: '', warning: 'Задайте своё имя', onsave: noop } }).body
-    expect(html).toMatch(/<div class="field[^"]*\bwarned\b/)
-    expect(html).not.toMatch(/\binvalid\b/)
-    expect(html.replace(/<!--[\s\S]*?-->/g, '')).toMatch(/<input[^>]*>\s*<span class="message[^"]*\bwarning\b[^"]*">Задайте своё имя<\/span>/)
-    expect(html).not.toContain('title=')
-    const plain = render(Field, { props: { label: 'Name', value: '', onsave: noop } }).body
-    expect(plain).not.toMatch(/\bwarned\b/)
-    expect(plain).not.toContain('title=')
-  })
-})
-
 describe('Field: ошибка поля из дерева (№4, шаг 7б)', () => {
   it('сообщение ошибки под полем — с подписью и без неё', () => {
     const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '')

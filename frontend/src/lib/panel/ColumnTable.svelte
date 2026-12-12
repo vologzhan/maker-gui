@@ -17,7 +17,7 @@
   import { tableTarget } from './goTo'
   import { errorMessage, type TreeNode } from '../tree'
   import { typeDefault } from './columnDefault'
-  import { canRemove, columnRows, fkNameFollows, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLocked, uniqueByKey, isFkDefaultName } from './columnRows'
+  import { canRemove, columnRows, fkNameFollows, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLocked, uniqueByKey } from './columnRows'
   import { attributeUpdate, type AttributeChange } from './requests'
 
   let {
@@ -55,7 +55,6 @@
             label={FIELD.name}
             value={a.name_db}
             message={fieldMessage(a.errors, 'name_db')}
-            warning={isFkDefaultName(a) ? TEXT.fkDefaultName : ''}
             disabled={rowInactive(row)}
             onsave={(v) => save(a, { name_db: v as string })}
           />

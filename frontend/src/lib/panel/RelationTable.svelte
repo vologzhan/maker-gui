@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FIELD, TEXT, noneLabel } from '../dictionary'
+  import { FIELD, noneLabel } from '../dictionary'
   import { fieldMessage } from '../ui/fieldErrors'
   import EditTable from './EditTable.svelte'
   import type { TreeRelation } from '../../api/response/tree'
@@ -29,7 +29,6 @@
             value={r.name}
             placeholder={r.placeholder}
             message={fieldMessage(r.errors, 'name')}
-            warning={r.warn ? TEXT.changeMe : ''}
             onsave={(v) => save(r, v as string)}
           />
         </td>

@@ -95,7 +95,3 @@ export function createColumnBody(entityId: string, id: string, type: string): At
 export function fkNameFollows(name: string, prevTable: string, prevPk: string): boolean {
   return name === '' || (prevTable !== '' && name === `${prevTable}_${prevPk}`)
 }
-
-export function isFkDefaultName(a: TreeAttribute): boolean {
-  return a.type === 'fk' && a.fk_table !== '' && a.name_db === `${a.fk_table}_${a.fk_column}`
-}

@@ -79,3 +79,11 @@ describe('TreeNode: значок по типу узла', () => {
     expect(iconPath(rowOf('entity'))).toBe(icons.letterT.d)
   })
 })
+
+describe('TreeNode: черновик без подписи draft (FAQ 29.2)', () => {
+  it('у черновика нет подписи draft, имя остаётся курсивом', () => {
+    const html = render(TreeNodeRow, { props: props({ node: { ...controllerNode(), draft: true } }) }).body
+    expect(html).not.toContain('>draft<')
+    expect(html).toMatch(/class="name[^"]*\bdraft\b/)
+  })
+})

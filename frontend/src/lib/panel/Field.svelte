@@ -20,7 +20,6 @@
     optionLabel = (option: string) => option,
     placeholder = '',
     message = '',
-    warning = '',
     disabled = false,
     hideLabel = false,
     oninput,
@@ -33,7 +32,6 @@
     optionLabel?: (option: string) => string
     placeholder?: string
     message?: string
-    warning?: string
     disabled?: boolean
     hideLabel?: boolean
     oninput?: (value: string) => void
@@ -79,7 +77,7 @@
   }
 </script>
 
-<div class="field" class:invalid={needsValue || error !== null} class:warned={warning !== ''} class:checkbox={kind === 'checkbox'}>
+<div class="field" class:invalid={needsValue || error !== null} class:checkbox={kind === 'checkbox'}>
   {#if !hideLabel}
     <span class="title">{label}</span>
   {/if}
@@ -94,7 +92,6 @@
       {placeholder}
       {disabled}
       invalid={needsValue || error !== null}
-      warning={warning !== ''}
       oninput={(v) => {
         local = v
         oninput?.(v)
@@ -107,7 +104,6 @@
   {/if}
   {#if needsValue}<Message text={messageText(message)} />{/if}
   {#if error}<Message text={error} />{/if}
-  {#if warning}<Message warning text={warning} />{/if}
 </div>
 
 <style>
