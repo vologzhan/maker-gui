@@ -38,9 +38,9 @@ type Column struct {
 func unique(c *Column) bool { return c.Unique && !c.Pk }
 
 // Diff — миграция от base к cur: up переводит base в cur, down — обратно.
-// Переименования распознаются по id; пустая разница — пустые строки.
+// Переименования распознаются по id; пустая разница — пустые строки. Таблица или колонка,
+// удалённая и созданная заново с тем же именем (новый id), — другая: сначала DROP, потом создание.
 func Diff(base, cur Schema) (up, down string) {
-	cur = adoptIds(base, cur)
 	pairs, _ := orderPairs(pairTables(base, cur))
 
 	back := make([]tablePair, len(pairs))
@@ -49,57 +49,6 @@ func Diff(base, cur Schema) (up, down string) {
 	}
 
 	return render(pairs, newRefs(base), newRefs(cur)), render(back, newRefs(cur), newRefs(base))
-}
-
-// adoptIds — копия cur, где таблица или колонка, удалённая и созданная заново с тем же
-// именем (новый id), получает прежний id: это та же таблица или колонка, а не DROP и ADD.
-func adoptIds(base, cur Schema) Schema {
-	out := Schema{Tables: make([]Table, len(cur.Tables))}
-	for i, t := range cur.Tables {
-		t.Columns = slices.Clone(t.Columns)
-		if findTable(base, t.Id) == nil {
-			if old := tableByName(base, t.Name); old != nil && findTable(cur, old.Id) == nil {
-				t.Id = old.Id
-			}
-		}
-		out.Tables[i] = t
-	}
-
-	for i := range out.Tables {
-		t := &out.Tables[i]
-		old := findTable(base, t.Id)
-		if old == nil {
-			continue
-		}
-		for j := range t.Columns {
-			c := &t.Columns[j]
-			if findColumn(old, c.Id) != nil {
-				continue
-			}
-			if prev := columnByName(old, c.Name); prev != nil && findColumn(t, prev.Id) == nil {
-				c.Id = prev.Id
-			}
-		}
-	}
-	return out
-}
-
-func tableByName(s Schema, name string) *Table {
-	for i := range s.Tables {
-		if s.Tables[i].Name == name {
-			return &s.Tables[i]
-		}
-	}
-	return nil
-}
-
-func columnByName(t *Table, name string) *Column {
-	for i := range t.Columns {
-		if t.Columns[i].Name == name {
-			return &t.Columns[i]
-		}
-	}
-	return nil
 }
 
 // tablePair — таблица до (old) и после (new); nil — таблицы нет.
@@ -211,22 +160,23 @@ type cuts struct {
 
 // orderPairs — порядок таблиц, при котором ссылки не мешают: новая или переименованная
 // таблица — раньше ссылающихся на неё, удаляемая — позже ссылавшихся на неё. Порядок
-// стабильный; цикл ссылок разрывается у первой таблицы цикла.
+// стабильный; цикл ссылок разрывается у первой таблицы, чьё имя уже свободно.
 func orderPairs(pairs []tablePair) ([]tablePair, cuts) {
 	c := cuts{map[uuid.UUID]bool{}, map[uuid.UUID]bool{}}
+	retaken := retakenNames(pairs)
 	placed := make([]bool, len(pairs))
 	out := make([]tablePair, 0, len(pairs))
 	for len(out) < len(pairs) {
 		next := -1
 		for i := range pairs {
-			if !placed[i] && len(waitsFor(pairs, placed, i)) == 0 {
+			if !placed[i] && len(waitsFor(pairs, placed, retaken, i)) == 0 {
 				next = i
 				break
 			}
 		}
 		if next < 0 {
-			next = slices.Index(placed, false)
-			c.cut(pairs, waitsFor(pairs, placed, next), next)
+			next = nextInCycle(pairs, placed)
+			c.cut(pairs, waitsFor(pairs, placed, retaken, next), next)
 		}
 		placed[next] = true
 		out = append(out, pairs[next])
@@ -235,29 +185,70 @@ func orderPairs(pairs []tablePair) ([]tablePair, cuts) {
 }
 
 // waitsFor — ещё не поставленные таблицы, которые должны идти раньше pairs[i].
-func waitsFor(pairs []tablePair, placed []bool, i int) []int {
+func waitsFor(pairs []tablePair, placed []bool, retaken map[string]bool, i int) []int {
 	var out []int
 	for j := range pairs {
-		if j != i && !placed[j] && before(pairs[j], pairs[i]) {
+		if j != i && !placed[j] && before(pairs[j], pairs[i], retaken) {
 			out = append(out, j)
 		}
 	}
 	return out
 }
 
-// before — q должна идти раньше p: p ставит ссылку на новую или переименованную q, либо p
-// удаляется, а q ссылалась на неё.
-func before(q, p tablePair) bool {
+// nextInCycle — первая не поставленная таблица, чьё имя уже свободно: ссылку можно поставить
+// отдельно, а занятое имя — нет. Обмен именами не разрывается — просто первая.
+func nextInCycle(pairs []tablePair, placed []bool) int {
+	for i := range pairs {
+		if placed[i] {
+			continue
+		}
+		busy := false
+		for j := range pairs {
+			busy = busy || j != i && !placed[j] && freesName(pairs[j], pairs[i])
+		}
+		if !busy {
+			return i
+		}
+	}
+	return slices.Index(placed, false)
+}
+
+// freesName — q удаляется или переименовывается, а её прежнее имя получает p.
+func freesName(q, p tablePair) bool {
+	return q.old != nil && p.new != nil && p.new.Name == q.old.Name && (q.new == nil || q.new.Name != q.old.Name)
+}
+
+// retakenNames — имена удаляемых таблиц, которые получают другие таблицы. Ссылки остающихся
+// таблиц на них снимаются до всех правок и ставятся после (detachedFks).
+func retakenNames(pairs []tablePair) map[string]bool {
+	out := map[string]bool{}
+	for _, q := range pairs {
+		if q.new == nil && slices.ContainsFunc(pairs, func(p tablePair) bool { return freesName(q, p) }) {
+			out[q.old.Name] = true
+		}
+	}
+	return out
+}
+
+// before — q должна идти раньше p: q освобождает имя для p, p ставит ссылку на новую или
+// переименованную q, либо p удаляется, а q ссылалась на неё.
+func before(q, p tablePair, retaken map[string]bool) bool {
+	if freesName(q, p) {
+		return true
+	}
 	if p.new != nil && q.new != nil && (q.old == nil || q.old.Name != q.new.Name) {
 		return slices.ContainsFunc(p.columns, func(c columnPair) bool {
 			if c.new == nil || c.new.FkTable != q.new.Name {
+				return false
+			}
+			if c.old != nil && retaken[c.old.FkTable] {
 				return false
 			}
 			// ссылка была и раньше — на ту же таблицу под прежним именем
 			return c.old == nil || q.old == nil || c.old.FkTable != q.old.Name
 		})
 	}
-	if p.new == nil && q.old != nil {
+	if p.new == nil && q.old != nil && (q.new == nil || !retaken[p.old.Name]) {
 		return referencesTable(q.old, p.old.Name)
 	}
 	return false
@@ -289,7 +280,8 @@ func (c cuts) cut(pairs []tablePair, waits []int, i int) {
 }
 
 // renderer — SQL перехода old → new; detached — колонки (по id), чьи FK ссылаются
-// на пересоздаваемые или удаляемые из оставшейся таблицы колонки: ограничение снимается до
+// на пересоздаваемые или удаляемые из оставшейся таблицы колонки или на удаляемую таблицу, чьё
+// имя получает другая: ограничение снимается до
 // всех правок и ставится после (иначе DROP COLUMN цели падает на зависимом ограничении);
 // cuts — ссылки, разорванные ради порядка таблиц, и ссылки на колонки, добавляемые в
 // существующую таблицу (ставятся после всех правок, Р8).
@@ -480,7 +472,8 @@ func (r *renderer) alterFk(p tablePair, c columnPair) []string {
 }
 
 // detachedFks — колонки с FK на колонку, которую переход пересоздаёт (recreate) или удаляет
-// из оставшейся таблицы (Р8).
+// из оставшейся таблицы (Р8), и колонки оставшихся таблиц с FK на удаляемую таблицу, чьё имя
+// получает другая.
 func detachedFks(pairs []tablePair, oldRefs refs) map[uuid.UUID]bool {
 	gone := map[uuid.UUID]bool{}
 	for _, p := range pairs {
@@ -491,11 +484,15 @@ func detachedFks(pairs []tablePair, oldRefs refs) map[uuid.UUID]bool {
 		}
 	}
 
+	retaken := retakenNames(pairs)
 	detached := map[uuid.UUID]bool{}
 	for _, p := range pairs {
 		for _, c := range p.columns {
 			if c.old == nil || c.old.FkTable == "" {
 				continue
+			}
+			if p.new != nil && retaken[c.old.FkTable] {
+				detached[c.old.Id] = true
 			}
 			if ids, ok := oldRefs[[2]string{c.old.FkTable, c.old.FkColumn}]; ok && gone[ids[1]] {
 				detached[c.old.Id] = true

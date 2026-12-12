@@ -8,13 +8,13 @@ import (
 
 // RecreatedRefs — сколько ссылок на ключ таблицы table пересоздаёт миграция от base к cur вместе
 // с самим ключом (recreate, int ↔ uuid) и есть ли среди них NOT NULL (№15, №24). Ключ не
-// пересоздаётся (в том числе у таблицы этой же миграции) — 0. Новые колонки не считаются.
+// пересоздаётся — 0. Новые колонки не считаются.
 func RecreatedRefs(base, cur Schema, table uuid.UUID) (n int, notNull bool) {
 	i := slices.IndexFunc(cur.Tables, func(t Table) bool { return t.Id == table })
 	if i < 0 {
 		return 0, false
 	}
-	pairs := pairTables(base, adoptIds(base, cur))
+	pairs := pairTables(base, cur)
 	key := recreatedKey(pairs[i])
 	if key == nil {
 		return 0, false
@@ -31,10 +31,11 @@ func RecreatedRefs(base, cur Schema, table uuid.UUID) (n int, notNull bool) {
 	return n, notNull
 }
 
-// recreatedKey — колонка ключа таблицы p после перехода, если переход её пересоздаёт; иначе nil.
+// recreatedKey — колонка ключа таблицы p после перехода, если переход её пересоздаёт (в том числе
+// ключ или таблицу удалили и создали заново); иначе nil.
 func recreatedKey(p tablePair) *Column {
 	for _, c := range p.columns {
-		if c.new != nil && c.new.Pk && recreate(c) {
+		if c.new != nil && c.new.Pk && (recreate(c) || c.old == nil) {
 			return c.new
 		}
 	}

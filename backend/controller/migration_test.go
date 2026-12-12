@@ -1,8 +1,10 @@
 package controller_test
 
 import (
+	"net/http"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -89,4 +91,23 @@ func TestMigrationForgottenOnReload(t *testing.T) {
 	assert.Greater(t, files[2], first[1], "новая миграция позже прежней")
 	second := readFile(t, filepath.Join(dir, "shop/migrations", files[3]))
 	assert.Contains(t, second, "ALTER TABLE product RENAME TO goods")
+}
+
+// Записанную таблицу, на которую ссылаются, удалили (Unlink) и создали заново с тем же именем:
+// в миграции DROP TABLE, затем CREATE TABLE.
+func TestMigrationTableDeletedAndCreatedBack(t *testing.T) {
+	dir := t.TempDir()
+	userPost(t, dir)
+	a := newAPI(t, dir)
+	serviceId := services(a)[0]["id"].(string)
+
+	code, out := deleteWith(a, entityIdNamed(a, "user"), map[string]string{"post.user_id": "unlink"})
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "user"})
+
+	files := migrationFiles(t, dir, "shop")
+	up := readFile(t, filepath.Join(dir, "shop/migrations", files[len(files)-1]))
+	drop, create := strings.Index(up, `DROP TABLE "user"`), strings.Index(up, `CREATE TABLE "user"`)
+	assert.GreaterOrEqual(t, drop, 0, up)
+	assert.Greater(t, create, drop, up)
 }

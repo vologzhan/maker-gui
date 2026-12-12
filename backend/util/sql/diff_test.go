@@ -1,6 +1,8 @@
 package sql
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -351,32 +353,92 @@ func TestDiffCompositePkColumnRecreated(t *testing.T) {
 		"ALTER TABLE t DROP COLUMN b;\nALTER TABLE t ADD COLUMN b integer NOT NULL;\nALTER TABLE t ADD CONSTRAINT t_pkey PRIMARY KEY (a,b);")
 }
 
-// Колонку удалили и добавили заново с тем же именем (новый id) — это та же колонка: разницы нет.
+// Колонку удалили и добавили заново с тем же именем (новый id) — DROP, затем ADD.
 func TestDiffColumnDeletedAndAddedBack(t *testing.T) {
 	col := Column{Id: colId, Name: "deleted_at", Type: "timestamp(0)", Default: "NULL", Nullable: true}
 	back := col
 	back.Id = uuid.MustParse("00000000-0000-0000-0000-000000000099")
-	assertDiff(t, schema(table("user", idColumn(), col)), schema(table("user", idColumn(), back)), "", "")
+	sql := "ALTER TABLE \"user\" DROP COLUMN deleted_at;\nALTER TABLE \"user\" ADD COLUMN deleted_at timestamp(0) DEFAULT NULL;"
+	assertDiff(t, schema(table("user", idColumn(), col)), schema(table("user", idColumn(), back)), sql, sql)
 }
 
-// Добавлена заново с другим типом — правка той же колонки, а не ADD + DROP.
+// Добавлена заново с другим типом — тоже DROP и ADD, откат возвращает прежний тип.
 func TestDiffColumnAddedBackWithOtherType(t *testing.T) {
 	col := Column{Id: colId, Name: "title", Type: "text"}
 	back := Column{Id: uuid.MustParse("00000000-0000-0000-0000-000000000099"), Name: "title", Type: "varchar(50)"}
 	assertDiff(t, schema(table("my_table", col)), schema(table("my_table", back)),
-		"ALTER TABLE my_table ALTER COLUMN title TYPE varchar(50) USING title::varchar(50);",
-		"ALTER TABLE my_table ALTER COLUMN title TYPE text USING title::text;")
+		"ALTER TABLE my_table DROP COLUMN title;\nALTER TABLE my_table ADD COLUMN title varchar(50) NOT NULL;",
+		"ALTER TABLE my_table DROP COLUMN title;\nALTER TABLE my_table ADD COLUMN title text NOT NULL;")
 }
 
-// Таблицу удалили и создали заново с тем же именем — разница только в колонках.
+// Ключ, на который ссылаются, удалили и добавили заново: FK снимается до DROP и ставится после ADD.
+func TestDiffReferencedKeyDeletedAndAddedBack(t *testing.T) {
+	a := author()
+	a.Columns[0].Id = authorBack
+	sql := "ALTER TABLE product DROP CONSTRAINT product_author_id_fkey;\n" +
+		"ALTER TABLE author DROP COLUMN id;\n" +
+		"ALTER TABLE author ADD COLUMN id serial CONSTRAINT author_pkey PRIMARY KEY;\n" +
+		"ALTER TABLE product ADD CONSTRAINT product_author_id_fkey FOREIGN KEY (author_id) REFERENCES author (id);"
+	assertDiff(t, schema(author(), product()), schema(a, product()), sql, sql)
+}
+
+// Таблицу удалили и создали заново с тем же именем (новый id) — DROP, затем CREATE.
 func TestDiffTableDeletedAndCreatedBack(t *testing.T) {
-	col := Column{Id: colId, Name: "title", Type: "text"}
-	back := Table{Id: otherId, Name: "my_table", Columns: []Column{
-		{Id: uuid.MustParse("00000000-0000-0000-0000-000000000098"), Name: "id", Type: "serial", Pk: true},
-	}}
-	assertDiff(t, schema(table("my_table", idColumn(), col)), schema(back),
-		"ALTER TABLE my_table DROP COLUMN title;",
-		"ALTER TABLE my_table ADD COLUMN title text NOT NULL;")
+	back := author()
+	back.Id, back.Columns[0].Id = otherId, otherPk
+	sql := "DROP TABLE author;\n" + createAuthor + ";"
+	assertDiff(t, schema(author()), schema(back), sql, sql)
+}
+
+// На пересозданную таблицу ссылается оставшаяся: FK снимается до DROP и ставится после CREATE.
+func TestDiffReferencedTableDeletedAndCreatedBack(t *testing.T) {
+	back := author()
+	back.Id, back.Columns[0].Id = otherId, otherPk
+	sql := "ALTER TABLE product DROP CONSTRAINT product_author_id_fkey;\n" +
+		"DROP TABLE author;\n" + createAuthor + ";\n" +
+		"ALTER TABLE product ADD CONSTRAINT product_author_id_fkey FOREIGN KEY (author_id) REFERENCES author (id);"
+	assertDiff(t, schema(author(), product()), schema(product(), back), sql, sql)
+}
+
+// Пересозданы обе связанные таблицы: сначала оба DROP, потом оба CREATE.
+func TestDiffLinkedTablesDeletedAndCreatedBack(t *testing.T) {
+	sql := "DROP TABLE product;\nDROP TABLE author;\n" + createAuthor + ";\n" + createProduct + ";"
+	assertDiff(t, schema(author(), product()), schema(recreatedTables(author(), product())...), sql, sql)
+}
+
+// Пересозданы таблицы с циклом ссылок: имена освобождаются до CREATE.
+func TestDiffCycleDeletedAndCreatedBack(t *testing.T) {
+	a := author()
+	a.Columns = append(a.Columns, Column{Id: authorBack, Name: "product_id", Type: "integer", Nullable: true, FkTable: "product", FkColumn: "id"})
+	up, down := Diff(schema(a, product()), schema(recreatedTables(a, product())...))
+	for _, sql := range []string{up, down} {
+		lastDrop := max(strings.Index(sql, "DROP TABLE author"), strings.Index(sql, "DROP TABLE product"))
+		assert.Less(t, lastDrop, strings.Index(sql, "CREATE TABLE"), sql)
+		assert.Equal(t, 2, strings.Count(sql, "DROP TABLE"), sql)
+		assert.Equal(t, 2, strings.Count(sql, "CREATE TABLE"), sql)
+	}
+}
+
+// Имя удалённой таблицы получила другая: DROP, затем RENAME; откат — RENAME, затем CREATE.
+func TestDiffRenameTableIntoDroppedName(t *testing.T) {
+	other := Table{Id: otherId, Name: "writer", Columns: []Column{{Id: otherPk, Name: "id", Type: "serial", Pk: true}}}
+	renamed := other
+	renamed.Name = "author"
+	assertDiff(t, schema(other, author()), schema(renamed),
+		"DROP TABLE author;\nALTER TABLE writer RENAME TO author;\nALTER TABLE author RENAME CONSTRAINT writer_pkey TO author_pkey;",
+		"ALTER TABLE author RENAME TO writer;\nALTER TABLE writer RENAME CONSTRAINT author_pkey TO writer_pkey;\n"+createAuthor+";")
+}
+
+// recreatedTables — те же таблицы с новыми id таблиц и колонок.
+func recreatedTables(tables ...Table) []Table {
+	for i := range tables {
+		tables[i].Id = uuid.New()
+		tables[i].Columns = slices.Clone(tables[i].Columns)
+		for j := range tables[i].Columns {
+			tables[i].Columns[j].Id = uuid.New()
+		}
+	}
+	return tables
 }
 
 // Колонку переименовали, а её прежнее имя заняла новая: сначала RENAME, потом ADD.

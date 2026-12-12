@@ -44,6 +44,15 @@ func TestRecreatedRefs(t *testing.T) {
 
 	n, _ = RecreatedRefs(userProfile("serial", false), userProfile("uuid", false), otherId)
 	assert.Equal(t, 0, n, "ключ таблицы не пересоздаётся")
+
+	cur := userProfile("uuid", false)
+	cur.Tables[0].Columns[0].Id = colId
+	n, _ = RecreatedRefs(userProfile("serial", false), cur, tableId)
+	assert.Equal(t, 1, n, "ключ удалён и добавлен заново с другим типом")
+
+	cur.Tables[0].Id = authorId
+	n, _ = RecreatedRefs(userProfile("serial", false), cur, authorId)
+	assert.Equal(t, 1, n, "таблица удалена и создана заново с другим типом ключа")
 }
 
 // Схема после правки ключа: ключ и ссылки на него с новым именем и типом; исходная не меняется.
