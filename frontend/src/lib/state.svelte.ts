@@ -1,4 +1,6 @@
 import { tree as treeApi } from '../api/controller/tree'
+import type { TreeGet } from '../api/response/tree'
+import { ListOrder } from './listOrder'
 import {
   buildTree,
   flatten,
@@ -40,23 +42,28 @@ export class TreeStore {
   selected = $state.raw<TreeNode | null>(null)
   expanded = $state<Record<string, boolean>>(readExpanded())
 
+  private data: TreeGet | null = null
+  private order = new ListOrder()
   private lastPath: string[] = resolveLegacyPath(pathFromHash(currentHash()))
 
   async reload(): Promise<void> {
     const data = await treeApi.get({})
-    this.roots = buildTree(data)
+    this.data = data
+    this.roots = buildTree(this.order.apply(data))
     this.templates = data.templates
     this.fieldTypes = data.field_types
     this.columnTypes = data.column_types
     const first = this.selected === null
     const prev = { key: this.selected?.key ?? null, path: this.selected?.path ?? resolveLegacyPath(this.lastPath) }
-    this.selected = resolveSelection(this.roots, prev)
+    const found = resolveSelection(this.roots, prev)
+    this.selected = found && found.key !== prev.key ? this.enter(found) : found
     if (!this.selected) return
     this.lastPath = this.selected.path
     if (first) this.reveal(this.selected)
   }
 
-  select(node: TreeNode | null): void {
+  select(target: TreeNode | null): void {
+    const node = target && target.key !== this.selected?.key ? this.enter(target) : target
     this.selected = node
     if (node) this.reveal(node)
     this.lastPath = node?.path ?? []
@@ -74,6 +81,13 @@ export class TreeStore {
   isExpanded(node: TreeNode): boolean {
     const value = this.expanded[JSON.stringify(node.path)]
     return node.kind === 'services' ? value !== false : value === true
+  }
+
+  private enter(node: TreeNode): TreeNode {
+    if (!this.data) return node
+    this.order.forget(node)
+    this.roots = buildTree(this.order.apply(this.data))
+    return flatten(this.roots).find((n) => n.key === node.key) ?? node
   }
 
   private reveal(node: TreeNode): void {

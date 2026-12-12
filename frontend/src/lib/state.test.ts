@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TreeGet, TreeService } from '../api/response/tree'
+import type { TreeController, TreeGet, TreeService } from '../api/response/tree'
 
 const get = vi.hoisted(() => vi.fn())
 vi.mock('../api/controller/tree', () => ({ tree: { get } }))
@@ -154,5 +154,79 @@ describe('TreeStore.toggle', () => {
     store.toggle(svc)
     expect(store.isExpanded(svc)).toBe(true)
     expect(store.isExpanded(section)).toBe(false)
+  })
+})
+
+describe('TreeStore: порядок списков', () => {
+  type Named = [id: string, name: string]
+
+  function tree(controllers: Named[], endpoints: Named[] = []): TreeGet {
+    const s = service('c', 'e')
+    const [base] = s.controllers
+    const [ep] = base.endpoints
+    s.controllers = controllers.map(([id, name]) => ({
+      ...base,
+      id,
+      name,
+      endpoints: endpoints.map(([epId, epName]) => ({ ...ep, id: epId + id, name: epName })),
+      dtos: endpoints.map(([dtoId, dtoName]) => ({ id: dtoId + id, name: dtoName, fields: [], draft: false, errors: [] })),
+    }))
+    return response(s)
+  }
+
+  const section = (store: TreeStore) => store.roots[0].children[0].children[0]
+  const names = (store: TreeStore) => section(store).children.map((c) => c.name)
+
+  async function opened(...data: TreeGet[]): Promise<TreeStore> {
+    const store = new TreeStore()
+    get.mockResolvedValueOnce(data[0])
+    await store.reload()
+    store.select(section(store))
+    for (const next of data.slice(1)) {
+      get.mockResolvedValueOnce(next)
+      await store.reload()
+    }
+    return store
+  }
+
+  const before = tree([['1', 'a'], ['2', 'b']])
+  const renamed = tree([['2', 'b'], ['1', 'z']])
+  const added = tree([['3', 'aa'], ['2', 'b'], ['1', 'z']])
+
+  it('переименованный элемент остаётся на месте, новый — внизу', async () => {
+    expect(names(await opened(before, renamed))).toEqual(['z', 'b'])
+    expect(names(await opened(before, renamed, added))).toEqual(['z', 'b', 'aa'])
+  })
+
+  it('удалённый элемент не сбивает порядок остальных', async () => {
+    const store = await opened(before, added, tree([['3', 'aa'], ['1', 'z']]))
+    expect(names(store)).toEqual(['z', 'aa'])
+  })
+
+  it('выбор той же страницы порядок не меняет, повторный заход — сортирует', async () => {
+    const store = await opened(before, added)
+    store.select(section(store))
+    expect(names(store)).toEqual(['z', 'b', 'aa'])
+
+    store.select(section(store).children[0])
+    expect(names(store)).toEqual(['z', 'b', 'aa'])
+
+    store.select(section(store))
+    expect(names(store)).toEqual(['aa', 'b', 'z'])
+    expect(store.selected).toBe(section(store))
+  })
+
+  it('endpoint и DTO держат место до повторного захода', async () => {
+    const store = await opened(
+      tree([['1', 'a']], [['x', 'a'], ['y', 'b']]),
+      tree([['1', 'a']], [['y', 'b'], ['x', 'z']]),
+    )
+    const lists = () => {
+      const ctl = section(store).children[0]
+      return [ctl.children.map((e) => e.name), (ctl.data as TreeController).dtos.map((d) => d.name)]
+    }
+    expect(lists()).toEqual([['z', 'b'], ['z', 'b']])
+    store.select(section(store).children[0])
+    expect(lists()).toEqual([['b', 'z'], ['b', 'z']])
   })
 })
