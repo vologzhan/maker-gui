@@ -215,3 +215,20 @@ func TestGoServiceBuildsM2mCheckbox(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	goServiceBuild(t, svc)
 }
+
+// Переименование таблицы после перечитывания исходников меняет и имя Go-структуры: сервис собирается.
+func TestGoRenameTableAfterReloadBuilds(t *testing.T) {
+	if testing.Short() {
+		t.Skip("собирает сгенерированный сервис")
+	}
+	dir := t.TempDir()
+	a, _ := userProfile(t, dir)
+
+	code, out := renameWith(a, entityIdNamed(a, "user"), "account", nil)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+
+	src := readFile(t, filepath.Join(dir, "shop/entity/account.go"))
+	assert.Contains(t, src, "type Account struct {")
+	assert.NotContains(t, src, "User")
+	goServiceBuild(t, filepath.Join(dir, "shop"))
+}
