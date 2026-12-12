@@ -53,7 +53,7 @@
     const target = event.target
     const onButton = target instanceof HTMLButtonElement && dialog.contains(target)
     const action = confirmKey(event.key, ready, onButton, event.isComposing, busy, event.repeat)
-    if (event.key === 'Enter' && !onButton) event.preventDefault()
+    if (event.key === 'Enter' && (!onButton || event.repeat)) event.preventDefault()
     if (action === 'confirm') onconfirm()
     else if (action === 'cancel') oncancel()
   }

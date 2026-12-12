@@ -59,8 +59,8 @@
   function start(root: HTMLElement) {
     const typedName = requireName !== null ? root.querySelector<HTMLInputElement>('input:not([type=radio])') : null
     const choice = confirmVariant !== 'danger' ? root.querySelector<HTMLInputElement>('input[type=radio]:checked') : null
-    const cancel = [...root.querySelectorAll('button')].find((b) => b.textContent.trim() === TEXT.cancel)
-    ;(typedName ?? choice ?? cancel)?.focus()
+    const confirm = root.querySelector<HTMLButtonElement>('.actions button:last-child')
+    ;(typedName ?? choice ?? confirm)?.focus()
   }
 </script>
 
