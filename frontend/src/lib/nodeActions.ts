@@ -39,6 +39,7 @@ export function serviceDraftAction(): RunAction {
 }
 
 export function sectionDraftCreates(node: TreeNode): RunAction[] {
+  if (node.kind === 'services') return [serviceDraftAction()]
   if (node.kind === 'controllers') return [draftAdd('controller', () => addDraftController(node.id))]
   if (node.kind === 'entities') return [draftAdd('entity', () => addDraftEntity(node.id))]
   return []

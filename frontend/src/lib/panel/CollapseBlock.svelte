@@ -18,7 +18,7 @@
   function onrowclick(event: MouseEvent) {
     const target = event.target as Element
     const inHeadBand = headEl !== undefined && event.clientY <= headEl.getBoundingClientRect().bottom
-    if (!inHeadBand || target.closest('.collapse-body') !== null) return
+    if (!inHeadBand || target.closest('.collapse-body, .backdrop') !== null) return
     const inControl = target.closest('input, select, button, a') !== null
     if (!rowClickOpens({ inActions: inControl, keyboard: false, selectedText: window.getSelection()?.toString() ?? '' })) return
     open = !open

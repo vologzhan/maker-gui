@@ -7,12 +7,14 @@
     message = '',
     disabled = false,
     hideLabel = false,
+    oninput,
     onsave,
   }: {
     name: string
     message?: string
     disabled?: boolean
     hideLabel?: boolean
+    oninput?: (name: string) => void
     onsave: (name: string) => Promise<unknown>
   } = $props()
 </script>
@@ -23,5 +25,6 @@
   value={name}
   {message}
   {disabled}
+  {oninput}
   onsave={(v) => onsave(v as string)}
 />

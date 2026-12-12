@@ -209,6 +209,10 @@ func (r *Repository) PutService(id uuid.UUID, v models.ServiceValues, how Put) (
 	if err := root.CheckNotFixed(); err != nil {
 		return nil, err
 	}
+	// заглушка: смена шаблона записанного сервиса не реализована, запрос отклоняется целиком
+	if _, written := r.services[id]; written && v.Template != "" && v.Template != root.Name() {
+		return nil, models.FieldErr("template", "template editing not implemented")
+	}
 	v.Template = root.Name()
 
 	return put(r, r.serviceKind(), uuid.Nil, id, v, how)

@@ -1,10 +1,12 @@
 <script lang="ts">
   import ListAdd from './ListAdd.svelte'
-  import { sectionDraftCreates } from '../nodeActions'
+  import { reloadAction, sectionDraftCreates } from '../nodeActions'
   import type { TreeNode } from '../tree'
   import ActionButton from '../ui/ActionButton.svelte'
+  import ActionRow from './ActionRow.svelte'
   import GroupList from './GroupList.svelte'
   import EntityList from './EntityList.svelte'
+  import ServiceList from './ServiceList.svelte'
   import PageHeader from './PageHeader.svelte'
 
   let { node }: { node: TreeNode } = $props()
@@ -14,7 +16,10 @@
 
 <div class="section">
   <PageHeader {node} />
-  {#if node.kind === 'controllers'}
+  {#if node.kind === 'services'}
+    <ActionRow group={{ title: null, items: [reloadAction()] }} />
+    <ServiceList {node} />
+  {:else if node.kind === 'controllers'}
     <GroupList {node} />
   {:else}
     <EntityList {node} />

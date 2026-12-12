@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FIELD, TEXT } from '../dictionary'
+  import { TEXT } from '../dictionary'
   import { fieldMessage } from '../ui/fieldErrors'
   import type { TreeEntity } from '../../api/response/tree'
   import { entity } from '../../api/controller/entity'
@@ -9,7 +9,7 @@
   import CollapseBlock from './CollapseBlock.svelte'
   import EntityColumns from './EntityColumns.svelte'
   import M2mRow from './M2mRow.svelte'
-  import Field from './Field.svelte'
+  import HeadName from './HeadName.svelte'
   import RemoveNodeButton from './RemoveNodeButton.svelte'
   import { nodeTarget } from './goTo'
   import { entityUpdate } from './requests'
@@ -21,9 +21,7 @@
   {@const data = child.data as TreeEntity}
   <CollapseBlock issueKey={child.key}>
     {#snippet head()}
-      <span class="name">
-        <Field hideLabel label={FIELD.name} value={data.name} message={fieldMessage(data.errors, 'name')} onsave={(name) => saveForm(() => entity.update(entityUpdate(data, { name: name as string })))} />
-      </span>
+      <HeadName name={data.name} message={fieldMessage(data.errors, 'name')} onsave={(name) => saveForm(() => entity.update(entityUpdate(data, { name })))} />
     {/snippet}
     {#snippet actions()}
       <RowActions goTo={nodeTarget(child, TEXT.goToTable)}><RemoveNodeButton node={child} /></RowActions>
@@ -34,9 +32,3 @@
 {:else}
   <p class="hint">{TEXT.empty}</p>
 {/each}
-
-<style>
-  .name :global(input[type='text']) {
-    font-weight: 600;
-  }
-</style>

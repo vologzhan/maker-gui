@@ -7,7 +7,7 @@ import ServicePanel from './ServicePanel.svelte'
 const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '')
 
 const ROW_RE = (heading: string, label: string) =>
-  new RegExp(`<div class="section-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
+  new RegExp(`<div class="section-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}</h2>(?:(?!class="title)[\\s\\S])*?aria-label="${label}"`)
 
 function serviceNode(fixed: boolean, over: Partial<TreeService> = {}): TreeNode {
   const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
@@ -34,9 +34,9 @@ describe('ServicePanel: кнопка удаления в строке загол
 })
 
 describe('ServicePanel: шаблон в строке заголовка, разделы столбиком (TASK 6, 7, FAQ 5)', () => {
-  it('шаблон серым в той же строке, сразу после имени сервиса и перед корзиной', () => {
+  it('select шаблона в той же строке, сразу после имени сервиса и перед корзиной', () => {
     const html = strip(render(ServicePanel, { props: { node: serviceNode(false) } }).body)
-    expect(html).toMatch(/<div class="section-header[^"]*"><h2>maker-gui<\/h2>\s*<span class="template[^"]*">maker<\/span>\s*<div class="actions[^"]*">(?:(?!<\/div>)[\s\S])*?aria-label="Delete service"/)
+    expect(html).toMatch(/<div class="section-header[^"]*"><h2>maker-gui<\/h2>\s*<div class="template[^"]*">(?:(?!class="actions)[\s\S])*<select aria-label="Template"(?:(?!class="actions)[\s\S])*<div class="actions[^"]*">(?:(?!<\/div>)[\s\S])*?aria-label="Delete service"/)
     expect(html).not.toContain('<p class="template">')
   })
 
@@ -72,8 +72,8 @@ describe('ServicePanel: ссылки разделов со счётчиками 
     const html = strip(render(ServicePanel, { props: { node } }).body)
     const at = (s: string) => html.indexOf(s)
     expect(at('<h2>maker-gui</h2>')).toBeGreaterThanOrEqual(0)
-    expect(at('<h2>maker-gui</h2>')).toBeLessThan(at('maker</span>'))
-    expect(at('maker</span>')).toBeLessThan(at('class="title'))
+    expect(at('<h2>maker-gui</h2>')).toBeLessThan(at('aria-label="Template"'))
+    expect(at('aria-label="Template"')).toBeLessThan(at('class="title'))
     expect(at('class="title')).toBeLessThan(at('>Controllers<'))
   })
 

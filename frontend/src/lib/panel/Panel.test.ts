@@ -34,7 +34,7 @@ describe('Panel: стрелка назад (TASK 2, FAQ 3, 6)', () => {
   it('выбран корень «Services» — главная со списком сервисов, стрелки нет', () => {
     treeStore.selected = find('services')
     const html = render(Panel).body
-    expect(html).toMatch(/class="home[ "]/)
+    expect(html).toContain('aria-label="Go to service"')
     expect(html).toContain('shop')
     expect(html).not.toContain('← ')
   })

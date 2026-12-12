@@ -92,8 +92,12 @@ function makeNode(
   return node
 }
 
+export function servicesRoot(): TreeNode {
+  return makeNode('services', 'root', ENTITY.service.many, null, 'section', null)
+}
+
 export function buildTree(data: TreeGet): TreeNode[] {
-  const root = makeNode('services', 'root', ENTITY.service.many, null, 'section', null)
+  const root = servicesRoot()
   for (const s of data.services) buildService(s, root)
   return [root]
 }

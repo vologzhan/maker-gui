@@ -23,6 +23,7 @@
     disabled = false,
     hideLabel = false,
     oninput,
+    confirm,
     onsave,
   }: {
     label: string
@@ -35,6 +36,7 @@
     disabled?: boolean
     hideLabel?: boolean
     oninput?: (value: string) => void
+    confirm?: () => Promise<boolean>
     onsave: (value: Value) => Promise<unknown>
   } = $props()
 
@@ -71,6 +73,11 @@
   async function commit(next: Value, event: 'blur' | 'change') {
     if (commitPolicy(kind) !== event) return
     local = next
+    if (confirm && next !== saved && !(await confirm())) {
+      local = saved
+      error = null
+      return
+    }
     const outcome = await autosave(saved, next, onsave, reportSaveError)
     saved = outcome.saved
     error = outcome.error

@@ -122,3 +122,53 @@ describe('SectionPanel: подписи «Сервис <имя>» над заго
     expect(strip(render(SectionPanel, { props: { node: controllersSection() } }).body)).not.toContain('Service shop')
   })
 })
+
+const homeService = (over: Partial<TreeService>): TreeService => ({ draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+  id: 'x', name: 'x', template: 'go', has_entities: false, has_controllers: false, has_fields: false, fixed: false,
+  entities: [], controllers: [], ...over,
+})
+
+function servicesNode(services: TreeService[]): TreeNode {
+  return buildTree({ templates: ['go'], field_types: [], column_types: [], services })[0]
+}
+
+const homeServices = () => [
+  homeService({ id: 'a', name: 'shop', template: 'go', has_entities: true, has_controllers: true }),
+  homeService({ id: 'm', name: 'maker-gui', template: 'maker', fixed: true }),
+]
+
+const home = (services: TreeService[]) => strip(render(SectionPanel, { props: { node: servicesNode(services) } }).body)
+
+describe('SectionPanel: список сервисов', () => {
+  it('«+ Service» под списком', () => {
+    const html = home(homeServices())
+    expect(listAddAt(html, 'Add service', 'Service')).toBeGreaterThan(html.lastIndexOf('collapse-body'))
+  })
+
+  it('«Reload from disk» под заголовком, над списком; на других разделах её нет', () => {
+    expect(home(homeServices())).toMatch(/<h2>Services<\/h2>[\s\S]*<div class="action-row[^"]*">(?:(?!<\/div>)[\s\S])*↻ Reload from disk[\s\S]*<div class="collapse-block/)
+    expect(render(SectionPanel, { props: { node: entitiesSection() } }).body).not.toContain('Reload from disk')
+  })
+
+  it('блок сервиса: поле имени, шаблон, переход, корзина и ссылки разделов', () => {
+    const [shop, maker] = home(homeServices()).split('<div class="collapse-block').slice(1)
+    expect(shop).toMatch(/value="shop"[\s\S]*>go<[\s\S]*aria-label="Go to service"[\s\S]*aria-label="Delete service"[\s\S]*>Controllers<\/a>[\s\S]*>Tables<\/a>/)
+    expect(maker).toMatch(/<input[^>]*value="maker-gui"[^>]*disabled|<input[^>]*disabled[^>]*value="maker-gui"/)
+    expect(maker).toContain('aria-label="Go to service"')
+    expect(maker).not.toContain('Delete service')
+    expect(maker).toContain('Nothing yet.')
+  })
+
+  it('шаблон — select: активен у пустого сервиса, заблокирован у фиксированного и непустого', () => {
+    const select = (services: TreeService[]) => /<select[^>]*>/.exec(home(services))?.[0] ?? ''
+    const ent: TreeEntity = { draft: true, errors: [], id: 'e', name: '', attributes: [], m2m: false, relations: [] }
+    expect(select([homeService({ has_entities: true })])).toContain('aria-label="Template"')
+    expect(select([homeService({ has_entities: true })])).not.toContain('disabled')
+    expect(select([homeService({ fixed: true, template: 'maker' })])).toContain('disabled')
+    expect(select([homeService({ has_entities: true, entities: [ent] })])).toContain('disabled')
+  })
+
+  it('без сервисов — «Nothing yet.»', () => {
+    expect(home([])).toContain('Nothing yet.')
+  })
+})

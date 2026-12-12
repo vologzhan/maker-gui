@@ -62,3 +62,23 @@ func TestFixedServiceIsNotChangeable(t *testing.T) {
 	code, _ = a.do("DELETE", "/api/service/"+sid, nil)
 	assert.Equal(t, http.StatusForbidden, code)
 }
+
+// Смена шаблона записанного сервиса — заглушка: 400 с ошибкой поля template, запрос отклоняется целиком.
+func TestServiceTemplateIsNotChangeable(t *testing.T) {
+	dir := t.TempDir()
+	a := newAPI(t, dir)
+
+	id := uuid.New().String()
+	a.ok("POST", "/api/service", map[string]any{"id": id, "name": "shop", "template": "go"})
+
+	code, out := a.do("PUT", "/api/service/"+id, map[string]any{"name": "store", "template": "other"})
+	assert.Equal(t, http.StatusBadRequest, code)
+	assert.Equal(t, []any{map[string]any{"name": "template", "message": "template editing not implemented"}}, out["errors"])
+	assert.DirExists(t, filepath.Join(dir, "shop"))
+	assert.NoDirExists(t, filepath.Join(dir, "store"))
+	assert.Equal(t, "shop", services(a)[0]["name"])
+	assert.Equal(t, false, services(a)[0]["draft"])
+
+	a.ok("PUT", "/api/service/"+id, map[string]any{"name": "store", "template": "go"})
+	assert.DirExists(t, filepath.Join(dir, "store"))
+}

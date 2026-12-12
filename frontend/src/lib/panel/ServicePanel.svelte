@@ -10,10 +10,11 @@
   import { serviceUpdate } from './requests'
   import type { TreeNode } from '../tree'
   import ComposeBlock from './ComposeBlock.svelte'
-  import ListRow from './ListRow.svelte'
   import MigrationBlock from './MigrationBlock.svelte'
   import PageHeader from './PageHeader.svelte'
-  import RowGrid from './RowGrid.svelte'
+  import SectionLinks from './SectionLinks.svelte'
+  import TemplateField from './TemplateField.svelte'
+  import ControlRow from '../ui/ControlRow.svelte'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -21,12 +22,11 @@
 
   const data = $derived(node.data as TreeService)
   const fixed = $derived(data.fixed)
-  const sections = $derived(node.children.filter((c) => c.kind === 'controllers' || c.kind === 'entities'))
 </script>
 
 <div class="service">
   <PageHeader {node}>
-    {#snippet meta()}<span class="template">{data.template}</span>{/snippet}
+    {#snippet meta()}<div class="template"><ControlRow><TemplateField {node} /></ControlRow></div>{/snippet}
   </PageHeader>
   <Field
     label={FIELD.name}
@@ -35,26 +35,13 @@
     message={fieldMessage(node.errors, 'name')}
     onsave={(name) => saveForm(() => service.update(serviceUpdate(data, { name: name as string })))}
   />
-  <RowGrid columns={3}>
-    {#each sections as section (section.key)}
-      <ListRow node={section}>
-        {#snippet cells()}
-          <span class="cell count">· {section.children.length}</span>
-        {/snippet}
-      </ListRow>
-    {/each}
-  </RowGrid>
+  <SectionLinks service={node} />
   <ComposeBlock {node} />
   <MigrationBlock {node} />
 </div>
 
 <style>
   .template {
-    color: var(--muted);
-    font-size: var(--font-large);
-  }
-  .count {
-    color: var(--muted);
-    font-size: var(--font-base);
+    height: var(--control-height);
   }
 </style>
