@@ -32,21 +32,12 @@ describe('CreateDialog (TASK 3, №4, №16, №18)', () => {
     expect(body).toMatch(disabledCreate)
   })
 
-  it('таблица: только имя', () => {
-    const body = html('entity', node('entities', 'Tables'))
-    expect(body.match(/<input/g)).toHaveLength(1)
+  it('таблица: имя и галочка many-to-many, выборов таблиц нет, пока галочка снята', () => {
+    const body = html('entity', node('entities', 'Tables', [node('entity', 'post')]))
+    expect(body.match(/<input/g)).toHaveLength(2)
+    expect(body).toMatch(/<input type="checkbox"(?![^>]*checked)[^>]*>(<!---->)?\s*<span>many-to-many<\/span>/)
+    expect(body).not.toContain('<select')
     expect(body).not.toContain('Path')
-  })
-
-  it('m2m: имя и два выбора из записанных таблиц раздела', () => {
-    const anchor = node('entities', 'Tables', [node('entity', 'post'), node('entity', 'tag'), node('entity', 'draft_one', [], true)])
-    const body = html('m2m', anchor)
-    expect(body).toContain('aria-label="Many-to-many relation"')
-    expect(body.match(/<input/g)).toHaveLength(1)
-    expect(body.match(/<select/g)).toHaveLength(2)
-    expect(body.match(/<option value="post"/g)).toHaveLength(2)
-    expect(body).not.toContain('draft_one')
-    expect(body).toMatch(disabledCreate)
   })
 })
 

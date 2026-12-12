@@ -104,12 +104,11 @@ describe('menuItems', () => {
     ])
   })
 
-  it('раздел таблиц: пункт «Добавить таблицу many-to-many» создаёт таблицу-связку (FAQ 56)', () => {
+  it('раздел таблиц: только пункт «Добавить таблицу», связка — галочкой в окне создания', () => {
     const section = flatten(buildTree(data)).find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
     expect(menuItems(section)).toEqual([
       expect.objectContaining({ label: 'Add table', request: { kind: 'entity', anchor: section } }),
-      expect.objectContaining({ label: 'Add table many-to-many', op: 'create', request: { kind: 'm2m', anchor: section } }),
     ])
   })
 
@@ -153,12 +152,11 @@ describe('menuItems', () => {
   })
 
 
-  it('таблица — «+ Column» и недостающие служебные колонки, как на странице, затем переименовать и удалить', () => {
+  it('таблица — в меню только переименовать и удалить, без добавления колонок', () => {
     const table = find(buildTree(data), 'product')
     const groups = menuGroups(table)
-    expect(groups[0].items.map((i) => i.text)).toEqual(['Column', 'created_at', 'updated_at', 'deleted_at'])
-    expect(groups[0].items.every((i) => i.op === 'run' && i.page === table)).toBe(true)
-    expect(groups[1].items.map((i) => i.op)).toEqual(['rename', 'delete'])
+    expect(groups).toHaveLength(1)
+    expect(groups[0].items.map((i) => i.op)).toEqual(['rename', 'delete'])
   })
 
   it('сервис с docker-compose.yaml: отдельная группа «Docker» с up, down и обновлением', () => {
@@ -223,11 +221,6 @@ describe('окно создания (TASK 3, №5, №7)', () => {
     expect(mocks.ctlCreate).not.toHaveBeenCalled()
   })
 
-  it('«many-to-many» открывает окно связки и ничего не создаёт', async () => {
-    await runCreate(sectionCreates(section('entities'))[1])
-    expect(createDialog.request?.kind).toBe('m2m')
-    expect(mocks.entCreate).not.toHaveBeenCalled()
-  })
 
   it('«Создать» endpoint: один запрос с введёнными полями, окно закрыто, выбран созданный endpoint', async () => {
     const ctl = find(treeStore.roots, 'field')
@@ -273,7 +266,7 @@ describe('окно создания (TASK 3, №5, №7)', () => {
   })
 
   it('связка m2m — одним запросом с именем и двумя таблицами', async () => {
-    await submitCreate({ kind: 'm2m', anchor: section('entities') }, values({ name: 'pp', links: ['product', 'product'] }))
+    await submitCreate({ kind: 'entity', anchor: section('entities') }, values({ name: 'pp', m2m: true, links: ['product', 'product'] }))
     expect(mocks.entCreate).toHaveBeenCalledWith(expect.objectContaining({ service_id: 'go', name: 'pp', link_tables: ['product', 'product'] }))
   })
 
@@ -321,10 +314,10 @@ describe('подписи меню сервиса и раздела таблиц 
 })
 
 describe('создание связки (FAQ 28)', () => {
-  it('«many-to-many» в разделе таблиц — пункт создания связки (m2m: true)', () => {
+  it('в разделе таблиц нет отдельного пункта связки', () => {
     const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [{ has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [], entities: [] } as unknown as TreeService] }))
       .find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
-    expect(sectionCreates(section)[1]).toMatchObject({ op: 'create', request: { kind: 'm2m', anchor: section } })
+    expect(sectionCreates(section)).toEqual([expect.objectContaining({ request: { kind: 'entity', anchor: section } })])
   })
 })

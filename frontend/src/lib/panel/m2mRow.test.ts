@@ -40,7 +40,13 @@ describe('m2mRow', () => {
     expect(state.selects[1].value).toBeNull()
     expect(state.selects[1].empty).toBe(true)
 
-    expect(pickLinkColumn(tbl, 1, 'c')).toEqual({ id: 'link', name: 'post_tag', m2m: true, link_columns: ['a', 'c'] })
+    expect(pickLinkColumn(tbl, 1, 'c')).toEqual({ id: 'link', name: 'x_z', m2m: true, link_columns: ['a', 'c'] })
+  })
+
+  it('смена пары: имя по умолчанию следует за таблицами, ручное имя сохраняется', () => {
+    const named = (name: string) => ({ ...entity([link('a', 'post'), link('b', 'tag'), fk('c', 'user')], true), name })
+    expect(pickLinkColumn(named('post_tag'), 1, 'c')?.name).toBe('post_user')
+    expect(pickLinkColumn(named('custom'), 1, 'c')?.name).toBe('custom')
   })
 
   it('снять и включить при трёх FK — оба select пусты', () => {

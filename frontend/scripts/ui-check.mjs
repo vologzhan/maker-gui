@@ -270,10 +270,33 @@ async function expectNoFocusBesideInput(page, input) {
   if (focused) throw new Error('щелчок справа от поля поставил в него фокус')
 }
 
-async function shoot(page, base, out, svc, self) {
+const DONE = Symbol('done')
+
+async function frameNames() {
+  const text = await readFile(fileURLToPath(import.meta.url), 'utf8')
+  return [...new Set([...text.matchAll(/'(\d\d[a-z]?-[a-z0-9-]+)'/g)].map((m) => m[1]))]
+}
+
+async function selectFrames(/** @type {string[]} */ args) {
+  if (args.length === 0) return null
+  const known = await frameNames()
+  const picked = new Set()
+  for (const arg of args) {
+    const hits = known.filter((n) => n === arg || n.startsWith(`${arg}-`))
+    if (hits.length === 0) throw new Error(`неизвестный кадр «${arg}»; есть: ${known.join(', ')}`)
+    hits.forEach((n) => picked.add(n))
+  }
+  return picked
+}
+
+async function shoot(page, base, out, svc, self, /** @type {Set<string> | null} */ want) {
+  const left = want && new Set(want)
   const shot = async (/** @type {string} */ file) => {
+    if (left && !left.has(file)) return
     await page.screenshot({ path: join(out, `${file}.png`) })
     log(`снят ${file}.png`)
+    left?.delete(file)
+    if (left && left.size === 0) throw DONE
   }
   const row = (/** @type {string} */ text) => page.getByRole('treeitem').filter({ has: page.getByText(text, { exact: true }) }).first()
   const clickRowEnd = async (/** @type {import('playwright').Locator} */ row) => {
@@ -390,11 +413,12 @@ async function shoot(page, base, out, svc, self) {
   await page.waitForTimeout(300)
   await shot('12d-entity-collapsed')
   await clickRowEnd(page.locator('.collapse-row').first())
-  await page.locator('button', { hasText: 'Table many-to-many' }).first().click()
-  const dlg = page.getByRole('dialog', { name: 'Many-to-many relation' })
-  await dlg.locator('input').fill('product_tag')
+  await page.getByRole('button', { name: 'Add table' }).last().click()
+  const dlg = page.getByRole('dialog', { name: 'Add table' })
+  await dlg.getByRole('checkbox', { name: 'many-to-many' }).check()
   await dlg.locator('select').nth(0).selectOption('product')
   await dlg.locator('select').nth(1).selectOption('tag')
+  if ((await dlg.getByRole('textbox', { name: 'Name' }).inputValue()) !== 'product_tag') throw new Error('имя связки по умолчанию не product_tag')
   await shot('12b-dialog-m2m')
   await dlg.getByRole('button', { name: 'Cancel' }).click()
   await open(page, base, [svc, 'entities', 'product'])
@@ -463,8 +487,10 @@ async function shoot(page, base, out, svc, self) {
 
 async function main() {
   const outArg = process.argv[2]
-  if (!outArg) throw new Error('укажите папку для скриншотов: node scripts/ui-check.mjs <out>')
+  if (!outArg) throw new Error('укажите папку для скриншотов: node scripts/ui-check.mjs <out> [кадр...]')
   const out = resolve(outArg)
+  const want = await selectFrames(process.argv.slice(3))
+  if (want) log(`кадры: ${[...want].join(', ')}`)
   await mkdir(out, { recursive: true })
 
   state.tmp = await mkdtemp(join(tmpdir(), PREFIX))
@@ -510,7 +536,11 @@ async function main() {
     const context = await state.browser.newContext({ viewport: VIEWPORT })
     const expanded = expandedOnly(filled.services.find((/** @type {any} */ s) => s.name === name))
     await context.addInitScript((value) => localStorage.setItem('maker-gui:expanded', value), JSON.stringify(expanded))
-    await shoot(await context.newPage(), front, dir, name, self)
+    try {
+      await shoot(await context.newPage(), front, dir, name, self, want)
+    } catch (error) {
+      if (error !== DONE) throw error
+    }
     await context.close()
   }
   log(`скриншоты: ${out}`)

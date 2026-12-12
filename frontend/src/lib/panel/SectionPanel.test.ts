@@ -56,13 +56,14 @@ describe('SectionPanel: заголовок раздела групп контр�
 })
 
 describe('SectionPanel: список детей, плюсы под списком и удаление в строке (FAQ 5, 11)', () => {
-  it('показывает таблицы, корзину в строке, «+ Таблица» и «+ Таблица m2m» под списком', () => {
+  it('показывает таблицы, корзину в строке, «+ Таблица» под списком, без «+ Таблица m2m»; в строке — галочка many-to-many', () => {
     const html = render(SectionPanel, { props: { node: entitiesSection() } }).body
     expect(html).toContain('value="product"')
     expect(html).toContain('aria-label="Delete table"')
     const end = html.lastIndexOf('Add column')
     expect(listAddAt(html, 'Add table', 'Table')).toBeGreaterThan(end)
-    expect(html.slice(end)).toContain('>Table many-to-many<')
+    expect(html).not.toContain('Table many-to-many')
+    expect(html).toContain('>many-to-many<')
   })
 
   it('строка таблицы — сворачивание, поле имени со значком перехода к таблице и корзина', () => {

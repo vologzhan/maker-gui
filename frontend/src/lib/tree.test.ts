@@ -180,8 +180,16 @@ describe('resolveSelection', () => {
     expect(hit?.id).toBe('new-ep')
   })
 
-  it('возвращает null, если пути больше нет', () => {
-    expect(resolveSelection(buildTree(data), { key: null, path: ['nope'] })).toBeNull()
+  it('узла больше нет — ближайший существующий раздел выше', () => {
+    const roots = buildTree(data)
+    expect(resolveSelection(roots, { key: 'entity:gone', path: ['shop', 'entities', 'gone'] })?.kind).toBe('entities')
+    expect(resolveSelection(roots, { key: 'controller:gone', path: ['maker-gui', 'controllers', 'gone'] })?.kind).toBe('controllers')
+    expect(resolveSelection(roots, { key: 'service:gone', path: ['gone'] })?.kind).toBe('services')
+    expect(resolveSelection(roots, { key: 'endpoint:gone', path: ['maker-gui', 'controllers', 'field', 'gone'] })?.kind).toBe('controller')
+  })
+
+  it('пустое дерево — null', () => {
+    expect(resolveSelection([], { key: null, path: ['nope'] })).toBeNull()
   })
 })
 

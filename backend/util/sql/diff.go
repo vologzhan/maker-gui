@@ -41,7 +41,7 @@ func unique(c *Column) bool { return c.Unique && !c.Pk }
 // Переименования распознаются по id; пустая разница — пустые строки.
 func Diff(base, cur Schema) (up, down string) {
 	cur = adoptIds(base, cur)
-	pairs := pairTables(base, cur)
+	pairs, _ := orderPairs(pairTables(base, cur))
 
 	back := make([]tablePair, len(pairs))
 	for i, p := range pairs {
@@ -202,16 +202,105 @@ func (r refs) target(c *Column) string {
 	return c.FkTable + "." + c.FkColumn
 }
 
+// cuts — ссылки, разорванные ради порядка таблиц при цикле: deferred — новые колонки (по id),
+// чьё ограничение FK ставится после всех правок; predropped — прежние колонки удаляемых
+// таблиц, чьё ограничение снимается до всех правок.
+type cuts struct {
+	deferred, predropped map[uuid.UUID]bool
+}
+
+// orderPairs — порядок таблиц, при котором ссылки не мешают: новая или переименованная
+// таблица — раньше ссылающихся на неё, удаляемая — позже ссылавшихся на неё. Порядок
+// стабильный; цикл ссылок разрывается у первой таблицы цикла.
+func orderPairs(pairs []tablePair) ([]tablePair, cuts) {
+	c := cuts{map[uuid.UUID]bool{}, map[uuid.UUID]bool{}}
+	placed := make([]bool, len(pairs))
+	out := make([]tablePair, 0, len(pairs))
+	for len(out) < len(pairs) {
+		next := -1
+		for i := range pairs {
+			if !placed[i] && len(waitsFor(pairs, placed, i)) == 0 {
+				next = i
+				break
+			}
+		}
+		if next < 0 {
+			next = slices.Index(placed, false)
+			c.cut(pairs, waitsFor(pairs, placed, next), next)
+		}
+		placed[next] = true
+		out = append(out, pairs[next])
+	}
+	return out, c
+}
+
+// waitsFor — ещё не поставленные таблицы, которые должны идти раньше pairs[i].
+func waitsFor(pairs []tablePair, placed []bool, i int) []int {
+	var out []int
+	for j := range pairs {
+		if j != i && !placed[j] && before(pairs[j], pairs[i]) {
+			out = append(out, j)
+		}
+	}
+	return out
+}
+
+// before — q должна идти раньше p: p ставит ссылку на новую или переименованную q, либо p
+// удаляется, а q ссылалась на неё.
+func before(q, p tablePair) bool {
+	if p.new != nil && q.new != nil && (q.old == nil || q.old.Name != q.new.Name) {
+		return slices.ContainsFunc(p.columns, func(c columnPair) bool {
+			if c.new == nil || c.new.FkTable != q.new.Name {
+				return false
+			}
+			// ссылка была и раньше — на ту же таблицу под прежним именем
+			return c.old == nil || q.old == nil || c.old.FkTable != q.old.Name
+		})
+	}
+	if p.new == nil && q.old != nil {
+		return referencesTable(q.old, p.old.Name)
+	}
+	return false
+}
+
+func referencesTable(t *Table, name string) bool {
+	return slices.ContainsFunc(t.Columns, func(c Column) bool { return c.FkTable == name })
+}
+
+// cut разрывает ссылки между pairs[i] и таблицами waits, которые должны были идти раньше.
+func (c cuts) cut(pairs []tablePair, waits []int, i int) {
+	p := pairs[i]
+	for _, j := range waits {
+		q := pairs[j]
+		if p.new != nil {
+			for _, col := range p.new.Columns {
+				if q.new != nil && col.FkTable == q.new.Name {
+					c.deferred[col.Id] = true
+				}
+			}
+			continue
+		}
+		for _, col := range q.old.Columns {
+			if col.FkTable == p.old.Name {
+				c.predropped[col.Id] = true
+			}
+		}
+	}
+}
+
 // renderer — SQL перехода old → new; detached — колонки (по id), чьи FK ссылаются
 // на пересоздаваемые колонки: ограничение снимается до всех правок и ставится после
-// (иначе DROP COLUMN цели падает на зависимом ограничении).
+// (иначе DROP COLUMN цели падает на зависимом ограничении); cuts — ссылки, разорванные
+// ради порядка таблиц.
 type renderer struct {
 	oldRefs, newRefs refs
 	detached         map[uuid.UUID]bool
+	cuts             cuts
 }
 
 func render(pairs []tablePair, oldRefs, newRefs refs) string {
-	r := &renderer{oldRefs, newRefs, detachedFks(pairs, oldRefs)}
+	pairs, cuts := orderPairs(pairs)
+	r := &renderer{oldRefs, newRefs, detachedFks(pairs, oldRefs), cuts}
 
 	var sqls []string
 	for _, p := range pairs {
@@ -232,7 +321,7 @@ func render(pairs []tablePair, oldRefs, newRefs refs) string {
 func (r *renderer) renderTable(p tablePair) []string {
 	switch {
 	case p.old == nil:
-		return []string{createTable(p.new)}
+		return []string{createTable(r.withoutDeferred(p.new))}
 	case p.new == nil:
 		return []string{"DROP TABLE " + escape(p.old.Name)}
 	}
@@ -272,12 +361,16 @@ func (r *renderer) alterColumn(p tablePair, c columnPair) []string {
 	name := escape(p.new.Name)
 	switch {
 	case c.old == nil:
-		return []string{fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s", name, columnDefinition(p.new.Name, c.new, inlinePk(p.new)))}
+		def := *c.new
+		if r.cuts.deferred[c.new.Id] {
+			def.FkTable = ""
+		}
+		return []string{fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s", name, columnDefinition(p.new.Name, &def, inlinePk(p.new)))}
 	case c.new == nil:
 		return []string{fmt.Sprintf("ALTER TABLE %s DROP COLUMN %s", name, escape(c.old.Name))}
 	case recreate(c):
 		def := *c.new
-		if r.detached[c.old.Id] {
+		if r.detached[c.old.Id] || r.cuts.deferred[c.new.Id] {
 			// ссылка ставится после всех правок: цель тоже может пересоздаваться позже
 			def.FkTable = ""
 		}
@@ -377,7 +470,7 @@ func (r *renderer) alterFk(p tablePair, c columnPair) []string {
 	if c.old.FkTable != "" {
 		sqls = append(sqls, fmt.Sprintf("ALTER TABLE %s DROP CONSTRAINT %s", name, oldFk))
 	}
-	if c.new.FkTable != "" {
+	if c.new.FkTable != "" && !r.cuts.deferred[c.new.Id] {
 		sqls = append(sqls, fmt.Sprintf("ALTER TABLE %s ADD CONSTRAINT %s FOREIGN KEY (%s) REFERENCES %s",
 			name, newFk, escape(c.new.Name), reference(c.new)))
 	}
@@ -409,11 +502,24 @@ func detachedFks(pairs []tablePair, oldRefs refs) map[uuid.UUID]bool {
 	return detached
 }
 
-// dropDetached — снятие FK отсоединяемых колонок по прежним именам (до всех правок).
+// withoutDeferred — таблица без ссылок, которые ставятся после всех правок.
+func (r *renderer) withoutDeferred(t *Table) *Table {
+	out := *t
+	out.Columns = slices.Clone(t.Columns)
+	for i := range out.Columns {
+		if r.cuts.deferred[out.Columns[i].Id] {
+			out.Columns[i].FkTable = ""
+		}
+	}
+	return &out
+}
+
+// dropDetached — снятие FK отсоединяемых колонок и колонок с разорванной ссылкой по
+// прежним именам (до всех правок).
 func (r *renderer) dropDetached(p tablePair) []string {
 	var sqls []string
 	for _, c := range p.columns {
-		if c.old != nil && r.detached[c.old.Id] {
+		if c.old != nil && (r.detached[c.old.Id] || r.cuts.predropped[c.old.Id]) {
 			sqls = append(sqls, fmt.Sprintf("ALTER TABLE %s DROP CONSTRAINT %s", escape(p.old.Name), fkeyName(p.old.Name, c.old.Name)))
 		}
 	}
@@ -424,7 +530,10 @@ func (r *renderer) dropDetached(p tablePair) []string {
 func (r *renderer) addDetached(p tablePair) []string {
 	var sqls []string
 	for _, c := range p.columns {
-		if c.old == nil || c.new == nil || !r.detached[c.old.Id] || c.new.FkTable == "" {
+		if c.new == nil || c.new.FkTable == "" {
+			continue
+		}
+		if !r.cuts.deferred[c.new.Id] && (c.old == nil || !r.detached[c.old.Id]) {
 			continue
 		}
 		sqls = append(sqls, fmt.Sprintf("ALTER TABLE %s ADD CONSTRAINT %s FOREIGN KEY (%s) REFERENCES %s",

@@ -41,11 +41,11 @@ describe('меню сервиса (FAQ 27)', () => {
     expect(items).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Apply migrations', disabled: true })]))
   })
 
-  it('«Apply migrations» — в своей группе «Migration» после «Docker», не вместе с Rename/Delete', () => {
+  it('«Apply migrations» — в своей группе «Migration» перед «Docker»; Rename/Delete — в последнем блоке «Service»', () => {
     const groups = menuGroups({ ...find('shop'), data: { ...shop, has_docker: true } })
-    expect(groups.map((g) => g.title)).toEqual([null, 'Docker', 'Migration'])
-    expect(groups[0].items.map((i) => i.label)).toEqual(['Rename', 'Delete'])
-    expect(groups[2].items.map((i) => i.label)).toEqual(['Apply migrations'])
+    expect(groups.map((g) => g.title)).toEqual(['Migration', 'Docker', 'Service'])
+    expect(groups[0].items.map((i) => i.label)).toEqual(['Apply migrations'])
+    expect(groups[2].items.map((i) => i.label)).toEqual(['Rename', 'Delete'])
   })
 
   it('у сервиса без миграций (набор maker) пункта нет', () => {

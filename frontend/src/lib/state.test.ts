@@ -51,7 +51,7 @@ describe('TreeStore.reload', () => {
     expect(store.selected?.name).toBe('create')
   })
 
-  it('если узла нет, выбор сбрасывается', async () => {
+  it('если узла нет, выбирается ближайший существующий родитель', async () => {
     const store = new TreeStore()
     get.mockResolvedValueOnce(response(service('c1', 'e1')))
     await store.reload()
@@ -60,7 +60,7 @@ describe('TreeStore.reload', () => {
     get.mockResolvedValueOnce({ templates: [], field_types: [], column_types: [], services: [] })
     await store.reload()
 
-    expect(store.selected).toBeNull()
+    expect(store.selected?.kind).toBe('services')
   })
 })
 

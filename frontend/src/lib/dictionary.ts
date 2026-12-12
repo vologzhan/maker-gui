@@ -1,4 +1,4 @@
-export type Entity = 'service' | 'controller' | 'endpoint' | 'entity' | 'm2m' | 'column' | 'relation' | 'dto' | 'field' | 'container'
+export type Entity = 'service' | 'controller' | 'endpoint' | 'entity' | 'column' | 'relation' | 'dto' | 'field' | 'container'
 
 export type ItemKind = Exclude<Entity, 'relation' | 'container'>
 
@@ -9,7 +9,6 @@ export const ENTITY: Record<Entity, Forms> = {
   controller: { one: 'Controller', many: 'Controllers' },
   endpoint: { one: 'Endpoint', many: 'Endpoints' },
   entity: { one: 'Table', many: 'Tables' },
-  m2m: { one: 'Table many-to-many', many: 'Tables many-to-many' },
   column: { one: 'Column', many: 'Columns' },
   relation: { one: 'Relation', many: 'Relations' },
   dto: { one: 'Dto type', many: 'Dto types' },
@@ -75,7 +74,6 @@ export const TEXT = {
   migrationDown: 'DOWN',
   m2m: 'many-to-many',
   m2mMark: 'm2m',
-  m2mTitle: 'Many-to-many relation',
   m2mHint: 'Choose two tables: the link table gets FK columns to them.',
   m2mPkHint: 'Enable PK first',
   firstTable: 'First table',

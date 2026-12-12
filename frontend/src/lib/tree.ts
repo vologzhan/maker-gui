@@ -128,7 +128,12 @@ export function resolveSelection(roots: TreeNode[], prev: { key: string | null; 
     const byKey = all.find((n) => n.key === prev.key)
     if (byKey) return byKey
   }
-  return all.find((n) => samePath(n.path, prev.path)) ?? null
+  for (let length = prev.path.length; length >= 0; length--) {
+    const path = prev.path.slice(0, length)
+    const found = all.find((n) => samePath(n.path, path))
+    if (found) return found
+  }
+  return null
 }
 
 export function countRemoved(node: TreeNode): number {

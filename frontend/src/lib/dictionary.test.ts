@@ -25,10 +25,9 @@ describe('подписи + и корзины (FAQ 13)', () => {
 
 describe('addProps: текст и подпись плюса', () => {
   it('текст — имя вида в именительном падеже, подпись — «Добавить <что>»', () => {
-    expect(['service', 'controller', 'entity', 'm2m', 'endpoint', 'dto', 'field', 'column'].map((k) => addProps(k as never).text)).toEqual([
-      'Service', 'Controller', 'Table', 'Table many-to-many', 'Endpoint', 'Dto type', 'Field', 'Column',
+    expect(['service', 'controller', 'entity', 'endpoint', 'dto', 'field', 'column'].map((k) => addProps(k as never).text)).toEqual([
+      'Service', 'Controller', 'Table', 'Endpoint', 'Dto type', 'Field', 'Column',
     ])
-    expect(addProps('m2m').label).toBe('Add table many-to-many')
   })
 
   it('с именем: текст — имя, подпись — «Добавить <что> <имя>»', () => {
@@ -39,7 +38,6 @@ describe('addProps: текст и подпись плюса', () => {
 describe('noneLabel: пустой список — «No» и множественное число со строчной буквы, без точки', () => {
   it('выводится из many', () => {
     expect(noneLabel('column')).toBe('No columns')
-    expect(noneLabel('m2m')).toBe('No tables many-to-many')
     expect(noneLabel('dto')).toBe('No dto types')
   })
 })

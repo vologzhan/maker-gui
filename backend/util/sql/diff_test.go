@@ -400,3 +400,74 @@ func TestDiffRenameIntoDroppedName(t *testing.T) {
 		"ALTER TABLE my_table DROP COLUMN name;\nALTER TABLE my_table RENAME COLUMN title TO name;",
 		"ALTER TABLE my_table RENAME COLUMN name TO title;\nALTER TABLE my_table ADD COLUMN name text NOT NULL;")
 }
+
+var (
+	authorId   = uuid.MustParse("00000000-0000-0000-0000-000000000031")
+	authorPk   = uuid.MustParse("00000000-0000-0000-0000-000000000032")
+	productId  = uuid.MustParse("00000000-0000-0000-0000-000000000033")
+	productPk  = uuid.MustParse("00000000-0000-0000-0000-000000000034")
+	productFk  = uuid.MustParse("00000000-0000-0000-0000-000000000035")
+	authorBack = uuid.MustParse("00000000-0000-0000-0000-000000000036")
+)
+
+func author() Table {
+	return Table{Id: authorId, Name: "author", Columns: []Column{{Id: authorPk, Name: "id", Type: "serial", Pk: true}}}
+}
+
+func product() Table {
+	return Table{Id: productId, Name: "product", Columns: []Column{
+		{Id: productPk, Name: "id", Type: "serial", Pk: true},
+		{Id: productFk, Name: "author_id", Type: "integer", FkTable: "author", FkColumn: "id"},
+	}}
+}
+
+const (
+	createAuthor  = "CREATE TABLE author (id serial CONSTRAINT author_pkey PRIMARY KEY)"
+	createProduct = "CREATE TABLE product (id serial CONSTRAINT product_pkey PRIMARY KEY," +
+		"author_id integer NOT NULL CONSTRAINT product_author_id_fkey REFERENCES author (id))"
+)
+
+// Новая таблица со ссылкой на новую таблицу, которая в дереве ниже: сначала создаётся цель,
+// откат удаляет сначала ссылающуюся.
+func TestDiffCreateTablesInDependencyOrder(t *testing.T) {
+	assertDiff(t, Schema{}, schema(product(), author()),
+		createAuthor+";\n"+createProduct+";",
+		"DROP TABLE product;\nDROP TABLE author;")
+}
+
+// Удаление двух связанных таблиц: сначала ссылающаяся, откат создаёт сначала цель.
+func TestDiffDropTablesInDependencyOrder(t *testing.T) {
+	assertDiff(t, schema(author(), product()), Schema{},
+		"DROP TABLE product;\nDROP TABLE author;",
+		createAuthor+";\n"+createProduct+";")
+}
+
+// Колонка-ссылка в существующей таблице на новую таблицу ниже в дереве: сначала CREATE.
+func TestDiffAddFkColumnToNewTable(t *testing.T) {
+	p := product()
+	base := p
+	base.Columns = p.Columns[:1]
+	assertDiff(t, schema(base), schema(p, author()),
+		createAuthor+";\nALTER TABLE product ADD COLUMN author_id integer NOT NULL CONSTRAINT product_author_id_fkey REFERENCES author (id);",
+		"ALTER TABLE product DROP COLUMN author_id;\nDROP TABLE author;")
+}
+
+// Цикл ссылок: таблицы создаются без ссылок по циклу, ограничения добавляются после.
+func TestDiffCreateTablesWithCycle(t *testing.T) {
+	a := author()
+	a.Columns = append(a.Columns, Column{Id: authorBack, Name: "product_id", Type: "integer", Nullable: true, FkTable: "product", FkColumn: "id"})
+	assertDiff(t, Schema{}, schema(a, product()),
+		"CREATE TABLE author (id serial CONSTRAINT author_pkey PRIMARY KEY,product_id integer);\n"+
+			createProduct+";\n"+
+			"ALTER TABLE author ADD CONSTRAINT author_product_id_fkey FOREIGN KEY (product_id) REFERENCES product (id);",
+		"ALTER TABLE author DROP CONSTRAINT author_product_id_fkey;\nDROP TABLE product;\nDROP TABLE author;")
+}
+
+// Самоссылка не мешает созданию таблицы.
+func TestDiffCreateSelfReference(t *testing.T) {
+	tag := Table{Id: tableId, Name: "tag", Columns: []Column{idColumn(),
+		{Id: colId, Name: "parent_id", Type: "integer", Nullable: true, FkTable: "tag", FkColumn: "id"}}}
+	assertDiff(t, Schema{}, schema(tag),
+		"CREATE TABLE tag (id serial CONSTRAINT tag_pkey PRIMARY KEY,parent_id integer CONSTRAINT tag_parent_id_fkey REFERENCES tag (id));",
+		"DROP TABLE tag;")
+}

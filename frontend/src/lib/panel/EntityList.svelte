@@ -7,6 +7,7 @@
   import RowActions from '../ui/RowActions.svelte'
   import CollapseBlock from './CollapseBlock.svelte'
   import EntityColumns from './EntityColumns.svelte'
+  import M2mRow from './M2mRow.svelte'
   import Field from './Field.svelte'
   import RemoveNodeButton from './RemoveNodeButton.svelte'
   import { nodeTarget } from './goTo'
@@ -26,6 +27,7 @@
     {#snippet actions()}
       <RowActions goTo={nodeTarget(child, TEXT.goToTable)}><RemoveNodeButton node={child} /></RowActions>
     {/snippet}
+    <M2mRow {data} section={node} />
     <EntityColumns node={child} />
   </CollapseBlock>
 {:else}

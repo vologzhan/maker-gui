@@ -10,7 +10,7 @@ import {
   type RunAction,
 } from './actions'
 import { composeStore } from './compose.svelte'
-import { FIELD, TEXT, addProps } from './dictionary'
+import { ENTITY, FIELD, TEXT, addProps } from './dictionary'
 import { applyMigration, migrationError, migrationOf } from './migration'
 import { migrationBusy } from './migrationErrors.svelte'
 import { hasColumn, timestampColumns } from './panel/columnRows'
@@ -91,7 +91,7 @@ export function migrationGroup(node: TreeNode, fromMenu = true): MenuGroup {
 }
 
 function serviceGroups(node: TreeNode): MenuGroup[] {
-  return [{ title: null, items: editItems(node) }, dockerGroup(node), migrationGroup(node)]
+  return [migrationGroup(node), dockerGroup(node), { title: ENTITY.service.one, items: editItems(node) }]
 }
 
 function groupsOf(node: TreeNode): MenuGroup[] {
@@ -109,7 +109,7 @@ function groupsOf(node: TreeNode): MenuGroup[] {
         { title: null, items: editItems(node) },
       ]
     case 'entity':
-      return [{ title: null, items: columnActions(node) }, { title: null, items: editItems(node) }]
+      return [{ title: null, items: editItems(node) }]
     case 'endpoint':
       return [
         { title: FIELD.request, items: [fieldAction(node, 'request')].filter((a) => a !== null) },

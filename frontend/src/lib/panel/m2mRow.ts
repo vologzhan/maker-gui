@@ -2,6 +2,7 @@ import { TEXT } from '../dictionary'
 import type { EntityUpdate } from '../../api/request/entity'
 import type { TreeAttribute, TreeEntity } from '../../api/response/tree'
 import type { Uuid } from '../../api/types'
+import { followTableName, m2mTableName, type TablePair } from '../tableName'
 
 export const m2mPkHint = TEXT.m2mPkHint
 
@@ -64,12 +65,23 @@ export function m2mRowState(entity: TreeEntity): M2mRowState {
   return { checked: entity.m2m, disabled, hint: disabled ? m2mPkHint : '', selects }
 }
 
+function tablesOf(entity: TreeEntity, values: LinkValues): TablePair {
+  const table = (id: Uuid | null) => entity.attributes.find((a) => a.id === id)?.fk_table ?? ''
+  return [table(values[0]), table(values[1])]
+}
+
+function linkName(entity: TreeEntity, next: LinkValues): string {
+  const saved = pairFromTree(entity)
+  const tables = tablesOf(entity, next)
+  return saved ? followTableName(entity.name, tablesOf(entity, saved), tables) : m2mTableName(tables)
+}
+
 export function pickLinkColumn(entity: TreeEntity, index: 0 | 1, column: Uuid): M2mBody | null {
   const next: LinkValues = [...currentValues(entity)]
   next[index] = column
   if (next[0] !== null && next[1] !== null) {
     partials.delete(entity.id)
-    return { id: entity.id, name: entity.name, m2m: true, link_columns: [next[0], next[1]] }
+    return { id: entity.id, name: linkName(entity, next), m2m: true, link_columns: [next[0], next[1]] }
   }
   partials.set(entity.id, next)
   return null

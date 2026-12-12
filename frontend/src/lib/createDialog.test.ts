@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createTitle, emptyValues, withName, isReady, linkTableOptions, missingFields, type CreateKind, type CreateValues } from './createDialog'
+import { createTitle, emptyValues, withLink, withName, isReady, linkTableOptions, missingFields, type CreateKind, type CreateValues } from './createDialog'
 import type { TreeNode } from './tree'
 
 function values(change: Partial<CreateValues> = {}): CreateValues {
@@ -12,7 +12,7 @@ function node(kind: TreeNode['kind'], name: string, children: TreeNode[] = [], d
 
 describe('готовность окна создания (№4, №16, №18)', () => {
   it('новое окно: имя и путь пустые, метод GET', () => {
-    expect(emptyValues()).toEqual({ name: '', path: '', method: 'GET', links: ['', ''], template: '' })
+    expect(emptyValues()).toEqual({ name: '', path: '', method: 'GET', m2m: false, links: ['', ''], template: '' })
   })
 
   it('сервис: без имени не готов, с именем готов; шаблон по умолчанию — первый из списка (№20)', () => {
@@ -38,10 +38,21 @@ describe('готовность окна создания (№4, №16, №18)', 
     expect(isReady('endpoint', values({ name: 'get', method: '', path: '/one' }))).toBe(false)
   })
 
-  it('m2m без имени не готов, даже с двумя таблицами; с именем и двумя таблицами — готов', () => {
-    expect(isReady('m2m', values({ links: ['post', 'tag'] }))).toBe(false)
-    expect(isReady('m2m', values({ name: 'post_tag', links: ['post', ''] }))).toBe(false)
-    expect(isReady('m2m', values({ name: 'post_tag', links: ['post', 'tag'] }))).toBe(true)
+  it('таблица с галочкой m2m: нужны имя и две таблицы; без галочки таблицы не нужны', () => {
+    expect(isReady('entity', values({ m2m: true, links: ['post', 'tag'] }))).toBe(false)
+    expect(isReady('entity', values({ m2m: true, name: 'post_tag', links: ['post', ''] }))).toBe(false)
+    expect(missingFields('entity', values({ m2m: true, name: 'post_tag' }))).toEqual(['links'])
+    expect(isReady('entity', values({ m2m: true, name: 'post_tag', links: ['post', 'tag'] }))).toBe(true)
+    expect(isReady('entity', values({ name: 'post', links: ['post', ''] }))).toBe(true)
+  })
+
+  it('имя по умолчанию следует за выбранными таблицами, пока не изменено вручную', () => {
+    const first = withLink(values({ m2m: true }), 0, 'post')
+    expect(first.name).toBe('post')
+    const both = withLink(first, 1, 'tag')
+    expect(both).toMatchObject({ name: 'post_tag', links: ['post', 'tag'] })
+    expect(withLink(both, 1, 'user').name).toBe('post_user')
+    expect(withLink({ ...both, name: 'custom' }, 1, 'user').name).toBe('custom')
   })
 
   it('контроллер требует имя и путь, таблица — только имя', () => {
@@ -56,8 +67,8 @@ describe('готовность окна создания (№4, №16, №18)', 
   })
 
   it('заголовок окна по виду', () => {
-    const titles = (['controller', 'endpoint', 'entity', 'm2m', 'service'] as CreateKind[]).map(createTitle)
-    expect(titles).toEqual(['Add controller', 'Add endpoint', 'Add table', 'Many-to-many relation', 'Add service'])
+    const titles = (['controller', 'endpoint', 'entity', 'service'] as CreateKind[]).map(createTitle)
+    expect(titles).toEqual(['Add controller', 'Add endpoint', 'Add table', 'Add service'])
   })
 })
 

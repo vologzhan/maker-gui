@@ -40,7 +40,7 @@ export function runAction(action: CreateAction | RunAction): unknown {
 export function sectionCreates(node: TreeNode): CreateAction[] {
   const kind = SECTION_CREATE[node.kind]
   if (!kind) return []
-  return node.kind === 'entities' ? [createItem(kind, node), createItem('m2m', node)] : [createItem(kind, node)]
+  return [createItem(kind, node)]
 }
 
 export function serviceCreateAction(): CreateAction {
@@ -76,9 +76,7 @@ function createCall(request: CreateRequest, values: CreateValues, id: string): P
     case 'controller':
       return controller.create({ service_id: anchor.id, id, name, path })
     case 'entity':
-      return entity.create({ service_id: anchor.id, id, name, link_tables: [] })
-    case 'm2m':
-      return entity.create({ service_id: anchor.id, id, name, link_tables: [...values.links] })
+      return entity.create({ service_id: anchor.id, id, name, link_tables: values.m2m ? [...values.links] : [] })
     case 'endpoint':
       return endpoint.create({ controller_id: anchor.id, id, name, method, path })
   }
@@ -94,8 +92,7 @@ export async function submitCreate(request: CreateRequest, values: CreateValues)
     notifyError(error)
     return
   }
-  const kind: NodeKind = request.kind === 'm2m' ? 'entity' : request.kind
-  const node = resolveSelection(treeStore.roots, { key: `${kind}:${id}`, path: [] })
+  const node = resolveSelection(treeStore.roots, { key: `${request.kind}:${id}`, path: [] })
   if (node) treeStore.select(node)
 }
 
