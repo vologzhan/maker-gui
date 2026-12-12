@@ -65,6 +65,9 @@ type deleteOps struct {
 	tables   []*models.Entity
 	unlinked []*models.Attribute
 	deleted  []*models.Attribute
+	// plain — связки, которые после Unlink становятся обычными таблицами; plainIds — вместе с черновиками
+	plain    []*models.Entity
+	plainIds []uuid.UUID
 	// draftUnlink — черновики колонок, которые теряют цель, если она удаляется
 	draftUnlink []uuid.UUID
 	draftDelete []uuid.UUID
@@ -73,7 +76,7 @@ type deleteOps struct {
 }
 
 func (p *deleteOps) written() bool {
-	return len(p.tables)+len(p.unlinked)+len(p.deleted) > 0
+	return len(p.tables)+len(p.unlinked)+len(p.deleted)+len(p.plain) > 0
 }
 
 // deletePlan — действия ops; ссылки на root разрываются, сама root удаляется; проверка до первой мутации.
@@ -92,9 +95,15 @@ func (r *Repository) deletePlan(serviceId, root uuid.UUID, g models.LinkGraph, o
 		}
 	}
 	for _, op := range ops {
-		if op.Kind == models.OpDeleteTable {
+		switch op.Kind {
+		case models.OpDeleteTable:
 			p.gone[op.Id] = true
 			p.addTable(r, op.Id)
+		case models.OpUnlinkTable:
+			p.plainIds = append(p.plainIds, op.Id)
+			if e, ok := r.entities[op.Id]; ok {
+				p.plain = append(p.plain, e)
+			}
 		}
 	}
 	for _, op := range ops {
@@ -119,7 +128,7 @@ func (p *deleteOps) addTable(r *Repository, id uuid.UUID) {
 // её цель удаляется; черновик поверх неё теряет цель по тому же правилу (№18). Колонки связки-
 // черновика с целями ещё нет: Unlink разрывает её цель (Р4).
 func (p *deleteOps) addColumn(r *Repository, op models.LinkOp) error {
-	if op.Kind == models.OpDeleteTable {
+	if op.Kind == models.OpDeleteTable || op.Kind == models.OpUnlinkTable {
 		return nil
 	}
 	a, written := r.attributes[op.Id]
@@ -152,6 +161,15 @@ func (p *deleteOps) goneRef(ref string) bool {
 	return len(ids) > 0 && p.gone[ids[0]]
 }
 
+// unlinkedType — тип колонки после разрыва ссылки ref: int или uuid по PK удаляемой таблицы.
+func (p *deleteOps) unlinkedType(ref string) typeconv.ColumnType {
+	if t, ok := graphTable(p.graph, targetId(ref, p.refs)); ok && t.PkType == "uuid" {
+		return typeconv.ColumnType{Name: "uuid"}
+	}
+
+	return typeconv.ColumnType{Name: "int"}
+}
+
 // applyDelete — записанное одной правкой таблиц (один Flush, одна миграция): пары связок
 // фиксируются, колонки разрываются, удаляются, затем связки и сама таблица. После записи меняются
 // черновики (№18, №20), затем обычный settle.
@@ -171,21 +189,20 @@ func (r *Repository) applyDelete(serviceId uuid.UUID, p *deleteOps) error {
 	return err
 }
 
-// afterDelete — черновики после записи (№18): разорванные колонки получают черновик без цели,
-// черновики теряют удаляемую цель, связки-черновики разбиваются (Р4), удалённое — без черновиков.
+// afterDelete — черновики после записи (№18): ссылки на удаляемую таблицу становятся int/uuid по её PK,
+// связки после Unlink — обычными таблицами, связки-черновики разбиваются (Р4), удалённое — без черновиков.
 func (r *Repository) afterDelete(p *deleteOps) {
-	for _, a := range p.unlinked {
-		if r.attrDrafts.find(a.Id()) == nil {
-			r.unlinkedDraft(a)
-		}
-	}
 	for _, id := range p.draftUnlink {
 		if d := r.attrDrafts.find(id); d != nil && d.Values.Type.Name == typeconv.ColumnFk && p.goneRef(d.Values.FkTable) {
+			d.Values.Type = p.unlinkedType(d.Values.FkTable)
 			d.Values.FkTable, d.Values.FkColumn, d.Values.FkType = "", "", ""
 		}
 	}
 	for id, slots := range p.draftLinks {
 		r.splitDraftLink(r.entityDrafts.find(id), slots, p)
+	}
+	for _, id := range p.plainIds {
+		r.plainDrafts(id)
 	}
 	for _, id := range p.draftDelete {
 		r.DeleteDraft(id)
@@ -195,6 +212,11 @@ func (r *Repository) afterDelete(p *deleteOps) {
 func (r *Repository) deleteWritten(s *models.Service, p *deleteOps) error {
 	if err := fixPairs(s); err != nil {
 		return err
+	}
+	for _, e := range p.plain {
+		if _, err := e.SetLinks(false, nil); err != nil {
+			return err
+		}
 	}
 	for _, a := range p.unlinked {
 		if err := a.Unlink(); err != nil {
@@ -232,31 +254,27 @@ func fixPairs(s *models.Service) error {
 	return nil
 }
 
-// unlinkedDraft — черновик разорванной колонки a: тип fk без таблицы, ошибка до выбора новой
-// цели (№1); строке PK тип fk недопустим — черновика нет (Р5). Удалённая с таблицей — пропуск.
-func (r *Repository) unlinkedDraft(a *models.Attribute) {
-	if _, ok := r.attributes[a.Id()]; !ok {
-		return
+// plainDrafts — черновики таблицы id и её колонок без признаков связки m2m.
+func (r *Repository) plainDrafts(id uuid.UUID) {
+	if d := r.entityDrafts.find(id); d != nil {
+		d.Values.M2m, d.Values.LinkColumns = false, nil
+		d.WriteErrors = nil
 	}
-	v := a.Values()
-	if v.PkRow {
-		return
+	for _, d := range r.attrDrafts.children(id) {
+		d.Values.Link = false
+		d.WriteErrors = nil
 	}
-	v.Type = typeconv.ColumnType{Name: typeconv.ColumnFk}
-	v.FkTable, v.FkColumn, v.FkType = "", "", ""
-	r.attrDrafts.save(a.Id(), a.Entity().Id(), v)
 }
 
-// splitDraftLink — Unlink связки-черновика d (Р4, №32): вместо целей — две FK-колонки-черновика,
-// их id — связующая пара; у разорванных целей slots таблица пустая. Имена — автоимена целей по
+// splitDraftLink — Unlink связки-черновика d (Р4, №32): вместо целей — две колонки-черновика: у
+// разорванных целей slots — int/uuid по PK цели, у оставшейся — FK. Имена — автоимена целей по
 // снимку до правки, у безымянной цели имя пустое.
 func (r *Repository) splitDraftLink(d *Draft[models.EntityValues], slots []int, p *deleteOps) {
 	taken := draftNames(r.attrDrafts.children(d.Id), columnName)
-	pair := make([]uuid.UUID, 0, len(d.Values.LinkTables))
 	for i, ref := range d.Values.LinkTables {
-		v := models.AttributeValues{Type: typeconv.ColumnType{Name: typeconv.ColumnFk}, FkTable: ref, Link: true}
+		v := models.AttributeValues{Type: typeconv.ColumnType{Name: typeconv.ColumnFk}, FkTable: ref}
 		if slices.Contains(slots, i) {
-			v.FkTable = ""
+			v.Type, v.FkTable = p.unlinkedType(ref), ""
 		}
 		if t, ok := graphTable(p.graph, targetId(ref, p.refs)); ok && t.Name != "" {
 			v.NameDb = models.FkName(t.Name, t.PkName, taken)
@@ -264,10 +282,8 @@ func (r *Repository) splitDraftLink(d *Draft[models.EntityValues], slots []int, 
 		id := uuid.New()
 		taken = append(taken, models.Named{Id: id, Name: v.NameDb})
 		r.attrDrafts.save(id, d.Id, v)
-		pair = append(pair, id)
 	}
-	d.Values.LinkTables, d.Values.M2m, d.Values.LinkColumns = nil, true, pair
-	d.WriteErrors = nil
+	d.Values.LinkTables = nil
 }
 
 // graphTable — таблица снимка g с единственным id из ids.

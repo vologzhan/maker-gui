@@ -28,56 +28,40 @@ func draftLink(a *api, serviceId, name string, targets ...string) string {
 	return id
 }
 
-func assertUnlinked(t *testing.T, col map[string]any) {
+// assertUnlinked — колонка после Unlink: записана, обычная, тип typ по PK удалённой таблицы.
+func assertUnlinked(t *testing.T, col map[string]any, typ string) {
 	t.Helper()
 	require.NotNil(t, col)
-	assert.Equal(t, true, col["draft"])
-	assert.Equal(t, "fk", col["type"])
+	assert.Equal(t, false, col["draft"])
+	assert.Equal(t, typ, col["type"])
 	assert.Equal(t, "", col["fk_table"])
-	assert.Contains(t, col["errors"], map[string]any{"name": "fk_table", "message": "required"})
+	assert.Equal(t, false, col["link"])
+	assert.Equal(t, []any{}, col["errors"])
 }
 
-func chooseTable(t *testing.T, a *api, col map[string]any, table string) {
-	t.Helper()
-	out := a.ok("PUT", "/api/attribute/"+col["id"].(string), map[string]any{"name_db": col["name_db"], "type": "fk", "fk_table": table})
-	require.Equal(t, []string{}, errorsOf(out))
-}
+// Unlink незаписанной связки: обычная таблица с FK на оставшуюся цель и колонкой int вместо
+// удалённой. Так же после перечитывания.
+func TestUnlinkDraftLinkDropsM2m(t *testing.T) {
+	dir := t.TempDir()
+	a := userPost(t, dir)
+	sid := services(a)[0]["id"].(string)
+	tagId := dupDraft(a, sid, "tag")
+	draftLink(a, sid, "post_tag", "post", tagId)
 
-// Unlink незаписанной связки сохраняет many-to-many (№32, Р4): таблица и колонка на оставшуюся
-// цель записаны, вторая колонка — черновик без таблицы; выбор таблицы восстанавливает связку.
-// Так же после перечитывания.
-func TestUnlinkDraftLinkKeepsM2m(t *testing.T) {
-	for _, mode := range []string{"plain", "reload"} {
-		t.Run(mode, func(t *testing.T) {
-			dir := t.TempDir()
-			a := userPost(t, dir)
-			sid := services(a)[0]["id"].(string)
-			tagId := dupDraft(a, sid, "tag")
-			draftLink(a, sid, "post_tag", "post", tagId)
-
-			code, out := deleteWith(a, tagId, map[string]string{"post_tag": "unlink"})
-			require.Equal(t, http.StatusOK, code, "%v", out)
-			require.FileExists(t, filepath.Join(dir, "shop/entity/post-tag.go"))
-			assert.Equal(t, true, entityNamed(a, "post_tag")["m2m"])
-			post := attributeNamed(a, "post_tag", "post_id")
-			assert.Equal(t, true, post["link"])
-			assert.Equal(t, "post", post["fk_table"])
-			assert.Equal(t, false, post["draft"])
-			assertUnlinked(t, attributeNamed(a, "post_tag", "tag_id"))
-			if mode == "reload" {
-				a.ok("POST", "/api/service/reload", nil)
-			}
-
-			chooseTable(t, a, attributeNamed(a, "post_tag", "tag_id"), "user")
-			assert.Equal(t, true, attributeNamed(a, "post_tag", "post_id")["link"])
-			assert.Equal(t, true, attributeNamed(a, "post_tag", "tag_id")["link"])
-			assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/user.go")), "m2m:post_tag,")
-			assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/post.go")), "m2m:post_tag,")
-		})
+	code, out := deleteWith(a, tagId, map[string]string{"post_tag": "unlink"})
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	require.FileExists(t, filepath.Join(dir, "shop/entity/post-tag.go"))
+	for _, a := range []*api{a, newAPI(t, dir)} {
+		assert.Equal(t, false, entityNamed(a, "post_tag")["m2m"])
+		post := attributeNamed(a, "post_tag", "post_id")
+		assert.Equal(t, false, post["link"])
+		assert.Equal(t, "post", post["fk_table"])
+		assert.Equal(t, false, post["draft"])
+		assertUnlinked(t, attributeNamed(a, "post_tag", "tag_id"), "int")
 	}
 }
 
-// Незаписанный сервис: после Unlink связку переименовали, запись сервиса пишет её с колонкой на post.
+// Незаписанный сервис: после Unlink связку переименовали, запись сервиса пишет её обычной таблицей с FK на post.
 func TestUnlinkDraftLinkInDraftService(t *testing.T) {
 	dir := t.TempDir()
 	a := newAPI(t, dir)
@@ -92,74 +76,64 @@ func TestUnlinkDraftLinkInDraftService(t *testing.T) {
 	code, out := deleteWith(a, tagId, map[string]string{"post_tag": "unlink"})
 	require.Equal(t, http.StatusOK, code, "%v", out)
 	a.ok("PUT", "/api/entity/"+linkId, map[string]any{"name": "post_tags"})
-	assert.Equal(t, true, entityNamed(a, "post_tags")["m2m"])
+	assert.Equal(t, false, entityNamed(a, "post_tags")["m2m"])
 	a.ok("PUT", "/api/service/"+sid, map[string]any{"name": "shop"})
 
 	assert.FileExists(t, filepath.Join(dir, "shop/entity/post-tags.go"))
-	assert.Equal(t, true, entityNamed(a, "post_tags")["m2m"])
-	assert.Equal(t, true, attributeNamed(a, "post_tags", "post_id")["link"])
-	assertUnlinked(t, attributeNamed(a, "post_tags", "tag_id"))
+	assert.Equal(t, false, entityNamed(a, "post_tags")["m2m"])
+	assert.Equal(t, "post", attributeNamed(a, "post_tags", "post_id")["fk_table"])
+	assertUnlinked(t, attributeNamed(a, "post_tags", "tag_id"), "int")
 }
 
-// Оставшаяся цель незаписана: связка и колонка на неё — черновики, пока цель не запишется; у
-// безымянной удалённой цели имя колонки пустое. Повторное удаление цели видит связку по паре.
+// Оставшаяся цель незаписана: таблица записана обычной, колонка на цель — черновик, пока цель не
+// запишется; у безымянной удалённой цели имя колонки пустое, она ждёт имени. Повторное удаление
+// цели видит обычную колонку.
 func TestUnlinkDraftLinkUnsavedTarget(t *testing.T) {
-	setup := func(t *testing.T) (*api, string, string, string) {
+	setup := func(t *testing.T) (*api, string, string) {
 		dir := t.TempDir()
 		a := userPost(t, dir)
 		sid := services(a)[0]["id"].(string)
 		newsId := dupDraft(a, sid, "news")
 		tagId := uuid.New().String()
 		a.ok("POST", "/api/entity/service/"+sid, map[string]any{"id": tagId, "name": "", "draft": true})
-		linkId := draftLink(a, sid, "news_tag", newsId, tagId)
+		draftLink(a, sid, "news_tag", newsId, tagId)
 		code, out := deleteWith(a, tagId, map[string]string{"news_tag": "unlink"})
 		require.Equal(t, http.StatusOK, code, "%v", out)
-		return a, dir, newsId, linkId
+		return a, dir, newsId
 	}
 
 	t.Run("цель записана", func(t *testing.T) {
-		a, dir, newsId, _ := setup(t)
-		assert.NoFileExists(t, filepath.Join(dir, "shop/entity/news-tag.go"))
+		a, dir, newsId := setup(t)
+		assert.FileExists(t, filepath.Join(dir, "shop/entity/news-tag.go"))
 		news := attributeNamed(a, "news_tag", "news_id")
 		assert.Equal(t, true, news["draft"])
 		assert.Equal(t, "news", news["fk_table"])
-		assert.Equal(t, true, entityNamed(a, "news_tag")["draft"])
-		assertUnlinked(t, attributeNamed(a, "news_tag", ""))
+		assert.Equal(t, false, entityNamed(a, "news_tag")["draft"])
+		unnamed := attributeNamed(a, "news_tag", "")
+		assert.Equal(t, "int", unnamed["type"])
+		assert.Equal(t, []any{map[string]any{"name": "name_db", "message": "required"}}, unnamed["errors"])
 
 		for _, e := range list(services(a)[0]["entities"]) {
 			if e["name"] == "news" && e["id"] != newsId {
 				a.ok("PUT", "/api/entity/"+e["id"].(string), map[string]any{"name": "old_news"})
 			}
 		}
-		assert.FileExists(t, filepath.Join(dir, "shop/entity/news-tag.go"))
-		assert.Equal(t, true, entityNamed(a, "news_tag")["m2m"])
-		assert.Equal(t, true, attributeNamed(a, "news_tag", "news_id")["link"])
-		assert.Equal(t, "news", attributeNamed(a, "news_tag", "news_id")["fk_table"])
-	})
-
-	t.Run("Delete table", func(t *testing.T) {
-		a, _, newsId, linkId := setup(t)
-		out := a.ok("DELETE", "/api/entity/"+newsId, map[string]any{"preview": true})
-		rows := linkedRows(t, out)
-		require.Contains(t, rows, "news_tag")
-		assert.Equal(t, "table", rows["news_tag"]["kind"])
-		code, out := deleteWith(a, newsId, map[string]string{"news_tag": "delete"})
-		require.Equal(t, http.StatusOK, code, "%v", out)
-		for _, e := range list(services(a)[0]["entities"]) {
-			assert.NotEqual(t, linkId, e["id"])
-		}
+		assert.Equal(t, false, entityNamed(a, "news_tag")["m2m"])
+		news = attributeNamed(a, "news_tag", "news_id")
+		assert.Equal(t, false, news["draft"])
+		assert.Equal(t, "news", news["fk_table"])
 	})
 
 	t.Run("Unlink", func(t *testing.T) {
-		a, _, newsId, _ := setup(t)
-		code, out := deleteWith(a, newsId, map[string]string{"news_tag": "unlink"})
+		a, _, newsId := setup(t)
+		code, out := deleteWith(a, newsId, map[string]string{"news_tag.news_id": "unlink"})
 		require.Equal(t, http.StatusOK, code, "%v", out)
-		assertUnlinked(t, attributeNamed(a, "news_tag", "news_id"))
+		assertUnlinked(t, attributeNamed(a, "news_tag", "news_id"), "int")
 	})
 }
 
-// Связка таблицы с собой (№33): удаляется её незаписанная цель — таблица с PK и many-to-many,
-// обе колонки — черновики без таблицы; выбор таблиц восстанавливает связку.
+// Связка таблицы с собой (№33): удаляется её незаписанная цель — обычная таблица с PK,
+// обе колонки — int.
 func TestUnlinkDraftSelfLink(t *testing.T) {
 	dir := t.TempDir()
 	a := userPost(t, dir)
@@ -172,13 +146,7 @@ func TestUnlinkDraftSelfLink(t *testing.T) {
 	file := filepath.Join(dir, "shop/entity/tag-tag.go")
 	require.FileExists(t, file)
 	assert.Contains(t, readFile(t, file), "\tId ")
-	assert.Equal(t, true, entityNamed(a, "tag_tag")["m2m"])
-	assertUnlinked(t, attributeNamed(a, "tag_tag", "tag_id"))
-	assertUnlinked(t, attributeNamed(a, "tag_tag", "tag_id_2"))
-
-	chooseTable(t, a, attributeNamed(a, "tag_tag", "tag_id"), "post")
-	chooseTable(t, a, attributeNamed(a, "tag_tag", "tag_id_2"), "post")
-	assert.Equal(t, true, attributeNamed(a, "tag_tag", "tag_id")["link"])
-	assert.Equal(t, true, attributeNamed(a, "tag_tag", "tag_id_2")["link"])
-	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/post.go")), "m2m:tag_tag,")
+	assert.Equal(t, false, entityNamed(a, "tag_tag")["m2m"])
+	assertUnlinked(t, attributeNamed(a, "tag_tag", "tag_id"), "int")
+	assertUnlinked(t, attributeNamed(a, "tag_tag", "tag_id_2"), "int")
 }

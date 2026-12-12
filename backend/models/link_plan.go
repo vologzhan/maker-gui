@@ -77,6 +77,7 @@ const (
 	OpUnlinkColumn LinkOpKind = "unlink_column"
 	OpDeleteColumn LinkOpKind = "delete_column"
 	OpDeleteTable  LinkOpKind = "delete_table"
+	OpUnlinkTable  LinkOpKind = "unlink_table"
 	OpRenameColumn LinkOpKind = "rename_column"
 	OpRenameDraft  LinkOpKind = "rename_draft"
 	OpRenameTable  LinkOpKind = "rename_table"
@@ -284,7 +285,7 @@ func Resolve(list LinkList, choices []LinkChoice) ([]LinkOp, bool) {
 }
 
 // ops — действия строки l: колонку разорвать или удалить; связку удалить или разорвать её связующие
-// колонки, чья цель удаляется (корень или сработавшая строка-таблица).
+// колонки, чья цель удаляется (корень или сработавшая строка-таблица), и снять с неё признак m2m.
 func (l Link) ops(action LinkAction, root uuid.UUID, visible map[uuid.UUID]bool, chosen map[uuid.UUID]LinkAction) []LinkOp {
 	switch {
 	case action == ActionKeep:
@@ -306,7 +307,7 @@ func (l Link) ops(action LinkAction, root uuid.UUID, visible map[uuid.UUID]bool,
 				ops = append(ops, LinkOp{OpUnlinkColumn, b.column, ""})
 			}
 		}
-		return ops
+		return append(ops, LinkOp{OpUnlinkTable, l.Id, ""})
 	case l.Kind == KindField && action == ActionDelete:
 		return []LinkOp{{OpDeleteField, l.Id, ""}}
 	case l.Kind == KindField:

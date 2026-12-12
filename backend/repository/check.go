@@ -84,7 +84,7 @@ func (r *Repository) EntityErrors(parentId, id uuid.UUID, v models.EntityValues)
 	}
 
 	errs := append(v.Validate(), models.TakenName("name", v.Name, id, siblings, strcase.ToKebab, "table '%s' already exists")...)
-	refs := r.linkRefs(id, v)
+	refs := linkRefs(v)
 	if len(refs) == 0 || hasError(errs, "link_tables") {
 		return errs, nil
 	}
@@ -101,20 +101,11 @@ func (r *Repository) EntityErrors(parentId, id uuid.UUID, v models.EntityValues)
 
 type fieldRef struct{ field, target string }
 
-// linkRefs — цели, запись которых ждёт таблица id: цели связки-черновика; у незаписанной связки
-// после Unlink (Р4) — цели-черновики её связующих колонок.
-func (r *Repository) linkRefs(id uuid.UUID, v models.EntityValues) []fieldRef {
+// linkRefs — цели, запись которых ждёт таблица: цели связки-черновика.
+func linkRefs(v models.EntityValues) []fieldRef {
 	var refs []fieldRef
 	for i, target := range v.LinkTables {
 		refs = append(refs, fieldRef{fmt.Sprintf("link_tables[%d]", i), target})
-	}
-	if _, written := r.entities[id]; written {
-		return refs
-	}
-	for i, colId := range v.LinkColumns {
-		if d := r.attrDrafts.find(colId); d != nil && models.IsDraftRef(d.Values.FkTable) {
-			refs = append(refs, fieldRef{fmt.Sprintf("link_columns[%d]", i), d.Values.FkTable})
-		}
 	}
 
 	return refs

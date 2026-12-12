@@ -158,7 +158,7 @@ func TestDeleteTableLinksSelfLink(t *testing.T) {
 
 	ops, ok := Resolve(list, choicesOf(list, map[string]LinkAction{"user_user": ActionUnlink}))
 	require.True(t, ok)
-	assert.Equal(t, []LinkOp{{OpUnlinkColumn, gid("user_user.user_id"), ""}, {OpUnlinkColumn, gid("user_user.user_id_2"), ""}}, ops)
+	assert.Equal(t, []LinkOp{{OpUnlinkColumn, gid("user_user.user_id"), ""}, {OpUnlinkColumn, gid("user_user.user_id_2"), ""}, {OpUnlinkTable, gid("user_user"), ""}}, ops)
 }
 
 func TestResolve(t *testing.T) {
@@ -170,7 +170,7 @@ func TestResolve(t *testing.T) {
 
 	ops, ok = Resolve(list, choicesOf(list, map[string]LinkAction{"post_tag": ActionUnlink, "comment.post_id": ActionDelete}))
 	require.True(t, ok)
-	assert.Equal(t, []LinkOp{{OpDeleteColumn, gid("comment.post_id"), ""}, {OpUnlinkColumn, gid("post_tag.post_id"), ""}}, ops)
+	assert.Equal(t, []LinkOp{{OpDeleteColumn, gid("comment.post_id"), ""}, {OpUnlinkColumn, gid("post_tag.post_id"), ""}, {OpUnlinkTable, gid("post_tag"), ""}}, ops)
 
 	all := choicesOf(list, nil)
 	_, ok = Resolve(list, all[:2])

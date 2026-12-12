@@ -123,8 +123,7 @@ func (r *Repository) draftLinkSlot(id uuid.UUID) (*Draft[models.EntityValues], i
 }
 
 // addColumnDrafts — черновики колонок таблиц снимка: поверх записанной — второй слой имени и цели,
-// незаписанные — колонки с меткой draft; связующие колонки связки после Unlink её незаписанной
-// цели (Р4) — по признаку черновика.
+// незаписанные — колонки с меткой draft.
 func (r *Repository) addColumnDrafts(g *models.LinkGraph, ids map[string]uuid.UUID) {
 	inGraph := map[uuid.UUID]bool{}
 	for _, t := range g.Tables {
@@ -143,7 +142,7 @@ func (r *Repository) addColumnDrafts(g *models.LinkGraph, ids map[string]uuid.UU
 			continue
 		}
 		g.Columns = append(g.Columns, models.GraphColumn{
-			Id: d.Id, Table: d.ParentId, Link: d.Values.Link, PkRow: d.Values.PkRow, Layers: []models.GraphLayer{layer},
+			Id: d.Id, Table: d.ParentId, PkRow: d.Values.PkRow, Layers: []models.GraphLayer{layer},
 		})
 	}
 }

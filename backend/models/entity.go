@@ -81,12 +81,11 @@ func (e *Entity) Update(nameDb string) error {
 }
 
 // NewEntity создаёт таблицу. links — цели связующих колонок связки m2m (FAQ 57): ровно две,
-// связка сразу получает FK-колонки <цель>_id. Без целей pair — готовая связующая пара связки,
-// колонки которой пишутся позже (Р4, №32); пусто и то и другое — обычная таблица. pkId, pk —
-// строка PK (NewPkValues или правки черновика).
-func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string, pair []uuid.UUID, pkId uuid.UUID, pk AttributeValues) (*Entity, error) {
-	m2m := len(links) > 0 || len(pair) > 0
-	if len(links) > 0 && len(links) != LinkSlots {
+// связка сразу получает FK-колонки <цель>_id; без целей — обычная таблица. pkId, pk — строка PK
+// (NewPkValues или правки черновика).
+func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string, pkId uuid.UUID, pk AttributeValues) (*Entity, error) {
+	m2m := len(links) > 0
+	if m2m && len(links) != LinkSlots {
 		return nil, FieldErr("link_tables", "many-to-many table needs exactly %d tables", LinkSlots)
 	}
 	if err := service.checkEntityNameFree(nameDb, nil); err != nil {
@@ -110,9 +109,6 @@ func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string, pa
 	entity := newEntity(node, service, []*Attribute{})
 	if _, err := NewAttribute(entity, pkId, pk); err != nil {
 		return nil, err
-	}
-	if len(links) == 0 && len(pair) > 0 {
-		entity.pair = stdslices.Clone(pair)
 	}
 	for _, target := range links {
 		attr, err := entity.newLink(target)

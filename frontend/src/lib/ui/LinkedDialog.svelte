@@ -47,8 +47,14 @@
   const ready = $derived(!locked && (requireName === null || typed === requireName))
   const wide = $derived(shown.length > 0)
   const notes = $derived(
-    [...new Set(shown.filter((s) => actionOf(s.row, choices) === 'unlink').map((s) => (s.row.kind === 'field' ? TEXT.unlinkFieldHint : TEXT.unlinkColumnHint)))],
+    [...new Set(shown.filter((s) => actionOf(s.row, choices) === 'unlink').map((s) => unlinkHint(s.row.kind)))],
   )
+
+  function unlinkHint(kind: string): string {
+    if (kind === 'field') return TEXT.unlinkFieldHint
+
+    return kind === 'table' ? TEXT.unlinkTableHint : TEXT.unlinkColumnHint
+  }
 
   function start(root: HTMLElement) {
     const typedName = requireName !== null ? root.querySelector<HTMLInputElement>('input:not([type=radio])') : null

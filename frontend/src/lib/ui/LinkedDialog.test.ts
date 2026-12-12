@@ -33,4 +33,11 @@ describe('LinkedDialog', () => {
     const del = render(LinkedDialog, { props: { ...props, links: [link], choices: { c1: 'delete' } } }).body
     expect(del).not.toContain('Unlink keeps the column and its data.')
   })
+
+  it('Unlink связки — пояснение, что таблица больше не many-to-many', () => {
+    const table: LinkView = { ...link, id: 't1', text: 'post_tag', label: 'post_tag', kind: 'table' }
+    const html = render(LinkedDialog, { props: { ...props, links: [table], choices: { t1: 'unlink' } } }).body
+    expect(html).toContain('it is no longer many-to-many')
+    expect(html).not.toContain('Unlink keeps the column and its data.')
+  })
 })
