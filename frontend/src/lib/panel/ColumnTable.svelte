@@ -5,7 +5,7 @@
   import { attribute } from '../../api/controller/attribute'
   import { saveForm, saveOrReport } from '../actions'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
-  import { ENTITY, FIELD, TEXT, removeLabel } from '../dictionary'
+  import { FIELD, TEXT, removeLabel, noneLabel } from '../dictionary'
   import { columnRemoveDialog } from '../removeDialog'
   import { treeStore } from '../state.svelte'
   import Field from './Field.svelte'
@@ -35,7 +35,7 @@
 
 </script>
 
-<EditTable heads={[FIELD.name, FIELD.type, FIELD.fkTable, FIELD.length, FIELD.unique, FIELD.nullable, FIELD.default, '']} empty={rows.length === 0} emptyText={ENTITY.column.none}>
+<EditTable heads={[FIELD.name, FIELD.type, FIELD.fkTable, FIELD.length, FIELD.unique, FIELD.nullable, FIELD.default, '']} empty={rows.length === 0} emptyText={noneLabel('column')}>
     {#each rows as row (row.attribute.id)}
       {@const a = row.attribute}
       {@const suggested = typeDefault(a.type, a.nullable)}

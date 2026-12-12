@@ -8,7 +8,7 @@
   import { sourceOptions, typeOptions } from '../fieldType'
   import { treeStore } from '../state.svelte'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
-  import { ENTITY, FIELD, TEXT, removeLabel } from '../dictionary'
+  import { FIELD, TEXT, removeLabel, noneLabel } from '../dictionary'
   import { fieldRemoveDialog } from '../removeDialog'
   import Field from './Field.svelte'
   import { fieldRows, type TablePart } from './fieldRows'
@@ -35,7 +35,7 @@
   const heads = $derived([FIELD.name, FIELD.type, FIELD.array, FIELD.optional, ...(hasSource ? [FIELD.source] : []), ''])
 </script>
 
-<EditTable heads={heads} empty={rows.length === 0} emptyText={ENTITY.field.none}>
+<EditTable heads={heads} empty={rows.length === 0} emptyText={noneLabel('field')}>
     {#each rows as row (row.field.id)}
       {@const f = row.field}
       <tr>

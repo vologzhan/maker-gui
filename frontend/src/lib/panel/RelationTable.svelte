@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ENTITY, FIELD, TEXT } from '../dictionary'
+  import { FIELD, TEXT, noneLabel } from '../dictionary'
   import EditTable from './EditTable.svelte'
   import type { TreeRelation } from '../../api/response/tree'
   import { relation } from '../../api/controller/relation'
@@ -18,7 +18,7 @@
   }
 </script>
 
-<EditTable heads={[FIELD.name, FIELD.type, FIELD.table, FIELD.joinFrom, FIELD.joinTo]} empty={relations.length === 0} emptyText={ENTITY.relation.none}>
+<EditTable heads={[FIELD.name, FIELD.type, FIELD.table, FIELD.joinFrom, FIELD.joinTo]} empty={relations.length === 0} emptyText={noneLabel('relation')}>
     {#each relations as r (r.id)}
       <tr>
         <td>

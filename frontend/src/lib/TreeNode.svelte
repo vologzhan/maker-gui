@@ -5,7 +5,10 @@
   import InlineRename from './InlineRename.svelte'
   import type { TreeEntity, TreeService } from '../api/response/tree'
   import type { TreeNode } from './tree'
-  import { migrationOf } from './migration'
+  import StatusDot from './ui/StatusDot.svelte'
+  import { composeStore } from './compose.svelte'
+  import { migrationError, migrationOf } from './migration'
+  import { dockerStatus } from './panel/compose'
   import { treeIssues } from './issues.svelte'
 
   let {
@@ -47,6 +50,10 @@
   }
   const kindIcon = $derived(KIND_ICON[node.kind])
   const issue = $derived(treeIssues.of(node.key))
+  const service = $derived(node.kind === 'service' ? (node.data as TreeService) : null)
+  const docker = $derived(service?.has_docker ? dockerStatus(composeStore.of(node.id)) : null)
+  const migration = $derived(service ? migrationOf(node) : null)
+  const migrationFailed = $derived(service ? migrationError(node) !== undefined : false)
   const m2m = $derived(node.kind === 'entity' && (node.data as TreeEntity | null)?.m2m === true)
 </script>
 
@@ -81,7 +88,10 @@
       <span class="name" class:draft={node.draft} class:issue-error={issue === 'error'} class:issue-warning={issue === 'warning'}>{node.name}</span>
       {#if template}<span class="badge">{template}</span>{/if}
       {#if m2m}<span class="m2m-mark">{TEXT.m2mMark}</span>{/if}
-      {#if node.kind === 'service' && migrationOf(node)}<span class="draft-mark" title={TEXT.migrationTitle}>{TEXT.migration}</span>{/if}
+      {#if docker}<StatusDot {...docker} />{/if}
+      {#if migration || migrationFailed}
+        <span class="draft-mark" class:failed={migrationFailed} title={migrationFailed ? TEXT.migrationFailed : TEXT.newMigrationTitle}>{migration ? TEXT.newMigration : TEXT.migrationFailed}</span>
+      {/if}
       {#if node.draft}<span class="draft-mark" title={TEXT.draftTitle(node.missing.join(', '))}>{TEXT.draft}</span>{/if}
     </button>
   {/if}
@@ -171,5 +181,8 @@
   .draft-mark {
     font-size: var(--font-small);
     color: var(--warn);
+  }
+  .draft-mark.failed {
+    color: var(--danger);
   }
 </style>

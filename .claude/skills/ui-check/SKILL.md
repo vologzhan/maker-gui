@@ -56,11 +56,11 @@ npm run ui-check -- <абсолютный путь папки для скрин�
 
 | Файл | Что на нём | TASK |
 |---|---|---|
-| 01-page-service | страница сервиса: заголовок, шаблон, разделы, «Docker» до up | 6, 7, 8, 9, 13 |
+| 01-page-service | страница сервиса: заголовок, шаблон, разделы, «Docker» до up (серый индикатор у заголовка и в дереве) | 6, 7, 8, 9, 13 |
 | 01b-hover-row-section | наведение на строку раздела: подсвечена строка | — |
 | 02a-menu-services | контекстное меню корня «Services»: «Add service» | — |
 | 02-dialog-service | окно «Add service» из меню корня «Services»: имя и шаблон, «Создать» недоступна при пустом имени | №20 |
-| 03-menu-service | контекстное меню сервиса: «Apply migrations» (серый, если непримененной миграции нет), группа «Docker» | 15, 16 |
+| 03-menu-service | контекстное меню сервиса: Rename/Delete, группа «Docker», группа «Migration» с «Apply migrations» (серый, если непримененной миграции нет) | 15, 16 |
 | 04-menu-controllers | меню раздела «Контроллеры» | 14, 15 |
 | 05-menu-controller | меню контроллера | 15 |
 | 06-menu-endpoint | меню endpoint | 15 |
@@ -87,13 +87,15 @@ npm run ui-check -- <абсолютный путь папки для скрин�
 | 13-page-entity | страница таблицы: колонки, чекбоксы NULL/PK | 2–5, 9, 12 |
 | 13d-hover-remove-column | наведение на корзину колонки: подсвечена строка | — |
 | 13e-hover-row-column | наведение на строку колонки (не на корзину): подсвечена строка | — |
-| 13g-migration-sql | «Показать SQL» в шапке: SQL миграции поверх страницы | — |
 | 13f-page-entity-self-ref | таблица tag: связи самоссылки, «change me» под полем имени | — |
 | 13h-goto-table | после «Перейти к таблице» у связки product_tag: открыта таблица tag | TASK 1 |
 | 14-page-service-maker | фиксированный сервис maker-gui (шаблон maker) | 6, 7 |
 | 14b-menu-service-maker | контекстное меню maker-gui: действий нет — заглушка «No actions» | — |
-| 15-containers-up | «Docker» после нажатия docker compose up -d | 8, 13 |
+| 15a-containers-starting | пока идёт docker compose up -d --wait: жёлтый индикатор у заголовка «Docker» и в дереве | — |
+| 15-containers-up | «Docker» после нажатия docker compose up -d (зелёный индикатор) | 8, 13 |
+| 13g-migration-block | страница сервиса: блок «Migration» (имя, UP/DOWN, «Apply migrations»), в дереве «New migration» и жёлтый пунктир у сервиса | — |
 | 16-containers-down | «Docker» после нажатия docker compose down | 8, 13 |
+| 17-migration-applied | «Apply migrations» при остановленном docker: бекенд поднимает его на время миграции и останавливает; «No new migration» или ошибка красным, в дереве красная волна | — |
 
 ## Если что-то осталось
 

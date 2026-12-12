@@ -10,6 +10,9 @@
   import ContextMenu from './ContextMenu.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import { removeDialog } from './removeDialog'
+  import { untrack } from 'svelte'
+  import type { TreeService } from '../api/response/tree'
+  import { composeStore } from './compose.svelte'
 
   type Menu = { x: number; y: number; row: TreeNode }
   type Confirm = { node: TreeNode; count: number }
@@ -26,6 +29,11 @@
     for (let p = n.parent; p; p = p.parent) depth++
     return depth
   }
+
+  $effect(() => {
+    const ids = (treeStore.roots[0]?.children ?? []).filter((s) => (s.data as TreeService).has_docker).map((s) => s.id)
+    untrack(() => ids.forEach((id) => composeStore.ensure(id)))
+  })
 
   let treeEl = $state<HTMLElement | null>(null)
 

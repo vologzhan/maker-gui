@@ -350,3 +350,53 @@ func TestDiffCompositePkColumnRecreated(t *testing.T) {
 		"ALTER TABLE t DROP COLUMN b;\nALTER TABLE t ADD COLUMN b uuid NOT NULL;\nALTER TABLE t ADD CONSTRAINT t_pkey PRIMARY KEY (a,b);",
 		"ALTER TABLE t DROP COLUMN b;\nALTER TABLE t ADD COLUMN b integer NOT NULL;\nALTER TABLE t ADD CONSTRAINT t_pkey PRIMARY KEY (a,b);")
 }
+
+// Колонку удалили и добавили заново с тем же именем (новый id) — это та же колонка: разницы нет.
+func TestDiffColumnDeletedAndAddedBack(t *testing.T) {
+	col := Column{Id: colId, Name: "deleted_at", Type: "timestamp(0)", Default: "NULL", Nullable: true}
+	back := col
+	back.Id = uuid.MustParse("00000000-0000-0000-0000-000000000099")
+	assertDiff(t, schema(table("user", idColumn(), col)), schema(table("user", idColumn(), back)), "", "")
+}
+
+// Добавлена заново с другим типом — правка той же колонки, а не ADD + DROP.
+func TestDiffColumnAddedBackWithOtherType(t *testing.T) {
+	col := Column{Id: colId, Name: "title", Type: "text"}
+	back := Column{Id: uuid.MustParse("00000000-0000-0000-0000-000000000099"), Name: "title", Type: "varchar(50)"}
+	assertDiff(t, schema(table("my_table", col)), schema(table("my_table", back)),
+		"ALTER TABLE my_table ALTER COLUMN title TYPE varchar(50) USING title::varchar(50);",
+		"ALTER TABLE my_table ALTER COLUMN title TYPE text USING title::text;")
+}
+
+// Таблицу удалили и создали заново с тем же именем — разница только в колонках.
+func TestDiffTableDeletedAndCreatedBack(t *testing.T) {
+	col := Column{Id: colId, Name: "title", Type: "text"}
+	back := Table{Id: otherId, Name: "my_table", Columns: []Column{
+		{Id: uuid.MustParse("00000000-0000-0000-0000-000000000098"), Name: "id", Type: "serial", Pk: true},
+	}}
+	assertDiff(t, schema(table("my_table", idColumn(), col)), schema(back),
+		"ALTER TABLE my_table DROP COLUMN title;",
+		"ALTER TABLE my_table ADD COLUMN title text NOT NULL;")
+}
+
+// Колонку переименовали, а её прежнее имя заняла новая: сначала RENAME, потом ADD.
+func TestDiffNewColumnTakesRenamedName(t *testing.T) {
+	col := Column{Id: colId, Name: "name", Type: "text"}
+	renamed := col
+	renamed.Name = "title"
+	added := Column{Id: fkColId, Name: "name", Type: "text"}
+	assertDiff(t, schema(table("my_table", col)), schema(table("my_table", added, renamed)),
+		"ALTER TABLE my_table RENAME COLUMN name TO title;\nALTER TABLE my_table ADD COLUMN name text NOT NULL;",
+		"ALTER TABLE my_table DROP COLUMN name;\nALTER TABLE my_table RENAME COLUMN title TO name;")
+}
+
+// Колонку удалили, а её имя получила другая (переименованием): сначала DROP, потом RENAME.
+func TestDiffRenameIntoDroppedName(t *testing.T) {
+	old := Column{Id: colId, Name: "name", Type: "text"}
+	other := Column{Id: fkColId, Name: "title", Type: "text"}
+	renamed := other
+	renamed.Name = "name"
+	assertDiff(t, schema(table("my_table", old, other)), schema(table("my_table", renamed)),
+		"ALTER TABLE my_table DROP COLUMN name;\nALTER TABLE my_table RENAME COLUMN title TO name;",
+		"ALTER TABLE my_table RENAME COLUMN name TO title;\nALTER TABLE my_table ADD COLUMN name text NOT NULL;")
+}

@@ -89,7 +89,7 @@ func TestComposeUpSuccess(t *testing.T) {
 
 	log, err := os.ReadFile(calls)
 	require.NoError(t, err)
-	assert.Equal(t, "compose up -d\n", string(log))
+	assert.Equal(t, "compose up -d --wait\n", string(log))
 }
 
 // Пока идёт `up -d`, общий мьютекс отпущен: дерево отдаётся другим запросам (решение 2).

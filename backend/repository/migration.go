@@ -26,10 +26,11 @@ func (r *Repository) Migration(serviceId uuid.UUID) *models.Migration {
 	return nil
 }
 
-// MigrateUp применяет миграции сервиса (`make migrate-up`); при успехе текущая миграция
+// MigrateUp применяет миграции сервиса (`make migrate-up`) при запущенном docker: не был
+// запущен — поднимается на время миграции и останавливается после. При успехе текущая миграция
 // забывается — зафиксирована (FAQ 23, 27). При ошибке миграция остаётся.
 func (r *Repository) MigrateUp(ctx context.Context, s *models.Service) error {
-	if err := s.MigrateUp(ctx); err != nil {
+	if err := models.WithCompose(ctx, s.Dir(), func() error { return s.MigrateUp(ctx) }); err != nil {
 		return err
 	}
 

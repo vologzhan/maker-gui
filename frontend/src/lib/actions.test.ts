@@ -109,7 +109,7 @@ describe('menuItems', () => {
     if (!section) throw new Error('нет раздела таблиц')
     expect(menuItems(section)).toEqual([
       expect.objectContaining({ label: 'Add table', request: { kind: 'entity', anchor: section } }),
-      expect.objectContaining({ label: 'Add many-to-many table', op: 'create', request: { kind: 'm2m', anchor: section } }),
+      expect.objectContaining({ label: 'Add table many-to-many', op: 'create', request: { kind: 'm2m', anchor: section } }),
     ])
   })
 

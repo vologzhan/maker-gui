@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import type { TreeService } from '../../api/response/tree'
 import { buildTree } from '../tree'
-import ComposeActions from './ComposeActions.svelte'
+import { dockerGroup } from '../nodeActions'
+import ActionRow from './ActionRow.svelte'
 
 const svc: TreeService = { has_migrations: false, has_docker: true, migration: null,
   id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: false, has_fields: false, fixed: false,
@@ -11,7 +12,7 @@ const svc: TreeService = { has_migrations: false, has_docker: true, migration: n
 describe('блок Docker: строка кнопок (TASK 8, 13; FAQ 6, 7)', () => {
   it('три кнопки в порядке up -d, down, «↻ Обновить» — те же, что в контекстном меню', () => {
     const node = buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })[0].children[0]
-    const html = render(ComposeActions, { props: { node } }).body
+    const html = render(ActionRow, { props: { group: dockerGroup(node) } }).body
     const up = html.indexOf('docker compose up -d')
     const down = html.indexOf('docker compose down')
     const reload = html.indexOf('↻ Refresh')

@@ -2,19 +2,19 @@ export type Entity = 'service' | 'controller' | 'endpoint' | 'entity' | 'm2m' | 
 
 export type ItemKind = Exclude<Entity, 'relation' | 'container'>
 
-type Forms = { one: string; many: string; none: string }
+type Forms = { one: string; many: string }
 
 export const ENTITY: Record<Entity, Forms> = {
-  service: { one: 'Service', many: 'Services', none: 'No services yet.' },
-  controller: { one: 'Controller', many: 'Controllers', none: 'No controllers yet.' },
-  endpoint: { one: 'Endpoint', many: 'Endpoints', none: 'No endpoints yet.' },
-  entity: { one: 'Table', many: 'Tables', none: 'No tables yet.' },
-  m2m: { one: 'Many-to-many table', many: 'Many-to-many tables', none: 'No many-to-many tables yet.' },
-  column: { one: 'Column', many: 'Columns', none: 'No columns yet.' },
-  relation: { one: 'Relation', many: 'Relations', none: 'No relations yet.' },
-  dto: { one: 'Dto type', many: 'Dto types', none: 'No dto types yet.' },
-  field: { one: 'Field', many: 'Fields', none: 'No fields yet.' },
-  container: { one: 'Container', many: 'Containers', none: 'No containers.' },
+  service: { one: 'Service', many: 'Services' },
+  controller: { one: 'Controller', many: 'Controllers' },
+  endpoint: { one: 'Endpoint', many: 'Endpoints' },
+  entity: { one: 'Table', many: 'Tables' },
+  m2m: { one: 'Table many-to-many', many: 'Tables many-to-many' },
+  column: { one: 'Column', many: 'Columns' },
+  relation: { one: 'Relation', many: 'Relations' },
+  dto: { one: 'Dto type', many: 'Dto types' },
+  field: { one: 'Field', many: 'Fields' },
+  container: { one: 'Container', many: 'Containers' },
 }
 
 export const FIELD = {
@@ -53,6 +53,11 @@ export const TEXT = {
   composeUp: 'docker compose up -d',
   composeDown: 'docker compose down',
   docker: 'Docker',
+  dockerRunning: 'Docker is running',
+  dockerStopped: 'Docker is not running',
+  dockerStarting: 'Docker is starting',
+  dockerError: 'Docker error',
+  dockerState: { ok: 'running', starting: 'starting…', error: 'error', off: 'stopped' },
   noActions: 'No actions',
   expand: 'Expand',
   collapse: 'Collapse',
@@ -61,16 +66,13 @@ export const TEXT = {
   changeMe: 'change me',
   draft: 'draft',
   draftTitle: (missing: string) => `Draft: not filled ${missing}`,
-  migration: 'migration',
-  migrationTitle: 'Has an uncommitted migration',
-  pendingMigration: (name: string) => `Unapplied migration ${name}`,
+  migration: 'Migration',
+  newMigration: 'New migration',
+  newMigrationTitle: 'Has an unapplied migration',
+  noMigration: 'No new migration',
   migrationFailed: 'Migration error',
   migrationUp: 'UP',
   migrationDown: 'DOWN',
-  showSql: 'Show SQL',
-  hideSql: 'Hide SQL',
-  showError: 'Show error',
-  hideError: 'Hide error',
   m2m: 'many-to-many',
   m2mMark: 'm2m',
   m2mTitle: 'Many-to-many relation',
@@ -111,9 +113,14 @@ export const TEXT = {
   removeItem: 'The item will be deleted.',
 }
 
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+
 export function noun(kind: Entity): string {
-  const one = ENTITY[kind].one
-  return one.charAt(0).toLowerCase() + one.slice(1)
+  return lower(ENTITY[kind].one)
+}
+
+export function noneLabel(kind: Entity): string {
+  return `No ${lower(ENTITY[kind].many)}`
 }
 
 export function addLabel(kind: ItemKind): string {

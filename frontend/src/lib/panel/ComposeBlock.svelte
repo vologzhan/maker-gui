@@ -1,29 +1,29 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import Message from '../ui/Message.svelte'
-  import { ENTITY, TEXT } from '../dictionary'
+  import StatusDot from '../ui/StatusDot.svelte'
+  import { noneLabel } from '../dictionary'
   import { composeStore } from '../compose.svelte'
+  import { dockerGroup } from '../nodeActions'
   import type { TreeNode } from '../tree'
-  import { composeVisible } from './compose'
-  import ComposeActions from './ComposeActions.svelte'
-  import SectionHeader from './SectionHeader.svelte'
+  import { composeVisible, dockerStatus } from './compose'
+  import ServiceSection from './ServiceSection.svelte'
 
   let { node }: { node: TreeNode } = $props()
 
   const state = $derived(composeStore.of(node.id))
+  const status = $derived(dockerStatus(state))
 
   $effect(() => {
     const id = node.id
     untrack(() => {
-      if (!composeStore.of(id).busy) void composeStore.refresh(id)
+      if (!composeStore.of(id).busy) void composeStore.load(id)
     })
   })
 </script>
 
 {#if composeVisible(state.status, state.failed)}
-  <div class="compose">
-    <SectionHeader level="h3" heading={TEXT.docker} />
-    <ComposeActions {node} />
+  <ServiceSection group={dockerGroup(node)} error={state.error}>
+    {#snippet meta()}{#if status}<StatusDot {...status} labeled />{/if}{/snippet}
     {#if state.status && state.status.containers.length > 0}
       <ul>
         {#each state.status.containers as c (c.name)}
@@ -31,17 +31,7 @@
         {/each}
       </ul>
     {:else if state.status}
-      <p class="hint">{ENTITY.container.none}</p>
+      <p class="hint">{noneLabel('container')}</p>
     {/if}
-    {#if state.error}
-      <Message pre text={state.error} />
-    {/if}
-  </div>
+  </ServiceSection>
 {/if}
-
-<style>
-  .compose {
-    margin: 8px 0 12px;
-    font-size: var(--font-large);
-  }
-</style>

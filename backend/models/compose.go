@@ -44,12 +44,13 @@ func ComposeContainers(ctx context.Context, dir string) ([]Container, error) {
 	return ParseComposePs(out), nil
 }
 
-// ComposeUp — `docker compose up -d` в папке сервиса. Нет docker-compose.yaml или ошибка — 422.
+// ComposeUp — `docker compose up -d --wait` в папке сервиса: ответ приходит, когда контейнеры
+// запущены и прошли healthcheck. Нет docker-compose.yaml или ошибка — 422.
 func ComposeUp(ctx context.Context, dir string) error {
 	if !HasCompose(dir) {
 		return unprocessable("в папке сервиса нет %s", composeFile)
 	}
-	_, err := compose(ctx, dir, composeUpTimeout, "up", "-d")
+	_, err := compose(ctx, dir, composeUpTimeout, "up", "-d", "--wait")
 	return err
 }
 
@@ -61,6 +62,46 @@ func ComposeDown(ctx context.Context, dir string) error {
 	}
 	_, err := compose(ctx, dir, composeUpTimeout, "down")
 	return err
+}
+
+// WithCompose выполняет run при запущенном docker сервиса. Уже запущен — только run;
+// не запущен — `up -d --wait` перед run и `down` после, даже если run упал.
+// Нет docker-compose.yaml — только run.
+func WithCompose(ctx context.Context, dir string, run func() error) error {
+	if !HasCompose(dir) {
+		return run()
+	}
+	running, err := composeRunning(ctx, dir)
+	if err != nil {
+		return err
+	}
+	if running {
+		return run()
+	}
+
+	if err := ComposeUp(ctx, dir); err != nil {
+		_ = ComposeDown(context.WithoutCancel(ctx), dir)
+		return err
+	}
+	err = run()
+	if downErr := ComposeDown(context.WithoutCancel(ctx), dir); err == nil {
+		err = downErr
+	}
+	return err
+}
+
+// composeRunning — запущен ли хотя бы один контейнер сервиса (статус «Up …»).
+func composeRunning(ctx context.Context, dir string) (bool, error) {
+	out, err := compose(ctx, dir, composePsTimeout, "ps", "--format", composePsFormat)
+	if err != nil {
+		return false, err
+	}
+	for _, c := range ParseComposePs(out) {
+		if strings.HasPrefix(c.Status, "Up") {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // ParseComposePs разбирает вывод `docker compose ps --format composePsFormat`.

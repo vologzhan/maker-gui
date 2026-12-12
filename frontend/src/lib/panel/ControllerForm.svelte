@@ -6,7 +6,7 @@
   import { controller } from '../../api/controller/controller'
   import { saveForm } from '../actions'
   import ActionButton from '../ui/ActionButton.svelte'
-  import { ENTITY, FIELD } from '../dictionary'
+  import { ENTITY, FIELD, noneLabel } from '../dictionary'
   import { dtoAction } from '../nodeActions'
   import SectionHeader from './SectionHeader.svelte'
   import type { TreeNode } from '../tree'
@@ -52,7 +52,7 @@
     {#each d.dtos as t (t.id)}
       <DtoBlock dto={t} {dtoNames} />
     {/each}
-    {#if d.dtos.length === 0}<p class="hint">{ENTITY.dto.none}</p>{/if}
+    {#if d.dtos.length === 0}<p class="hint">{noneLabel('dto')}</p>{/if}
     <ListAdd><ActionButton action={dtoAction(node)} /></ListAdd>
   {/if}
 </div>

@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ migrate: vi.fn(), get: vi.fn() }))
 vi.mock('../api/controller/service', () => ({ service: { migrate: mocks.migrate } }))
 vi.mock('../api/controller/tree', () => ({ tree: { get: mocks.get } }))
 
-import { menuItems } from './nodeActions'
+import { menuGroups, menuItems } from './nodeActions'
 import { applyMigration, migrationOf } from './migration'
 import { migrationErrors } from './migrationErrors.svelte'
 import { toasts } from './toasts.svelte'
@@ -39,6 +39,13 @@ describe('меню сервиса (FAQ 27)', () => {
     const node = find('shop')
     const items = menuItems({ ...node, data: { ...shop, migration: null } })
     expect(items).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Apply migrations', disabled: true })]))
+  })
+
+  it('«Apply migrations» — в своей группе «Migration» после «Docker», не вместе с Rename/Delete', () => {
+    const groups = menuGroups({ ...find('shop'), data: { ...shop, has_docker: true } })
+    expect(groups.map((g) => g.title)).toEqual([null, 'Docker', 'Migration'])
+    expect(groups[0].items.map((i) => i.label)).toEqual(['Rename', 'Delete'])
+    expect(groups[2].items.map((i) => i.label)).toEqual(['Apply migrations'])
   })
 
   it('у сервиса без миграций (набор maker) пункта нет', () => {

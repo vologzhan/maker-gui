@@ -390,7 +390,7 @@ async function shoot(page, base, out, svc, self) {
   await page.waitForTimeout(300)
   await shot('12d-entity-collapsed')
   await clickRowEnd(page.locator('.collapse-row').first())
-  await page.locator('button', { hasText: 'Many-to-many table' }).first().click()
+  await page.locator('button', { hasText: 'Table many-to-many' }).first().click()
   const dlg = page.getByRole('dialog', { name: 'Many-to-many relation' })
   await dlg.locator('input').fill('product_tag')
   await dlg.locator('select').nth(0).selectOption('product')
@@ -402,9 +402,6 @@ async function shoot(page, base, out, svc, self) {
   await expectNoFocusBesideInput(page, page.getByRole('textbox', { name: 'Name' }).first())
   await hover(page.locator('tr').nth(3).getByRole('button', { name: 'Delete column' }), '13d-hover-remove-column')
   await hover(page.locator('tbody tr').nth(1).locator('td').nth(4), '13e-hover-row-column')
-  await page.getByRole('button', { name: 'Show SQL' }).click()
-  await shot('13g-migration-sql')
-  await page.getByRole('button', { name: 'Hide SQL' }).click()
   await open(page, base, [svc, 'entities', 'product_tag'])
   await shot('13b-page-entity-m2m')
   await open(page, base, [svc, 'entities', 'author'])
@@ -436,20 +433,32 @@ async function shoot(page, base, out, svc, self) {
   }
 
   await open(page, base, [svc])
+  const migrationBlock = page.locator('.service-section', { has: page.getByRole('heading', { name: 'Migration' }) })
+  await migrationBlock.getByText('UP', { exact: true }).waitFor()
+  await migrationBlock.scrollIntoViewIfNeeded()
+  await shot('13g-migration-block')
   await page.getByRole('button', { name: 'docker compose up -d' }).click()
+  await page.getByRole('img', { name: 'Docker is starting' }).first().waitFor({ timeout: COMPOSE_TIMEOUT })
+  await shot('15a-containers-starting')
   const listed = page.locator('li', { hasText: `${svc}-db` })
-  const failed = page.locator('.compose [role=alert]')
+  const failed = page.locator('.service-section', { has: page.getByRole('heading', { name: 'Docker' }) }).locator('[role=alert]')
   await listed.or(failed).first().waitFor({ timeout: COMPOSE_TIMEOUT })
   await page.waitForLoadState('networkidle')
   await shot('15-containers-up')
   if (await failed.count()) throw new Error(`docker compose up -d: ${await failed.innerText()}`)
 
   await page.getByRole('button', { name: 'docker compose down' }).click()
-  const empty = page.locator('.compose .hint', { hasText: 'No containers.' })
+  const empty = page.locator('.service-section .hint', { hasText: 'No containers' })
   await empty.or(failed).first().waitFor({ timeout: COMPOSE_TIMEOUT })
   await page.waitForLoadState('networkidle')
   await shot('16-containers-down')
   if (await failed.count()) throw new Error(`docker compose down: ${await failed.innerText()}`)
+
+  await migrationBlock.getByRole('button', { name: 'Apply migrations' }).click()
+  const applied = migrationBlock.locator('.hint', { hasText: 'No new migration' })
+  await applied.or(migrationBlock.locator('[role=alert]')).first().waitFor({ timeout: COMPOSE_TIMEOUT })
+  await page.waitForLoadState('networkidle')
+  await shot('17-migration-applied')
 }
 
 async function main() {

@@ -19,3 +19,5 @@ export function setMigrationError(id: string, message: string | null): void {
   } catch {
   }
 }
+
+export const migrationBusy = $state<Record<string, boolean>>({})

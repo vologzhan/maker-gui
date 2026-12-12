@@ -62,7 +62,7 @@ describe('SectionPanel: список детей, плюсы под списко�
     expect(html).toContain('aria-label="Delete table"')
     const end = html.lastIndexOf('Add column')
     expect(listAddAt(html, 'Add table', 'Table')).toBeGreaterThan(end)
-    expect(html.slice(end)).toContain('>Many-to-many table<')
+    expect(html.slice(end)).toContain('>Table many-to-many<')
   })
 
   it('строка таблицы — сворачивание, поле имени со значком перехода к таблице и корзина', () => {
@@ -79,7 +79,7 @@ describe('SectionPanel: блок колонок под каждой таблиц
     expect(html.indexOf('>Name</th>')).toBeGreaterThan(row)
     expect(html).not.toContain('<h3>Columns</h3>')
     expect(html).not.toContain('<h3>Relations</h3>')
-    expect(html).toContain('No columns yet.')
+    expect(html).toContain('No columns')
     expect(html).toContain('aria-label="Add column"')
   })
 })

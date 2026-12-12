@@ -5,7 +5,6 @@
   import EntityForm from './EntityForm.svelte'
   import ControllerForm from './ControllerForm.svelte'
   import EndpointForm from './EndpointForm.svelte'
-  import MigrationBanner from './MigrationBanner.svelte'
   import { backLink } from './backLink'
   import HomePanel from './HomePanel.svelte'
 </script>
@@ -16,7 +15,6 @@
     {@const back = backLink(node)}
     <div class="header">
       <button class="link back" onclick={() => treeStore.select(back.node)}>← {back.label}</button>
-      <MigrationBanner {node} />
     </div>
     <div class="page">
       {#key node.key}

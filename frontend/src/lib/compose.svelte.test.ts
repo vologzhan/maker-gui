@@ -18,11 +18,12 @@ describe('ComposeStore: общее состояние Docker для страни
 
     const running = store.up('s1')
     expect(store.of('s1').busy).toBe(true)
+    expect(store.of('s1').starting).toBe(true)
     finish()
     await running
 
     expect(mocks.composeUp).toHaveBeenCalledWith({ id: 's1' })
-    expect(store.of('s1')).toEqual(expect.objectContaining({ busy: false, failed: false, error: '' }))
+    expect(store.of('s1')).toEqual(expect.objectContaining({ busy: false, starting: false, failed: false, error: '' }))
     expect(store.of('s1').status?.containers).toHaveLength(1)
   })
 

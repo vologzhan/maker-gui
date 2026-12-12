@@ -16,9 +16,9 @@ const endpoint = (over: Partial<TreeEndpoint> = {}): TreeEndpoint => ({
 })
 const controller = (over: Partial<TreeController> = {}): TreeController => ({ id: 'c', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint()], ...over })
 
-function tree(entities: TreeEntity[], controllers: TreeController[]): TreeNode[] {
+function tree(entities: TreeEntity[], controllers: TreeController[], over: Partial<TreeService> = {}): TreeNode[] {
   const svc: TreeService = { has_migrations: false, has_docker: false, migration: null, id: 's', name: 'shop', template: 'go',
-    has_entities: true, has_controllers: true, has_fields: false, fixed: false, entities, controllers }
+    has_entities: true, has_controllers: true, has_fields: false, fixed: false, entities, controllers, ...over }
   return flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] }))
 }
 const byKind = (nodes: TreeNode[], kind: string) => nodes.filter((n) => n.kind === kind)
@@ -74,8 +74,22 @@ describe('nodeIssue: ошибки и предупреждения формы в 
   it('живая ошибка поля на форме (ошибка сохранения) — ошибка у узла и родителей', () => {
     const nodes = tree([], [controller()])
     const ep = byKind(nodes, 'endpoint')[0]
-    const live = (key: string) => key === ep.key
+    const live = (n: TreeNode) => (n.key === ep.key ? 'error' : null)
     expect(nodeIssue(ep, live)).toBe('error')
     expect(nodeIssue(byKind(nodes, 'service')[0], live)).toBe('error')
+  })
+
+  it('новая миграция — жёлтый у сервиса и корня', () => {
+    const nodes = tree([], [], { has_migrations: true, migration: { name: 'm', up: 'x', down: 'y' } })
+    expect(nodeIssue(byKind(nodes, 'service')[0])).toBe('warning')
+    expect(nodeIssue(byKind(nodes, 'services')[0])).toBe('warning')
+  })
+
+  it('внешняя ошибка сервиса (миграция или docker) побеждает жёлтый миграции', () => {
+    const nodes = tree([], [], { has_migrations: true, migration: { name: 'm', up: 'x', down: 'y' } })
+    const svc = byKind(nodes, 'service')[0]
+    const failed = (n: TreeNode) => (n.key === svc.key ? 'error' : null)
+    expect(nodeIssue(svc, failed)).toBe('error')
+    expect(nodeIssue(byKind(nodes, 'services')[0], failed)).toBe('error')
   })
 })

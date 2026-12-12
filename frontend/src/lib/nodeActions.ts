@@ -11,7 +11,8 @@ import {
 } from './actions'
 import { composeStore } from './compose.svelte'
 import { FIELD, TEXT, addProps } from './dictionary'
-import { applyMigration, migrationOf } from './migration'
+import { applyMigration, migrationError, migrationOf } from './migration'
+import { migrationBusy } from './migrationErrors.svelte'
 import { hasColumn, timestampColumns } from './panel/columnRows'
 import { addColumn, addDto, addField, addTimestampColumn } from './panel/create'
 import { endpointDtoNames, hasFieldsOf } from './panel/fieldRows'
@@ -33,13 +34,18 @@ export function reloadAction(): RunAction {
   return plain(TEXT.reloadFromDisk, null, () => saveOrReport(() => service.reload({})))
 }
 
-export function composeActions(node: TreeNode): RunAction[] {
-  const busy = composeStore.of(node.id).busy
+function composeActions(node: TreeNode): RunAction[] {
+  const busy = composeStore.of(node.id).busy || migrationBusy[node.id] === true
   return [
     plain(TEXT.composeUp, node, () => composeStore.up(node.id), busy),
     plain(TEXT.composeDown, node, () => composeStore.down(node.id), busy),
     plain(TEXT.refresh, node, () => composeStore.refresh(node.id), busy),
   ]
+}
+
+function migrateAction(node: TreeNode, fromMenu: boolean): RunAction {
+  const idle = migrationOf(node) === null && migrationError(node) === undefined
+  return plain(TEXT.applyMigrations, null, () => applyMigration(node, fromMenu), idle || migrationBusy[node.id] === true)
 }
 
 export function endpointCreate(node: TreeNode): CreateAction {
@@ -74,13 +80,18 @@ function editItems(node: TreeNode): MenuItem[] {
   ]
 }
 
-function serviceGroups(node: TreeNode): MenuGroup[] {
+export function dockerGroup(node: TreeNode): MenuGroup {
   const data = node.data as TreeService
-  const migrate = data.has_migrations ? [plain(TEXT.applyMigrations, null, () => applyMigration(node, true), migrationOf(node) === null)] : []
-  return [
-    { title: null, items: [...migrate, ...editItems(node)] },
-    { title: TEXT.docker, items: data.has_docker ? composeActions(node) : [] },
-  ]
+  return { title: TEXT.docker, items: data.has_docker ? composeActions(node) : [] }
+}
+
+export function migrationGroup(node: TreeNode, fromMenu = true): MenuGroup {
+  const data = node.data as TreeService
+  return { title: TEXT.migration, items: data.has_migrations ? [migrateAction(node, fromMenu)] : [] }
+}
+
+function serviceGroups(node: TreeNode): MenuGroup[] {
+  return [{ title: null, items: editItems(node) }, dockerGroup(node), migrationGroup(node)]
 }
 
 function groupsOf(node: TreeNode): MenuGroup[] {

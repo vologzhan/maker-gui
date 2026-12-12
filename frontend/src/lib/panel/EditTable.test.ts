@@ -14,7 +14,7 @@ describe('EditTable: общая таблица колонок, полей и с�
   })
 
   it('пустая — подсказка emptyText', () => {
-    const html = render(EditTable, { props: { heads: ['Name'], empty: true, emptyText: 'No columns yet.', children } }).body
-    expect(html).toContain('No columns yet.')
+    const html = render(EditTable, { props: { heads: ['Name'], empty: true, emptyText: 'No columns', children } }).body
+    expect(html).toContain('No columns')
   })
 })

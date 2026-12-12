@@ -1,4 +1,4 @@
-import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeRelation } from '../api/response/tree'
+import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeRelation, TreeService } from '../api/response/tree'
 import { m2mRowState } from './panel/m2mRow'
 import type { TreeNode } from './tree'
 
@@ -28,20 +28,23 @@ function endpointIssue(ep: TreeEndpoint): Issue {
 }
 
 export function ownIssue(node: TreeNode): Issue {
+  if (node.kind === 'service') return (node.data as TreeService).migration ? 'warning' : null
   if (node.kind === 'entity') return entityIssue(node.data as TreeEntity)
   if (node.kind === 'controller') return controllerIssue(node.data as TreeController)
   if (node.kind === 'endpoint') return endpointIssue(node.data as TreeEndpoint)
   return null
 }
 
-export function nodeIssue(node: TreeNode, liveErrors: (key: string) => boolean = () => false): Issue {
-  return issueMap([node], liveErrors).get(node.key) ?? null
+export type ExternalIssue = (node: TreeNode) => Issue
+
+export function nodeIssue(node: TreeNode, external: ExternalIssue = () => null): Issue {
+  return issueMap([node], external).get(node.key) ?? null
 }
 
-export function issueMap(roots: TreeNode[], liveErrors: (key: string) => boolean = () => false): Map<string, Issue> {
+export function issueMap(roots: TreeNode[], external: ExternalIssue = () => null): Map<string, Issue> {
   const map = new Map<string, Issue>()
   const visit = (node: TreeNode): Issue => {
-    let issue: Issue = liveErrors(node.key) ? 'error' : ownIssue(node)
+    let issue: Issue = worst(external(node), ownIssue(node))
     for (const child of node.children) issue = worst(issue, visit(child))
     map.set(node.key, issue)
     return issue

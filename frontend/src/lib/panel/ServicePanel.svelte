@@ -9,6 +9,7 @@
   import type { TreeNode } from '../tree'
   import ComposeBlock from './ComposeBlock.svelte'
   import ListRow from './ListRow.svelte'
+  import MigrationBlock from './MigrationBlock.svelte'
   import PageHeader from './PageHeader.svelte'
   import RowGrid from './RowGrid.svelte'
 
@@ -42,6 +43,7 @@
     {/each}
   </RowGrid>
   <ComposeBlock {node} />
+  <MigrationBlock {node} />
 </div>
 
 <style>

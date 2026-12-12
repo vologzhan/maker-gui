@@ -1,7 +1,7 @@
 <script lang="ts">
   import ListAdd from './ListAdd.svelte'
   import { endpointCreate } from '../nodeActions'
-  import { ENTITY, FIELD } from '../dictionary'
+  import { FIELD, noneLabel } from '../dictionary'
   import type { TreeNode } from '../tree'
   import ActionButton from '../ui/ActionButton.svelte'
   import EditTable from './EditTable.svelte'
@@ -12,7 +12,7 @@
   const endpoints = $derived(controller.children.filter((c) => c.kind === 'endpoint'))
 </script>
 
-<EditTable heads={[FIELD.name, FIELD.method, FIELD.path, '']} empty={endpoints.length === 0} emptyText={ENTITY.endpoint.none}>
+<EditTable heads={[FIELD.name, FIELD.method, FIELD.path, '']} empty={endpoints.length === 0} emptyText={noneLabel('endpoint')}>
   {#each endpoints as endpoint (endpoint.key)}
     <EndpointTableRow node={endpoint} />
   {/each}

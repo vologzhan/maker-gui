@@ -40,6 +40,7 @@ func unique(c *Column) bool { return c.Unique && !c.Pk }
 // Diff — миграция от base к cur: up переводит base в cur, down — обратно.
 // Переименования распознаются по id; пустая разница — пустые строки.
 func Diff(base, cur Schema) (up, down string) {
+	cur = adoptIds(base, cur)
 	pairs := pairTables(base, cur)
 
 	back := make([]tablePair, len(pairs))
@@ -48,6 +49,57 @@ func Diff(base, cur Schema) (up, down string) {
 	}
 
 	return render(pairs, newRefs(base), newRefs(cur)), render(back, newRefs(cur), newRefs(base))
+}
+
+// adoptIds — копия cur, где таблица или колонка, удалённая и созданная заново с тем же
+// именем (новый id), получает прежний id: это та же таблица или колонка, а не DROP и ADD.
+func adoptIds(base, cur Schema) Schema {
+	out := Schema{Tables: make([]Table, len(cur.Tables))}
+	for i, t := range cur.Tables {
+		t.Columns = slices.Clone(t.Columns)
+		if findTable(base, t.Id) == nil {
+			if old := tableByName(base, t.Name); old != nil && findTable(cur, old.Id) == nil {
+				t.Id = old.Id
+			}
+		}
+		out.Tables[i] = t
+	}
+
+	for i := range out.Tables {
+		t := &out.Tables[i]
+		old := findTable(base, t.Id)
+		if old == nil {
+			continue
+		}
+		for j := range t.Columns {
+			c := &t.Columns[j]
+			if findColumn(old, c.Id) != nil {
+				continue
+			}
+			if prev := columnByName(old, c.Name); prev != nil && findColumn(t, prev.Id) == nil {
+				c.Id = prev.Id
+			}
+		}
+	}
+	return out
+}
+
+func tableByName(s Schema, name string) *Table {
+	for i := range s.Tables {
+		if s.Tables[i].Name == name {
+			return &s.Tables[i]
+		}
+	}
+	return nil
+}
+
+func columnByName(t *Table, name string) *Column {
+	for i := range t.Columns {
+		if t.Columns[i].Name == name {
+			return &t.Columns[i]
+		}
+	}
+	return nil
 }
 
 // tablePair — таблица до (old) и после (new); nil — таблицы нет.
@@ -199,8 +251,18 @@ func (r *renderer) renderTable(p tablePair) []string {
 	dropPk, addPk := keyChanges(p)
 	sqls = append(sqls, dropPk...)
 
-	for _, c := range p.columns {
-		sqls = append(sqls, r.alterColumn(p, c)...)
+	// сначала удаление, затем правки, затем добавление: удалённое или переименованное
+	// имя освобождается до того, как его займёт другая колонка
+	for _, stage := range []func(columnPair) bool{
+		func(c columnPair) bool { return c.new == nil },
+		func(c columnPair) bool { return c.old != nil && c.new != nil },
+		func(c columnPair) bool { return c.old == nil },
+	} {
+		for _, c := range p.columns {
+			if stage(c) {
+				sqls = append(sqls, r.alterColumn(p, c)...)
+			}
+		}
 	}
 
 	return append(sqls, addPk...)

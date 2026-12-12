@@ -49,18 +49,31 @@ describe('Panel: стрелка назад (TASK 2, FAQ 3, 6)', () => {
   })
 })
 
-describe('Panel: шапка «← назад» с миграцией (страница не сдвигается)', () => {
-  it('миграция — в шапке сразу за стрелкой назад, до содержимого страницы', () => {
-    treeStore.roots = buildTree({ ...data, services: [{ ...svc, has_migrations: true, has_docker: false, migration: { name: '20260101000000', up: 'x', down: 'y' } }] })
-    treeStore.selected = find('entity')
-    const html = render(Panel).body.replace(/<!--[\s\S]*?-->/g, '')
-    expect(html).toMatch(/<div class="header[^"]*">\s*<button[^>]*>← Tables<\/button>\s*<div class="migration[^"]*">\s*<div class="banner[^"]*">[\s\S]*?Unapplied migration 20260101000000/)
-    expect(html.indexOf('Unapplied migration')).toBeLessThan(html.indexOf('>Columns<'))
-  })
+describe('Panel: миграция не в шапке, а блоком Migration на странице сервиса', () => {
+  const withMigration = () =>
+    buildTree({ ...data, services: [{ ...svc, has_migrations: true, migration: { name: '20260101000000', up: 'CREATE TABLE t();', down: 'DROP TABLE t;' } }] })
 
-  it('без миграции шапка та же — со стрелкой назад', () => {
+  it('шапка — только стрелка назад', () => {
+    treeStore.roots = withMigration()
     treeStore.selected = find('entity')
     const html = render(Panel).body.replace(/<!--[\s\S]*?-->/g, '')
     expect(html).toMatch(/<div class="header[^"]*">\s*<button[^>]*>← Tables<\/button>\s*<\/div>/)
+    expect(html).not.toContain('20260101000000')
+  })
+
+  it('страница сервиса: блок Migration с именем и SQL', () => {
+    treeStore.roots = withMigration()
+    treeStore.selected = find('service')
+    const html = render(Panel).body.replace(/<!--[\s\S]*?-->/g, '')
+    expect(html).toContain('<h3>Migration</h3>')
+    expect(html).toContain('20260101000000')
+    expect(html).toContain('CREATE TABLE t();')
+    expect(html).toContain('DROP TABLE t;')
+    expect(html).toContain('Apply migrations')
+  })
+
+  it('сервис без миграций в шаблоне — блока нет', () => {
+    treeStore.selected = find('service')
+    expect(render(Panel).body.replace(/<!--[\s\S]*?-->/g, '')).not.toContain('<h3>Migration</h3>')
   })
 })
