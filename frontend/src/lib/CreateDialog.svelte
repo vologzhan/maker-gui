@@ -92,7 +92,6 @@
             label={title}
             value={values.links[i]}
             {options}
-            placeholder={TEXT.choose}
             onchange={(table) => (values = withLink(values, i as 0 | 1, table))}
           />
           {@render below(`link_tables[${i}]`)}

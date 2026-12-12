@@ -6,7 +6,6 @@
     options = [],
     groups = [],
     optionLabel = (option: string) => option,
-    placeholder = '',
     label,
     invalid = false,
     disabled = false,
@@ -16,12 +15,13 @@
     options?: readonly string[]
     groups?: readonly SelectGroup[]
     optionLabel?: (option: string) => string
-    placeholder?: string
     label?: string
     invalid?: boolean
     disabled?: boolean
     onchange?: (value: string) => void
   } = $props()
+
+  const INDENT = '\u2002'
 
   const known = $derived(options.includes(value) || groups.some((group) => group.options.some((option) => option.value === value)))
 
@@ -31,25 +31,27 @@
   }
 </script>
 
-<select aria-label={label} class:invalid {disabled} {value} onchange={(e) => change(e.currentTarget.value)}>
+<select aria-label={label} class:invalid class:grouped={groups.length > 0} {disabled} {value} onchange={(e) => change(e.currentTarget.value)}>
   {#if !known}
-    <option {value} disabled hidden>{placeholder}</option>
+    <option {value} disabled hidden></option>
   {/if}
   {#each options as option (option)}
     <option value={option}>{optionLabel(option)}</option>
   {/each}
   {#each groups as group (group.label)}
-    <optgroup label={group.label}>
-      {#each group.options as option (option.value)}
-        <option value={option.value}>{option.label}</option>
-      {/each}
-    </optgroup>
+    <option value={`group:${group.label}`} disabled>{group.label}</option>
+    {#each group.options as option (option.value)}
+      <option value={option.value}>{INDENT + option.label}</option>
+    {/each}
   {/each}
 </select>
 
 <style>
   select {
     max-width: var(--field-max-width);
+  }
+  .grouped {
+    padding-left: max(0px, 6px - 0.5em);
   }
   .invalid {
     background: var(--danger-bg);

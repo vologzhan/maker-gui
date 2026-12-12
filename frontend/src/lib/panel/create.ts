@@ -15,6 +15,18 @@ export function addColumn(entityId: string) {
   return saveOrReport(() => attribute.create(createColumnBody(entityId, crypto.randomUUID(), treeStore.columnTypes[0] ?? '')))
 }
 
+export async function addLinkColumn(entityId: string, table: string): Promise<string | null> {
+  const id = crypto.randomUUID()
+  let created = false
+  await saveOrReport(async () => {
+    const { name } = await attribute.name({ entity_id: entityId, id, fk_table: table })
+    const result = await attribute.create({ ...createColumnBody(entityId, id, 'fk'), name_db: name, fk_table: table })
+    created = true
+    return result
+  })
+  return created ? id : null
+}
+
 export function addTimestampColumn(entityId: string, column: TimestampColumn) {
   return saveOrReport(() => attribute.create(timestampColumnBody(entityId, crypto.randomUUID(), column)))
 }

@@ -33,7 +33,12 @@ export function pickValue(pick: LinkPick | null): string {
 }
 
 function parsePick(value: string): LinkPick {
-  return value.startsWith(TABLE) ? { table: value.slice(TABLE.length) } : { column: value.slice(COLUMN.length) }
+  const table = pickedTable(value)
+  return table !== null ? { table } : { column: value.slice(COLUMN.length) }
+}
+
+export function pickedTable(value: string): string | null {
+  return value.startsWith(TABLE) ? value.slice(TABLE.length) : null
 }
 
 function savedValues(entity: TreeEntity): LinkValues {

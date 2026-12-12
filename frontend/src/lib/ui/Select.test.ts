@@ -7,9 +7,9 @@ function html(props: Record<string, unknown>): string {
 }
 
 describe('Select', () => {
-  it('значения нет в вариантах — скрытый недоступный вариант с подсказкой', () => {
-    const body = html({ value: '', placeholder: '— choose —' })
-    expect(body).toMatch(/<option value="" disabled(="")? hidden(="")?[^>]*>— choose —</)
+  it('значения нет в вариантах — скрытый недоступный пустой вариант', () => {
+    const body = html({ value: '' })
+    expect(body).toMatch(/<option value="" disabled(="")? hidden(="")?[^>]*><\/option>/)
     expect(body.match(/<option/g)).toHaveLength(3)
   })
 
@@ -20,11 +20,12 @@ describe('Select', () => {
     expect(body).toMatch(/<option value="post"[^>]*selected/)
   })
 
-  it('секции — optgroup с подписью, значение из секции выбрано', () => {
+  it('секции — недоступная строка с подписью и небольшим сдвигом вариантов, значение из секции выбрано', () => {
     const groups = [{ label: 'Tables', options: [{ value: 't:user', label: 'user' }] }]
     const body = html({ options: undefined, groups, value: 't:user' })
-    expect(body).toContain('<optgroup label="Tables"')
-    expect(body).toMatch(/<option value="t:user"[^>]*selected[^>]*>user</)
+    expect(body).toMatch(/<option value="group:Tables" disabled[^>]*>Tables</)
+    expect(body).not.toContain('optgroup')
+    expect(body).toMatch(/<option value="t:user"[^>]*selected[^>]*>\u2002user</)
     expect(body).not.toContain('hidden')
   })
 

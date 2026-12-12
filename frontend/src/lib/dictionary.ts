@@ -78,7 +78,6 @@ export const TEXT = {
   m2mHint: 'Choose two tables: the link table gets FK columns to them.',
   firstTable: 'First table',
   secondTable: 'Second table',
-  choose: '— choose —',
   linkColumns: 'Table columns',
   linkTables: 'All tables',
   linkColumn: (index: number) => `Link column ${index}`,
