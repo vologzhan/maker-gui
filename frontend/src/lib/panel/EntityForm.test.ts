@@ -112,11 +112,11 @@ describe('EntityForm: столбцы таблицы колонок', () => {
   })
 })
 
-describe('EntityForm: у условного имени связи нет подписи', () => {
-  it('поля имени связи с warn (Categories, Articles1) — без жёлтой рамки и подписи «change me»', () => {
+describe('EntityForm: предупреждение у условного имени связи', () => {
+  it('поля имени связи с warn (Categories, Articles1) — в жёлтой рамке, под полем «change me»; у остальных нет', () => {
     const html = render(EntityForm, { props: { node: entityWithRelations() } }).body
-    expect(html).not.toContain('change me')
-    expect(html).not.toMatch(/<div class="field[^"]*\bwarned\b/)
+    expect(html.match(/<div class="field[^"]*\bwarned\b/g)).toHaveLength(2)
+    expect(html.match(/<span class="message[^"]*\bwarning\b[^"]*">change me<\/span>/g)).toHaveLength(2)
   })
 })
 

@@ -21,6 +21,7 @@
     optionLabel = (option: string) => option,
     placeholder = '',
     message = '',
+    warning = '',
     disabled = false,
     hideLabel = false,
     oninput,
@@ -34,6 +35,7 @@
     optionLabel?: (option: string) => string
     placeholder?: string
     message?: string
+    warning?: string
     disabled?: boolean
     hideLabel?: boolean
     oninput?: (value: string) => void
@@ -62,6 +64,7 @@
   const fieldId = newFieldId()
 
   const hasError = $derived(needsValue || error !== null)
+  const warned = $derived(warning !== '' && !hasError)
 
   $effect(() => {
     if (issueKey === undefined) return
@@ -97,7 +100,7 @@
   }
 </script>
 
-<div class="field" bind:this={root} class:invalid={needsValue || error !== null} class:checkbox={kind === 'checkbox'}>
+<div class="field" bind:this={root} class:invalid={needsValue || error !== null} class:warned class:checkbox={kind === 'checkbox'}>
   {#if !hideLabel}
     <span class="title">{label}</span>
   {/if}
@@ -112,6 +115,7 @@
       {placeholder}
       disabled={disabled || busy}
       invalid={needsValue || error !== null}
+      warning={warned}
       oninput={(v) => {
         local = v
         oninput?.(v)
@@ -124,6 +128,7 @@
   {/if}
   {#if needsValue}<Message text={messageText(message)} />{/if}
   {#if error}<Message text={error} />{/if}
+  {#if warned}<Message warning text={warning} />{/if}
 </div>
 
 <style>

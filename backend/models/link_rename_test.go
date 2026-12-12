@@ -144,6 +144,17 @@ func TestRenameIndependentParts(t *testing.T) {
 	assert.Equal(t, []string{"invite.user_fk → people_fk"}, renamesOf(RenameTableLinks(b.g, gid("user"), "people")))
 }
 
+// Номер сохраняется, даже если имя без номера свободно.
+func TestRenameKeepsNumber(t *testing.T) {
+	b := &graphOf{}
+	b.table("profile", false, ref("user_id_2", "user"))
+	b.table("taken", false, ref("user_id_2", "user"), ref("user_pk_2", "profile"))
+	b.table("user", false)
+
+	assert.Equal(t, []string{"profile.user_id_2 → user_pk_2", "taken.user_id_2 → user_pk"}, renamesOf(PkEditLinks(b.g, gid("user"), "pk", PkWarning{})))
+	assert.Contains(t, renamesOf(RenameTableLinks(b.g, gid("user"), "people")), "profile.user_id_2 → people_id_2")
+}
+
 // Правка PK: имена по новому имени PK, предупреждение (№15, №24) — часть списка.
 func TestPkEditLinks(t *testing.T) {
 	b := &graphOf{}

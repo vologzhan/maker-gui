@@ -85,19 +85,23 @@ func (r *renamer) renameColumns(target GraphTable, newPk string) {
 	}
 }
 
-// layerRenames — переименования слоёв колонки c, которые ссылаются на target; занятое имя —
-// следующий свободный номер.
+// layerRenames — переименования слоёв колонки c, которые ссылаются на target; номер
+// сохраняется, занятое имя — следующий свободный номер.
 func (r *renamer) layerRenames(c GraphColumn, target uuid.UUID, from, to FkParts) []layerRename {
 	var out []layerRename
 	for _, l := range c.Layers {
 		if l.Target != target {
 			continue
 		}
-		base, ok := RenamedFkName(l.Name, from, to, c.Link)
+		base, suffix, ok := RenamedFkName(l.Name, from, to, c.Link)
 		if !ok {
 			continue
 		}
-		name := FreeName(base, r.takenColumns(c), goName)
+		taken := r.takenColumns(c)
+		name := base + suffix
+		if FreeName(name, taken, goName) != name {
+			name = FreeName(base, taken, goName)
+		}
 		if name == l.Name {
 			continue
 		}

@@ -20,6 +20,19 @@ describe('Field: ошибка поля из дерева (№4, шаг 7б)', ()
   })
 })
 
+describe('Field: предупреждение warning', () => {
+  it('жёлтая рамка и текст под полем; при ошибке — только ошибка', () => {
+    const props = { label: 'Name', value: '', warning: 'change me', onsave: noop }
+    const html = render(Field, { props }).body
+    expect(html).toMatch(/<div class="field[^"]*\bwarned\b/)
+    expect(html).toContain('change me')
+    const failed = render(Field, { props: { ...props, message: 'required' } }).body
+    expect(failed).toContain('not filled')
+    expect(failed).not.toContain('change me')
+    expect(failed).not.toMatch(/\bwarned\b/)
+  })
+})
+
 describe('Field: фокус только по щелчку в само поле', () => {
   it('обёртка поля — не label, поле подписано через aria-label', () => {
     const html = render(Field, { props: { label: 'Path', value: '/x', onsave: noop } }).body

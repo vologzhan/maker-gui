@@ -46,43 +46,43 @@ func (e *Entity) TakenColumnNames() ([]Named, error) {
 // FkParts — имена, за которыми следует имя FK-колонки: таблица-цель и её PK.
 type FkParts struct{ Table, Pk string }
 
-// RenamedFkName — имя name FK-колонки после смены имён цели from на to, без номера (его выдаёт
-// FreeName). Части независимы: окончание _<pk> следует за PK (inviter_id → inviter_uuid), имя таблицы
+// RenamedFkName — имя name FK-колонки после смены имён цели from на to: имя без номера и прежний
+// номер после PK (_N или пусто). Части независимы: окончание _<pk> следует за PK (inviter_id → inviter_uuid), имя таблицы
 // в начале или конце остатка — за таблицей (user_fk → people_fk). false — меняющейся части в имени нет.
-func RenamedFkName(name string, from, to FkParts, link bool) (string, bool) {
-	stem, pk := cutPk(name, from, link)
+func RenamedFkName(name string, from, to FkParts, link bool) (base, suffix string, ok bool) {
+	stem, pk, suffix := cutPk(name, from, link)
 	newStem := renamedTablePart(stem, from.Table, to.Table)
 	newPk := pk
 	if pk != "" && from.Pk != to.Pk {
 		newPk = to.Pk
 	}
 	if newStem == stem && newPk == pk {
-		return "", false
+		return "", "", false
 	}
 	if newPk == "" {
-		return newStem, true
+		return newStem, "", true
 	}
 
-	return newStem + "_" + newPk, true
+	return newStem + "_" + newPk, suffix, true
 }
 
-// cutPk — имя FK-колонки без окончания _<pk>[_N] и само окончание; у связующей колонки (link)
-// окончанием считается и id в <таблица>_id[_N]. Окончания нет — имя как есть и пусто.
-func cutPk(name string, target FkParts, link bool) (stem, pk string) {
+// cutPk — имя FK-колонки без окончания _<pk>[_N], сам PK и номер (_N или пусто); у связующей колонки (link)
+// окончанием считается и id в <таблица>_id[_N]. Окончания нет — имя как есть.
+func cutPk(name string, target FkParts, link bool) (stem, pk, suffix string) {
 	names := []string{name}
 	if i := strings.LastIndexByte(name, '_'); i > 0 && numbered(name, name[:i]) {
 		names = append(names, name[:i])
 	}
 	for _, n := range names {
 		if stem, ok := strings.CutSuffix(n, "_"+target.Pk); ok && stem != "" && target.Pk != "" {
-			return stem, target.Pk
+			return stem, target.Pk, name[len(n):]
 		}
 		if link && target.Table != "" && n == target.Table+"_id" {
-			return target.Table, "id"
+			return target.Table, "id", name[len(n):]
 		}
 	}
 
-	return name, ""
+	return name, "", ""
 }
 
 // renamedTablePart — stem, где имя таблицы from целиком, в начале или в конце (по границе _)

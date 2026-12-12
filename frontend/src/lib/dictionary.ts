@@ -65,6 +65,7 @@ export const TEXT = {
   collapse: 'Collapse',
   empty: 'Nothing yet.',
   notFilled: 'not filled',
+  changeMe: 'change me',
   migration: 'Migration',
   newMigration: 'New migration',
   newMigrationTitle: 'Has an unapplied migration',

@@ -17,7 +17,7 @@ func TestRenamedFkName(t *testing.T) {
 	}{
 		{"user_id", pk("id", "uuid"), false, "user_uuid"},
 		{"inviter_id", pk("id", "uuid"), false, "inviter_uuid"},
-		{"inviter_id_2", pk("id", "uuid"), false, "inviter_uuid"},
+		{"inviter_id_2", pk("id", "uuid"), false, "inviter_uuid_2"},
 		{"inviter_id_1", pk("id", "uuid"), false, ""},
 		{"user_fk", pk("id", "uuid"), false, ""},
 		{"paid", pk("id", "uuid"), false, ""},
@@ -28,7 +28,7 @@ func TestRenamedFkName(t *testing.T) {
 		{"user_id_2", pk("uuid", "id"), true, ""},
 		{"author_id", pk("uuid", "key"), true, ""},
 		{"user_id", table("id"), false, "people_id"},
-		{"user_id_2", table("id"), false, "people_id"},
+		{"user_id_2", table("id"), false, "people_id_2"},
 		{"user_fk", table("id"), false, "people_fk"},
 		{"user", table("id"), false, "people"},
 		{"user_id", table("uuid"), false, "people_id"},
@@ -40,8 +40,8 @@ func TestRenamedFkName(t *testing.T) {
 		{"superuser_id", table("id"), false, ""},
 	}
 	for _, tc := range tests {
-		got, ok := RenamedFkName(tc.name, tc.parts[0], tc.parts[1], tc.link)
-		assert.Equal(t, tc.want, got, "%s %v link %v", tc.name, tc.parts, tc.link)
+		base, suffix, ok := RenamedFkName(tc.name, tc.parts[0], tc.parts[1], tc.link)
+		assert.Equal(t, tc.want, base+suffix, "%s %v link %v", tc.name, tc.parts, tc.link)
 		assert.Equal(t, tc.want != "", ok, tc.name)
 	}
 }
