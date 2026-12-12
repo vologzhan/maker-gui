@@ -1,6 +1,7 @@
 export interface Toast {
   id: number
   text: string
+  error: boolean
 }
 
 const LIFETIME_MS = 6000
@@ -13,10 +14,14 @@ export function dismiss(id: number): void {
   if (i >= 0) toasts.splice(i, 1)
 }
 
-export function notify(text: string): void {
+function show(text: string, error: boolean): void {
   const id = nextId++
-  toasts.push({ id, text })
+  toasts.push({ id, text, error })
   setTimeout(() => dismiss(id), LIFETIME_MS)
+}
+
+export function notify(text: string): void {
+  show(text, false)
 }
 
 export function errorText(error: unknown): string {
@@ -24,5 +29,5 @@ export function errorText(error: unknown): string {
 }
 
 export function notifyError(error: unknown): void {
-  notify(errorText(error))
+  show(errorText(error), true)
 }

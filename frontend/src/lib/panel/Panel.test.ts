@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import type { TreeGet, TreeService } from '../../api/response/tree'
+import { migrationErrors } from '../migrationErrors.svelte'
 import { treeStore } from '../state.svelte'
 import { buildTree, flatten, type TreeNode } from '../tree'
 import Panel from './Panel.svelte'
@@ -75,5 +76,21 @@ describe('Panel: миграция не в шапке, а блоком Migration 
   it('сервис без миграций в шаблоне — блока нет', () => {
     treeStore.selected = find('service')
     expect(render(Panel).body.replace(/<!--[\s\S]*?-->/g, '')).not.toContain('<h3>Migration</h3>')
+  })
+
+  it('ошибка миграции — сразу под кнопкой Apply migrations, до SQL', () => {
+    treeStore.roots = withMigration()
+    treeStore.selected = find('service')
+    migrationErrors.a = 'boom: EOF'
+    try {
+      const html = render(Panel).body
+      const button = html.indexOf('Apply migrations')
+      const error = html.indexOf('boom: EOF')
+      expect(button).toBeGreaterThan(-1)
+      expect(error).toBeGreaterThan(button)
+      expect(error).toBeLessThan(html.indexOf('CREATE TABLE t();'))
+    } finally {
+      delete migrationErrors.a
+    }
   })
 })

@@ -21,8 +21,8 @@
 <div class="service-section">
   <SectionHeader level="h3" heading={group.title ?? ''} {meta} />
   <ActionRow {group} />
-  {@render children()}
   {#if error}<Message pre text={error} />{/if}
+  {@render children()}
 </div>
 
 <style>

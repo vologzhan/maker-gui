@@ -7,7 +7,7 @@
 
 <div class="toasts" aria-live="polite">
   {#each toasts as toast (toast.id)}
-    <div class="toast" role="alert">
+    <div class="toast" class:error={toast.error} role={toast.error ? 'alert' : 'status'}>
       <span>{toast.text}</span>
       <button aria-label={TEXT.close} onclick={() => dismiss(toast.id)}>
         <Icon icon={icons.close} size="small" />
@@ -33,8 +33,11 @@
     max-width: var(--dialog-width);
     padding: 8px 10px;
     border-radius: 4px;
-    background: var(--danger);
+    background: var(--ok);
     color: var(--on-fill);
+  }
+  .toast.error {
+    background: var(--danger);
   }
   .toast button {
     border: none;

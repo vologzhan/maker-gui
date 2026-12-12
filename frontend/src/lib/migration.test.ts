@@ -67,13 +67,13 @@ describe('applyMigration (FAQ 27)', () => {
     mocks.migrate.mockRejectedValue(new Error('make: *** [migrate-up] Error 1'))
     await applyMigration(find('shop'), true)
     expect(migrationErrors.shop).toBe('make: *** [migrate-up] Error 1')
-    expect(toasts.map((t) => t.text)).toEqual(['make: *** [migrate-up] Error 1'])
+    expect(toasts.map((t) => [t.text, t.error])).toEqual([['make: *** [migrate-up] Error 1', true]])
   })
 
   it('из меню: успех — тост', async () => {
     mocks.migrate.mockResolvedValue({})
     await applyMigration(find('shop'), true)
-    expect(toasts.map((t) => t.text)).toEqual(['Migrations of service shop applied'])
+    expect(toasts.map((t) => [t.text, t.error])).toEqual([['Migrations of service shop applied', false]])
   })
 
   it('из плашки: ошибка только в плашке', async () => {
