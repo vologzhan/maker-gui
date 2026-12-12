@@ -35,7 +35,7 @@ func (r *Repository) DeleteTable(id uuid.UUID, req LinkRequest) (*models.LinkLis
 	if !ok {
 		return &list, nil
 	}
-	plan, err := r.deletePlan(serviceId, id, g, ops, true)
+	plan, err := r.deletePlan(serviceId, id, g, ops)
 	if err != nil {
 		return nil, err
 	}
@@ -76,9 +76,8 @@ func (p *deleteOps) written() bool {
 	return len(p.tables)+len(p.unlinked)+len(p.deleted) > 0
 }
 
-// deletePlan — действия ops; ссылки на root разрываются, сама root удаляется, если deleteRoot
-// (при отключении PK связки — нет); проверка до первой мутации.
-func (r *Repository) deletePlan(serviceId, root uuid.UUID, g models.LinkGraph, ops []models.LinkOp, deleteRoot bool) (*deleteOps, error) {
+// deletePlan — действия ops; ссылки на root разрываются, сама root удаляется; проверка до первой мутации.
+func (r *Repository) deletePlan(serviceId, root uuid.UUID, g models.LinkGraph, ops []models.LinkOp) (*deleteOps, error) {
 	p := &deleteOps{
 		gone: map[uuid.UUID]bool{root: true}, refs: map[string]uuid.UUID{}, graph: g,
 		draftLinks: map[uuid.UUID][]int{},
@@ -103,9 +102,7 @@ func (r *Repository) deletePlan(serviceId, root uuid.UUID, g models.LinkGraph, o
 			return nil, err
 		}
 	}
-	if deleteRoot {
-		p.addTable(r, root)
-	}
+	p.addTable(r, root)
 
 	return p, nil
 }

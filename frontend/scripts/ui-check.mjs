@@ -475,12 +475,6 @@ async function shoot(page, base, out, svc, self, /** @type {Set<string> | null} 
   await open(page, base, [svc, 'entities', 'triple_tag'])
   await page.getByRole('combobox', { name: 'Link column 1' }).waitFor()
   await shot('13i-page-entity-m2m-empty')
-  await open(page, base, [svc, 'entities', 'product_tag'])
-  await page.getByRole('button', { name: 'Disable PK', exact: true }).click()
-  const pkCheck = page.getByRole('checkbox', { name: 'many-to-many' })
-  await page.getByText('Enable PK first', { exact: true }).waitFor()
-  if (!(await pkCheck.isDisabled())) throw new Error('чекбокс many-to-many при выключенном PK не неактивен')
-  await shot('13j-page-entity-m2m-pk-off')
   if (self) {
     const fixed = page.getByRole('treeitem').filter({ has: page.getByText(self, { exact: true }) }).filter({ has: page.getByText('maker', { exact: true }) })
     await fixed.getByText(self, { exact: true }).click()

@@ -30,8 +30,7 @@
 </script>
 
 <div class="m2m-row">
-  <Checkbox text={TEXT.m2m} title={row.hint} checked={pending?.m2m ?? row.checked} disabled={row.disabled || pending !== null} onchange={(checked) => write(toggleM2m(data, checked))} />
-  {#if row.hint}<span class="hint">{row.hint}</span>{/if}
+  <Checkbox text={TEXT.m2m} checked={pending?.m2m ?? row.checked} disabled={pending !== null} onchange={(checked) => write(toggleM2m(data, checked))} />
   {#if row.checked}
     {#each row.selects as select, i (i)}
       <GoToField target={tableTarget(section, select.fkTable)}>
@@ -56,9 +55,5 @@
     align-items: center;
     gap: 8px;
     margin: 8px 0;
-  }
-  .hint {
-    color: var(--muted);
-    font-size: var(--font-small);
   }
 </style>

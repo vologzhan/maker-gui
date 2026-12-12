@@ -210,11 +210,11 @@ export function writeM2m(d: TreeEntity, body: M2mBody): Promise<{ errors: FieldE
   return writeEntity({ ...body, version: '', choices: [] }, () => linkTableDialog(d.name, body.name))
 }
 
-export function writeAttribute(table: string, linkColumns: string[], a: TreeAttribute, change: AttributeChange): Promise<{ errors: FieldError[] }> {
+export function writeAttribute(table: string, a: TreeAttribute, change: AttributeChange): Promise<{ errors: FieldError[] }> {
   const body = attributeUpdate(a, change)
   return writeLinked(
     (version, choices) => attribute.update({ ...body, version, choices }),
-    (linked) => attributeDialog(table, linkColumns, a, change, linked),
+    (linked) => attributeDialog(table, a, change, linked),
     a.id,
   )
 }

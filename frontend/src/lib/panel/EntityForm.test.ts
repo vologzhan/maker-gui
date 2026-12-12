@@ -152,30 +152,19 @@ describe('EntityForm: кнопка «auto» у Default', () => {
   })
 })
 
-describe('EntityForm: PK связки — кнопка «enable»/«disable» вместо чекбокса (FAQ 40)', () => {
-  const pk = (primary_key: boolean) => ({ id: 'pk', name_db: 'id', type: 'int', length: 0, default: '',
-    fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key, unique: false, link: false, pk_row: true,
-    draft: false, errors: [] })
-  const html = (m2m: boolean, primary_key: boolean) => {
+describe('EntityForm: строка PK', () => {
+  it('Unique отмечен и заблокирован, кнопки удаления и переключения PK нет — и у связки', () => {
     const node = entityNode()
     const data = node.data as TreeEntity
-    data.m2m = m2m
-    data.attributes = [pk(primary_key)] as TreeEntity['attributes']
-    return render(EntityForm, { props: { node } }).body
-  }
-
-  it('включённый PK — «disable», выключенный — «enable»; чекбокса «Включить» нет', () => {
-    expect(html(true, true)).toMatch(/aria-label="Disable PK"[^>]*>disable<\/button>/)
-    expect(html(true, false)).toMatch(/aria-label="Enable PK"[^>]*>enable<\/button>/)
-    expect(html(true, true)).not.toContain('aria-label="Enable"')
-  })
-
-  it('«disable» — красная заливка, «enable» — зелёная, текст белый (№14)', () => {
-    expect(html(true, true)).toMatch(/<button class="text-button danger[^"]*"[^>]*>disable<\/button>/)
-    expect(html(true, false)).toMatch(/<button class="text-button add[^"]*"[^>]*>enable<\/button>/)
-  })
-
-  it('у обычной таблицы кнопки нет', () => {
-    expect(html(false, true)).not.toContain('>disable<')
+    data.m2m = true
+    data.attributes = [{ id: 'pk', name_db: 'id', type: 'int', length: 0, default: '',
+      fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: true, unique: false, link: false, pk_row: true,
+      draft: false, errors: [] }]
+    const html = render(EntityForm, { props: { node } }).body
+    const unique = html.match(/<input[^>]*aria-label="Unique"[^>]*>/)?.[0] ?? ''
+    expect(unique).toContain('checked')
+    expect(unique).toContain('disabled')
+    expect(html).not.toMatch(/(Disable|Enable) PK/)
+    expect(html).not.toContain('aria-label="Delete column"')
   })
 })

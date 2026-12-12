@@ -80,8 +80,8 @@ func (r *Repository) pkDraft(entityId uuid.UUID) *Draft[models.AttributeValues] 
 	return nil
 }
 
-// newTablePk — id и значения строки PK создаваемой таблицы. Черновик PK с ошибками или выключенный
-// (PK связки) остаётся поверх строки PK по умолчанию: settled = false.
+// newTablePk — id и значения строки PK создаваемой таблицы. Черновик PK с ошибками
+// остаётся поверх строки PK по умолчанию: settled = false.
 func (r *Repository) newTablePk(entityId uuid.UUID) (id uuid.UUID, v models.AttributeValues, settled bool, err error) {
 	d := r.pkDraft(entityId)
 	if d == nil {
@@ -91,7 +91,7 @@ func (r *Repository) newTablePk(entityId uuid.UUID) (id uuid.UUID, v models.Attr
 	if err != nil {
 		return uuid.Nil, models.AttributeValues{}, false, err
 	}
-	if len(errs) > 0 || !d.Values.PrimaryKey {
+	if len(errs) > 0 {
 		return d.Id, models.NewPkValues(), false, nil
 	}
 
@@ -193,20 +193,9 @@ func (r *Repository) attributeKind() draftKind[models.AttributeValues] {
 	return draftKind[models.AttributeValues]{
 		store:    &r.attrDrafts,
 		errorsOf: r.AttributeErrors,
-		ready:    r.attributeReady,
+		ready:    func(d *Draft[models.AttributeValues]) bool { _, ok := r.entities[d.ParentId]; return ok },
 		write:    r.writeAttribute,
 	}
-}
-
-// attributeReady — таблица записана; выключенная строка PK связки (черновик без колонки на диске)
-// не пишется, пока PK не включат.
-func (r *Repository) attributeReady(d *Draft[models.AttributeValues]) bool {
-	if _, ok := r.entities[d.ParentId]; !ok {
-		return false
-	}
-	_, written := r.attributes[d.Id]
-
-	return written || !d.Values.PkRow || d.Values.PrimaryKey
 }
 
 // PutAttribute сохраняет колонку id; при создании родитель — таблица или черновик таблицы entityId.
@@ -216,21 +205,15 @@ func (r *Repository) PutAttribute(entityId, id uuid.UUID, v models.AttributeValu
 	if err != nil {
 		return nil, err
 	}
-	if v, err = r.attributeValues(parentId, id, v); err != nil {
-		return nil, err
-	}
 
-	return put(r, r.attributeKind(), parentId, id, v, how)
+	return put(r, r.attributeKind(), parentId, id, r.attributeValues(parentId, id, v), how)
 }
 
 // attributeValues — значения правки колонки id таблицы parentId: роли задаёт сервер; строка PK
 // незаписанной таблицы следует за типом (FollowPkType).
-func (r *Repository) attributeValues(parentId, id uuid.UUID, v models.AttributeValues) (models.AttributeValues, error) {
-	var err error
-	if v.Link, v.PkRow, err = r.attributeRole(id); err != nil {
-		return v, err
-	}
-	if _, written := r.entities[parentId]; !written && v.PkRow && v.PrimaryKey {
+func (r *Repository) attributeValues(parentId, id uuid.UUID, v models.AttributeValues) models.AttributeValues {
+	v.Link, v.PkRow = r.attributeRole(id)
+	if _, written := r.entities[parentId]; !written && v.PkRow {
 		v.FollowPkType(r.attrDrafts.find(id).Values, func(name string) bool {
 			return !slices.ContainsFunc(r.attrDrafts.children(parentId), func(d *Draft[models.AttributeValues]) bool {
 				return d.Id != id && strcase.ToSnake(d.Values.NameDb) == name
@@ -238,20 +221,11 @@ func (r *Repository) attributeValues(parentId, id uuid.UUID, v models.AttributeV
 		})
 	}
 
-	return v, nil
+	return v
 }
 
-// attributeParent — таблица записанной колонки, черновика или виртуальной строки PK связки id;
-// при создании — entityId.
+// attributeParent — таблица записанной колонки или черновика id; при создании — entityId.
 func (r *Repository) attributeParent(entityId, id uuid.UUID, how Put) (uuid.UUID, error) {
-	if r.attrDrafts.find(id) == nil {
-		if e, err := r.pkRowEntity(id); e != nil || err != nil {
-			if err != nil {
-				return uuid.Nil, err
-			}
-			return e.Id(), nil
-		}
-	}
 	written := func(id uuid.UUID) (uuid.UUID, bool) {
 		a, ok := r.attributes[id]
 		if !ok {
@@ -263,37 +237,22 @@ func (r *Repository) attributeParent(entityId, id uuid.UUID, how Put) (uuid.UUID
 	return nodeParent(how, id, entityId, written, &r.attrDrafts, r.entityExists, "attribute")
 }
 
-// writeAttribute пишет колонку: выключение PK связки (строка остаётся черновиком), включение
-// (строка PK встаёт первой), изменение записанной или создание новой с id черновика.
+// writeAttribute изменяет записанную колонку или создаёт новую с id черновика.
 func (r *Repository) writeAttribute(d *Draft[models.AttributeValues]) error {
 	e, err := r.Entity(d.ParentId)
 	if err != nil {
 		return err
 	}
 	v := d.Values
-	attr, written := r.attributes[d.Id]
-	switch {
-	case written && v.PkRow && !v.PrimaryKey:
-		if err := r.disablePk(e, attr); err != nil {
-			return err
-		}
-		delete(r.attributes, d.Id)
-		r.attrDrafts.remove(d.Id)
-		r.attrDrafts.save(d.Id, e.Id(), v)
-		return nil
-	case written:
+	if attr, written := r.attributes[d.Id]; written {
 		return r.updateAttribute(e, attr, v)
 	}
 
 	return r.ChangeTables(e.Service(), func() error {
-		create := func() (*models.Attribute, error) { return models.NewAttribute(e, d.Id, v) }
-		if v.PkRow {
-			create = func() (*models.Attribute, error) { return e.EnablePk(d.Id, v) }
-		}
 		if err := e.ResolveFk(&v); err != nil {
 			return err
 		}
-		a, err := create()
+		a, err := models.NewAttribute(e, d.Id, v)
 		if err != nil {
 			return err
 		}

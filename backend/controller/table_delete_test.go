@@ -143,54 +143,42 @@ func TestDeleteReferencedTableChangedOnDisk(t *testing.T) {
 }
 
 // Связка при удалении цели (№2, №6): Delete удаляет связку; Unlink оставляет её, колонка без
-// цели, после выбора новой таблицы связка восстанавливается (PK включён и выключен).
+// цели, после выбора новой таблицы связка восстанавливается.
 func TestDeleteLinkTarget(t *testing.T) {
-	for _, pkOff := range []bool{false, true} {
-		t.Run(map[bool]string{false: "PK включён", true: "PK выключен"}[pkOff], func(t *testing.T) {
-			dir := t.TempDir()
-			a := newPostTag(t, dir)
-			if pkOff {
-				pkId := attributeNamed(a, "post_tag", "id")["id"].(string)
-				a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "primary_key": false})
-			}
-			code, out := deleteWith(a, entityIdNamed(a, "post"), map[string]string{"post_tag": "unlink"})
-			require.Equal(t, http.StatusOK, code, "%v", out)
-			assert.NoFileExists(t, filepath.Join(dir, "shop/entity/post.go"))
-			link := filepath.Join(dir, "shop/entity/post-tag.go")
-			assert.NotContains(t, readFile(t, link), "fk=post")
-			assert.NotContains(t, readFile(t, filepath.Join(dir, "shop/entity/tag.go")), "m2m:")
-			col := attributeNamed(a, "post_tag", "post_id")
-			assert.Equal(t, "fk", col["type"])
-			assert.Equal(t, pkOff, col["primary_key"])
-			if pkOff {
-				assert.Contains(t, currentMigrationUp(a), "PRIMARY KEY (post_id,tag_id)")
-			}
+	t.Run("unlink", func(t *testing.T) {
+		dir := t.TempDir()
+		a := newPostTag(t, dir)
+		code, out := deleteWith(a, entityIdNamed(a, "post"), map[string]string{"post_tag": "unlink"})
+		require.Equal(t, http.StatusOK, code, "%v", out)
+		assert.NoFileExists(t, filepath.Join(dir, "shop/entity/post.go"))
+		assert.NotContains(t, readFile(t, filepath.Join(dir, "shop/entity/post-tag.go")), "fk=post")
+		assert.NotContains(t, readFile(t, filepath.Join(dir, "shop/entity/tag.go")), "m2m:")
+		col := attributeNamed(a, "post_tag", "post_id")
+		assert.Equal(t, "fk", col["type"])
 
-			out = a.ok("PUT", "/api/attribute/"+col["id"].(string), map[string]any{"name_db": "post_id", "type": "fk", "fk_table": "x", "primary_key": pkOff})
-			assert.Equal(t, []string{}, errorsOf(out))
-			assert.Equal(t, true, attributeNamed(a, "post_tag", "post_id")["link"])
-			assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/tag.go")), "m2m:post_tag,")
-		})
-	}
-
-	dir := t.TempDir()
-	a := newPostTag(t, dir)
-	code, out := deleteWith(a, entityIdNamed(a, "post"), map[string]string{"post_tag": "delete"})
-	require.Equal(t, http.StatusOK, code, "%v", out)
-	assert.NoFileExists(t, filepath.Join(dir, "shop/entity/post-tag.go"))
-	assert.NoFileExists(t, filepath.Join(dir, "shop/entity/post.go"))
-	assert.FileExists(t, filepath.Join(dir, "shop/entity/tag.go"))
+		out = a.ok("PUT", "/api/attribute/"+col["id"].(string), map[string]any{"name_db": "post_id", "type": "fk", "fk_table": "x"})
+		assert.Equal(t, []string{}, errorsOf(out))
+		assert.Equal(t, true, attributeNamed(a, "post_tag", "post_id")["link"])
+		assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/tag.go")), "m2m:post_tag,")
+	})
+	t.Run("delete", func(t *testing.T) {
+		dir := t.TempDir()
+		a := newPostTag(t, dir)
+		code, out := deleteWith(a, entityIdNamed(a, "post"), map[string]string{"post_tag": "delete"})
+		require.Equal(t, http.StatusOK, code, "%v", out)
+		assert.NoFileExists(t, filepath.Join(dir, "shop/entity/post-tag.go"))
+		assert.NoFileExists(t, filepath.Join(dir, "shop/entity/post.go"))
+		assert.FileExists(t, filepath.Join(dir, "shop/entity/tag.go"))
+	})
 }
 
-// Сервис собирается после удаления таблиц с Unlink и Delete (связка, обычная FK, PK выключен).
+// Сервис собирается после удаления таблиц с Unlink и Delete (связка, обычная FK).
 func TestGoServiceBuildsAfterLinkedDelete(t *testing.T) {
 	if testing.Short() {
 		t.Skip("собирает сгенерированный сервис")
 	}
 	dir := t.TempDir()
 	a := newPostTag(t, dir)
-	pkId := attributeNamed(a, "post_tag", "id")["id"].(string)
-	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "primary_key": false})
 	a.ok("POST", "/api/attribute/entity/"+entityIdNamed(a, "x"), map[string]any{"id": uuid.New().String(), "name_db": "tag_id", "type": "fk", "fk_table": "tag"})
 	svc := filepath.Join(dir, "shop")
 

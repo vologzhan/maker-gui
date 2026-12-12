@@ -175,7 +175,7 @@ type AttributeValues struct {
 	Unique     bool
 	// Link — связующая колонка связки m2m (входит в связующую пару, Attribute.Link); задаётся сервером, не запросом
 	Link bool
-	// PkRow — строка PK таблицы, в том числе выключенная строка PK связки; задаётся сервером (FAQ 40)
+	// PkRow — строка PK таблицы; задаётся сервером (FAQ 40)
 	PkRow bool
 }
 
@@ -197,7 +197,6 @@ func (v AttributeValues) Validate() FieldErrors {
 	if v.Link && v.Type.Name != typeconv.ColumnFk {
 		errs = append(errs, bad("type", "link column of many-to-many table must be fk")...)
 	}
-	// у колонок пары выключенного PK связки флаг PK — составной ключ (№6)
 	if v.PkRow {
 		errs = append(errs, v.primaryKeyErrors()...)
 	}

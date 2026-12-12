@@ -174,29 +174,6 @@ func (s *Service) checkEntityNameFree(name string, self *Entity) error {
 // LinkSlots — число связующих колонок связки (FAQ 28).
 const LinkSlots = 2
 
-// PkRowSlotId — детерминированный id выключенной строки PK связки, когда её черновика нет
-// (после перезапуска, FAQ 40): UUID v5 от id связки. Id таблицы постоянен до перечитывания
-// исходников, имена не годятся — таблицу могут переименовать.
-func (e *Entity) PkRowSlotId() uuid.UUID {
-	return uuid.NewSHA1(e.Id(), []byte("pk"))
-}
-
-// PkDisabled — PK связки выключен: ключ составной из связующих колонок (FAQ 29).
-func (e *Entity) PkDisabled() (bool, error) {
-	links, err := e.links()
-	if err != nil || !e.M2m() {
-		return false, err
-	}
-
-	for _, a := range links {
-		if a.PrimaryKey() {
-			return true, nil
-		}
-	}
-
-	return false, nil
-}
-
 // links — записанные связующие колонки таблицы в порядке файла (колонки читаются из файла).
 func (e *Entity) links() ([]*Attribute, error) {
 	if _, err := e.Attributes(); err != nil {
@@ -232,14 +209,15 @@ func (e *Entity) attributesByIds(ids []uuid.UUID) []*Attribute {
 }
 
 // SetLinks — признак связки и связующая пара (EntityUpdate, FAQ 2, 4, 11, 13, 18). m2m=false снимает
-// связку: явная пара сбрасывается, при выключенном PK — 409. m2m=true: columns — новая пара, пусто —
+// связку: явная пара сбрасывается. m2m=true: columns — новая пара, пусто —
 // пара не меняется (при включении — правило №9). changed — связующая пара сменилась.
 func (e *Entity) SetLinks(m2m bool, columns []uuid.UUID) (changed bool, err error) {
 	if _, err := e.Attributes(); err != nil {
 		return false, err
 	}
 	if !m2m {
-		return false, e.unsetM2m()
+		e.pair = nil
+		return false, e.node.SetValues(map[string]string{entityM2m: typeconv.BoolToString(false)})
 	}
 	if len(columns) > 0 {
 		if changed, err = e.setPair(columns); err != nil {
@@ -255,23 +233,8 @@ func (e *Entity) SetLinks(m2m bool, columns []uuid.UUID) (changed bool, err erro
 	return changed, e.node.SetValues(map[string]string{entityM2m: typeconv.BoolToString(true)})
 }
 
-// unsetM2m снимает признак связки; при выключенном PK — 409 (ключ составной из связующих, FAQ 4).
-func (e *Entity) unsetM2m() error {
-	disabled, err := e.PkDisabled()
-	if err != nil {
-		return err
-	}
-	if disabled {
-		return FieldErr("m2m", "many-to-many of table '%s' can't be removed while its primary key is disabled", e.NameDb())
-	}
-	e.pair = nil
-
-	return e.node.SetValues(map[string]string{entityM2m: typeconv.BoolToString(false)})
-}
-
 // setPair задаёт связующую пару из колонок columns: FK-колонки этой таблицы с FK-таблицей, разные
-// (400). При выключенном PK ,pk переходит на новую пару (FAQ 11). Шаблон без связей при включённом
-// PK хранит только пару правила №9 (409). false — пара та же.
+// (400). Шаблон без связей хранит только пару правила №9 (409). false — пара та же.
 func (e *Entity) setPair(columns []uuid.UUID) (bool, error) {
 	t := e.relTable()
 	for _, id := range columns {
@@ -288,18 +251,7 @@ func (e *Entity) setPair(columns []uuid.UUID) (bool, error) {
 	if len(old) == LinkSlots && old[0].Id() == pair[0] && old[1].Id() == pair[1] {
 		return false, nil
 	}
-	disabled, err := e.PkDisabled()
-	if err != nil {
-		return false, err
-	}
-	if disabled {
-		if err := setPrimaryKey(old, false); err != nil {
-			return false, err
-		}
-		if err := setPrimaryKey(e.attributesByIds(pair[:]), true); err != nil {
-			return false, err
-		}
-	} else if def, ok := defaultLinkPair(t); !e.hasRelations() && (!ok || def != pair) {
+	if def, ok := defaultLinkPair(t); !e.hasRelations() && (!ok || def != pair) {
 		return false, FieldErr("link_columns", "template of table '%s' has no relations to keep the chosen link columns", e.NameDb())
 	}
 	e.pair = pair[:]
@@ -338,7 +290,7 @@ func (e *Entity) relTable() RelTable {
 	for _, a := range e.attributes {
 		t.Columns = append(t.Columns, RelColumn{
 			Id: a.Id(), Name: a.NameDb(), FkTable: a.FkTable(), FkColumn: a.FkColumn(),
-			Unique: a.Unique(), Pk: a.PrimaryKey(),
+			Unique: a.Unique(),
 		})
 	}
 
@@ -359,73 +311,6 @@ func (e *Entity) readLinkPair(files map[string][]fileRelation) error {
 		e.pair = pair[:]
 	} else if pairBroken(t, files) {
 		e.pair = []uuid.UUID{}
-	}
-
-	return nil
-}
-
-// CheckDisablePk — PK связки можно выключить: обе связующие колонки на месте и с целью (№6:
-// колонка пары бывает и без цели). Ссылки на связку разбирает список (DisablePkLinks, TASK п. 5).
-func (e *Entity) CheckDisablePk() error {
-	links, err := e.links()
-	if err != nil {
-		return err
-	}
-	if len(links) != LinkSlots || stdslices.ContainsFunc(links, func(a *Attribute) bool { return a.FkTable() == "" }) {
-		return FieldErr("primary_key", "primary key of table '%s' can be disabled only when both link columns are set", e.NameDb())
-	}
-
-	return nil
-}
-
-// DisablePk выключает PK связки (FAQ 29): строка PK удаляется из файла, обе связующие колонки
-// получают ,pk. Ошибка поля primary_key — не прошла CheckDisablePk.
-func (e *Entity) DisablePk(pk *Attribute) error {
-	if err := e.CheckDisablePk(); err != nil {
-		return err
-	}
-	links, err := e.links()
-	if err != nil {
-		return err
-	}
-	if err := pk.node.Delete(); err != nil {
-		return err
-	}
-	e.attributes = slices.Delete(e.attributes, pk)
-	// пару по правилу №9 фиксирует ,pk: новая FK-колонка её не сменит
-	e.pair = []uuid.UUID{links[0].Id(), links[1].Id()}
-
-	return setPrimaryKey(links, true)
-}
-
-// EnablePk включает PK связки: строка PK со значениями v встаёт первой колонкой, связующие
-// теряют ,pk (FAQ 2, 29, 48).
-func (e *Entity) EnablePk(id uuid.UUID, v AttributeValues) (*Attribute, error) {
-	if err := e.CheckAttributeNameFree(v.NameDb, id); err != nil {
-		return nil, err
-	}
-	links, err := e.links()
-	if err != nil {
-		return nil, err
-	}
-	if err := setPrimaryKey(links, false); err != nil {
-		return nil, err
-	}
-	node, err := e.node.CreateChildAt("attribute", id, newAttributeValues(typeconv.ColumnType{}, v), 0)
-	if err != nil {
-		return nil, err
-	}
-	attr := &Attribute{node, e}
-	e.attributes = append([]*Attribute{attr}, e.attributes...)
-
-	return attr, nil
-}
-
-func setPrimaryKey(attrs []*Attribute, pk bool) error {
-	for _, a := range attrs {
-		if err := a.node.SetValues(map[string]string{attrPk: typeconv.BoolToString(pk)}); err != nil {
-			return err
-		}
 	}
 
 	return nil

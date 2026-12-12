@@ -175,7 +175,7 @@ func (r *Repository) AttributeErrors(parentId, id uuid.UUID, v models.AttributeV
 		}
 	}
 	errs := append(v.Validate(), models.TakenName("name_db", v.NameDb, id, siblings, strcase.ToSnake, "column '%s' already exists")...)
-	errs = append(errs, r.primaryKeyErrors(parentId, id, v)...)
+	errs = append(errs, r.primaryKeyErrors(id, v)...)
 	if v.Type.Name != typeconv.ColumnFk || hasError(errs, "fk_table") {
 		return errs, nil
 	}
@@ -187,26 +187,22 @@ func (r *Repository) AttributeErrors(parentId, id uuid.UUID, v models.AttributeV
 	return append(errs, models.RefErrors("fk_table", v.FkTable, "table", written, drafts)...), nil
 }
 
-// primaryKeyErrors — флаг PK у записанной колонки не меняется (кроме строки PK связки), новая
-// колонка — не PK; в незаписанной таблице PK выключается только у связки.
-func (r *Repository) primaryKeyErrors(entityId, id uuid.UUID, v models.AttributeValues) models.FieldErrors {
-	if attr, ok := r.attributes[id]; ok {
-		if attr.PrimaryKey() != v.PrimaryKey && !(v.PkRow && attr.Entity().M2m()) {
-			return models.FieldErrors{{Name: "primary_key", Message: "flag can not be changed"}}
-		}
+// primaryKeyErrors — флаг PK не меняется: у записанной колонки он прежний, новая колонка — не PK,
+// строка PK незаписанной таблицы — всегда PK.
+func (r *Repository) primaryKeyErrors(id uuid.UUID, v models.AttributeValues) models.FieldErrors {
+	was := v.PkRow
+	attr, written := r.attributes[id]
+	if written {
+		was = attr.PrimaryKey()
+	}
+	switch {
+	case v.PrimaryKey == was:
 		return nil
-	}
-	var errs models.FieldErrors
-	if v.PrimaryKey && !v.PkRow {
-		errs = append(errs, models.FieldError{Name: "primary_key", Message: "new column can not be primary key"})
-	}
-	if _, written := r.entities[entityId]; !written && v.PkRow && !v.PrimaryKey {
-		if d := r.entityDrafts.find(entityId); d == nil || !d.Values.M2m {
-			errs = append(errs, models.FieldError{Name: "primary_key", Message: "flag can not be changed"})
-		}
+	case !written && v.PrimaryKey:
+		return models.FieldErrors{{Name: "primary_key", Message: "new column can not be primary key"}}
 	}
 
-	return errs
+	return models.FieldErrors{{Name: "primary_key", Message: "flag can not be changed"}}
 }
 
 // EndpointErrors — ошибки endpoint id контроллера parentId: имя занято endpoint (в сервисе

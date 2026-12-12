@@ -188,17 +188,6 @@ func TestResolve(t *testing.T) {
 	assert.False(t, ok, "чужая строка")
 }
 
-// Р3: отключение PK связки — та же функция, по умолчанию Unlink, ссылка на себя входит.
-func TestDisablePkLinks(t *testing.T) {
-	b := &graphOf{}
-	b.table("log", false, ref("post_tag_id", "post_tag"))
-	b.table("post_tag", true, linkRef("post_id", "post"), linkRef("tag_id", "tag"), ref("parent_id", "post_tag"))
-	b.table("pt_note", true, linkRef("post_tag_id", "post_tag"), linkRef("note_id", "note"))
-	list := DisablePkLinks(b.g, gid("post_tag"))
-	assert.Equal(t, []string{"log.post_tag_id: unlink", "post_tag.parent_id: unlink", "pt_note: unlink"}, rowsOf(list))
-	assert.Equal(t, uuid.Nil, list.Links[1].Owner)
-}
-
 // Р5: строка PK, которая сама FK, — только Unlink.
 func TestDeleteTableLinksPkRow(t *testing.T) {
 	b := &graphOf{}

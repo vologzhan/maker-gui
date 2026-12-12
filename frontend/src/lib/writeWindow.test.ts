@@ -89,7 +89,7 @@ describe('правка через одну обёртку', () => {
     mocks.attrUpdate
       .mockResolvedValueOnce({ errors: [], linked: { version: 'v1', links: [], pk_name: 'id', pk_type: 'uuid', recreated: 2, not_null: true } })
       .mockResolvedValueOnce({ errors: [], linked: null })
-    const done = writeAttribute('post', [], column, { type: 'uuid' })
+    const done = writeAttribute('post', column, { type: 'uuid' })
     await vi.waitFor(() => expect(linkedChange.active).not.toBeNull())
     expect(linkedChange.active?.title).toBe(TEXT.changePkTitle('post'))
     expect(linkedChange.active?.warning).toContain('The key and 2 linked columns will be recreated.')
@@ -103,7 +103,7 @@ describe('правка через одну обёртку', () => {
     mocks.attrUpdate
       .mockResolvedValueOnce({ errors: [], linked })
       .mockResolvedValueOnce({ errors: [], linked: { ...linked, version: 'v2', recreated: 1 } })
-    const done = writeAttribute('post', [], column, { type: 'uuid' })
+    const done = writeAttribute('post', column, { type: 'uuid' })
     await vi.waitFor(() => expect(linkedChange.active).not.toBeNull())
     expect(linkedChange.active?.warning).toBe('')
     await confirmLinked()
@@ -121,7 +121,7 @@ describe('правка через одну обёртку', () => {
       mocks.attrUpdate
         .mockResolvedValueOnce({ errors: [], linked: { version: 'v1', links: [link], pk_name: 'id', pk_type: 'uuid', recreated: 0, not_null: false } })
         .mockRejectedValueOnce(new HttpError('conflict', 409))
-      for (const write of [() => renameEntity(table, 'article'), () => writeAttribute('post', [], column, { type: 'uuid' })]) {
+      for (const write of [() => renameEntity(table, 'article'), () => writeAttribute('post', column, { type: 'uuid' })]) {
         const done = write()
         await vi.waitFor(() => expect(linkedChange.active).not.toBeNull())
         await confirmLinked()

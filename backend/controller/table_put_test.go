@@ -117,23 +117,26 @@ func TestDraftTableInvalidPk(t *testing.T) {
 	assert.Equal(t, false, attributeNamed(a, "product", "code")["draft"])
 }
 
-// PK незаписанной связки выключен: после записи ключ — составной.
-func TestDraftLinkTablePkDisabled(t *testing.T) {
-	a := newAPI(t, t.TempDir())
+// PK связки не выключается — ни незаписанной, ни записанной; файл не меняется.
+func TestLinkTablePkNotDisabled(t *testing.T) {
+	dir := t.TempDir()
+	a := newAPI(t, dir)
 	serviceId := newShopService(t, a)
 	tagId, _ := newDraftTable(a, serviceId)
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "post"})
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "post_tag", "link_tables": []string{"post", tagId}})
-
 	pkId := attributeNamed(a, "post_tag", "id")["id"].(string)
-	out := a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "primary_key": false})
-	assert.Equal(t, []string{}, errorsOf(out))
+	disable := func() []string {
+		return errorsOf(a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "primary_key": false}))
+	}
+	assert.Equal(t, []string{"primary_key: flag can not be changed"}, disable())
+	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "primary_key": true})
 	a.ok("PUT", "/api/entity/"+tagId, map[string]any{"name": "tag"})
 
-	assert.Contains(t, currentMigrationUp(a), "PRIMARY KEY (post_id,tag_id)")
-	pk := attributeNamed(a, "post_tag", "id")
-	assert.Equal(t, pkId, pk["id"])
-	assert.Equal(t, false, pk["primary_key"])
+	file := filepath.Join(dir, "shop/entity/post-tag.go")
+	before := readFile(t, file)
+	assert.Equal(t, []string{"primary_key: flag can not be changed"}, disable())
+	assert.Equal(t, before, readFile(t, file))
 }
 
 // Колонка id в таблице-черновике — ошибка поля name_db, а не 500 (Р3); пустое имя — required (FAQ 9).
@@ -181,8 +184,7 @@ func TestFkDraftToDraftTable(t *testing.T) {
 func TestColumnWriteErrorKeepsId(t *testing.T) {
 	dir := t.TempDir()
 	a := newPostTag(t, dir)
-	pkId := attributeNamed(a, "post_tag", "id")["id"].(string)
-	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "primary_key": false})
+	compositePk(t, a, dir)
 
 	xId := entityIdNamed(a, "x")
 	colId := uuid.New().String()

@@ -15,13 +15,6 @@ func linkTable(name string, columns ...RelColumn) RelTable {
 	return RelTable{Id: rid(name), Name: name, M2m: true, Columns: columns}
 }
 
-// pkFk — FK-колонка с ,pk (PK связки выключен).
-func pkFk(name, target string) RelColumn {
-	c := fk(name, target)
-	c.Pk = true
-	return c
-}
-
 // belongsTo — belongs-to связки с именем name по колонке column (запись файла).
 func belongsTo(name, column string) fileRelation {
 	return fileRelation{name: name, tag: "rel:" + RelBelongsTo, joinFrom: column, joinTo: "id"}
@@ -77,20 +70,7 @@ func TestLinkPair(t *testing.T) {
 			table: postTag(),
 		},
 		{
-			name:  "PK выключен: две колонки с ,pk — пара, и при противоречащей m2m-связи",
-			table: linkTable("post_tag", fk("author_id", "author"), pkFk("post_id", "post"), pkFk("tag_id", "tag")),
-			files: m2mIn("post", "post_tag", "Author", "Post"),
-			want:  pairOfNames(linkTable("post_tag"), "post_id", "tag_id"),
-			ok:    true,
-		},
-		{
-			name:  "PK выключен: у колонки с ,pk нет таблицы — пара та же (№6)",
-			table: linkTable("post_tag", fk("author_id", "author"), RelColumn{Name: "post_id", Pk: true}, pkFk("tag_id", "tag")),
-			want:  pairOfNames(linkTable("post_tag"), "post_id", "tag_id"),
-			ok:    true,
-		},
-		{
-			name:  "PK включён, записаны belongs-to без m2m, две FK — пару разорвали, не угадывается (Р7)",
+			name:  "записаны belongs-to без m2m, две FK — пару разорвали, не угадывается (Р7)",
 			table: linkTable("post_tag", RelColumn{Name: "post_id"}, fk("tag_id", "tag"), fk("author_id", "author")),
 			files: map[string][]fileRelation{
 				"post_tag": {belongsTo("Tag", "tag_id"), belongsTo("Author", "author_id")},

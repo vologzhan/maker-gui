@@ -332,17 +332,7 @@ func (b *treeBuilder) entity(s *models.Service, e *models.Entity, rels []models.
 	if err := b.attributeDrafts(node); err != nil {
 		return nil, err
 	}
-	pk, err := b.r.virtualPkRowNode(e)
-	if err != nil {
-		return nil, err
-	}
-	if pk != nil {
-		if err := pk.check(b.r.AttributeErrors(e.Id(), pk.Id, pk.Values)); err != nil {
-			return nil, err
-		}
-		node.Attributes = append(node.Attributes, pk)
-	}
-	// строка PK первой, в том числе выключенная строка PK связки (FAQ 2, 40)
+	// строка PK первой (FAQ 2)
 	slices.SortStableFunc(node.Attributes, func(x, y *AttributeNode) int {
 		return boolOrder(y.Values.PkRow) - boolOrder(x.Values.PkRow)
 	})

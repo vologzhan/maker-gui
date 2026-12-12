@@ -93,15 +93,35 @@ type LinkOp struct {
 
 // DeleteTableLinks — список при удалении таблицы root (№1, №2, №22, №23): обычные FK на неё —
 // строки-колонки (Unlink), связки — строки-таблицы (Delete) со своими ссылками. Ссылки самой
-// root не входят.
+// root не входят. Обход в ширину от root: каждая таблица раскрывается один раз, повторные пути
+// только добавляют причины.
 func DeleteTableLinks(g LinkGraph, root uuid.UUID) LinkList {
-	return tableLinks(g, root, ActionDelete, false)
-}
+	rows := &linkRows{byId: map[uuid.UUID]*Link{}, order: map[uuid.UUID][2]int{}}
+	expanded := map[uuid.UUID]bool{root: true}
+	for queue := []uuid.UUID{root}; len(queue) > 0; queue = queue[1:] {
+		target := queue[0]
+		for ci, c := range g.Columns {
+			if !c.refersTo(target) || c.Table == root {
+				continue
+			}
+			table, ti := g.table(c.Table)
+			if !c.Link || !table.M2m {
+				rows.add(c.Id, [2]int{ti, ci}, target, columnLink(table, c))
+				continue
+			}
+			l := rows.add(c.Table, [2]int{ti, -1}, target, Link{
+				Text: table.Name, M2m: true, Draft: table.Draft, Kind: KindTable,
+				Actions: []LinkAction{ActionUnlink, ActionDelete}, Default: ActionDelete,
+			})
+			l.breaks = append(l.breaks, columnTarget{c.Id, target})
+			if !expanded[c.Table] {
+				expanded[c.Table] = true
+				queue = append(queue, c.Table)
+			}
+		}
+	}
 
-// DisablePkLinks — список при отключении PK связки root (№13, Р3): как при удалении, но связки
-// по умолчанию Unlink, а ссылки root на себя входят — ключ исчезает, таблица остаётся.
-func DisablePkLinks(g LinkGraph, root uuid.UUID) LinkList {
-	return tableLinks(g, root, ActionUnlink, true)
+	return rows.list(root, g, true)
 }
 
 // linkRows — строки списка по id и их порядок (позиция таблицы, позиция колонки; строка-таблица — первой).
@@ -128,37 +148,6 @@ func (r *linkRows) addCause(id, cause uuid.UUID) bool {
 	}
 
 	return ok
-}
-
-// tableLinks — обход в ширину от root: каждая таблица раскрывается один раз, повторные пути только
-// добавляют причины. self — ссылки root на себя входят в список.
-func tableLinks(g LinkGraph, root uuid.UUID, tableDefault LinkAction, self bool) LinkList {
-	rows := &linkRows{byId: map[uuid.UUID]*Link{}, order: map[uuid.UUID][2]int{}}
-	expanded := map[uuid.UUID]bool{root: true}
-	for queue := []uuid.UUID{root}; len(queue) > 0; queue = queue[1:] {
-		target := queue[0]
-		for ci, c := range g.Columns {
-			if !c.refersTo(target) || c.Table == root && !self {
-				continue
-			}
-			table, ti := g.table(c.Table)
-			if !c.Link || !table.M2m || c.Table == root {
-				rows.add(c.Id, [2]int{ti, ci}, target, columnLink(table, c))
-				continue
-			}
-			l := rows.add(c.Table, [2]int{ti, -1}, target, Link{
-				Text: table.Name, M2m: true, Draft: table.Draft, Kind: KindTable,
-				Actions: []LinkAction{ActionUnlink, ActionDelete}, Default: tableDefault,
-			})
-			l.breaks = append(l.breaks, columnTarget{c.Id, target})
-			if !expanded[c.Table] {
-				expanded[c.Table] = true
-				queue = append(queue, c.Table)
-			}
-		}
-	}
-
-	return rows.list(root, g, true)
 }
 
 // DtoFieldRef — поле, чей тип ссылается на удаляемый DTO-тип (№7). Path — path-поле request: у него
@@ -205,7 +194,7 @@ func columnLink(table GraphTable, c GraphColumn) Link {
 }
 
 // list — строки в стабильном порядке; owners — колонка таблицы, у которой есть строка-таблица,
-// получает Owner (только удаление и отключение PK).
+// получает Owner (только удаление).
 func (r *linkRows) list(root uuid.UUID, g LinkGraph, owners bool) LinkList {
 	out := LinkList{Root: root}
 	for _, l := range r.byId {

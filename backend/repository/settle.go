@@ -35,7 +35,6 @@ func Creation(draft bool) Put {
 
 // draftKind — вид узла для общей записи: хранилище черновиков, проверка в контексте,
 // можно ли писать черновик (родитель записан) и писатель (вызывается только из settle).
-// Писатель, оставляющий узел черновиком (выключение PK связки), заменяет черновик новым.
 type draftKind[V models.DraftValues] struct {
 	store    *drafts[V]
 	errorsOf func(parentId, id uuid.UUID, v V) (models.FieldErrors, error)
@@ -95,9 +94,7 @@ func (k draftKind[V]) settleStep(r *Repository) (bool, *writeFailure, error) {
 		var fieldErrs models.FieldErrors
 		switch err := r.writeDraft(func() error { return k.write(d) }); {
 		case err == nil:
-			if k.store.find(d.Id) == d {
-				k.store.remove(d.Id)
-			}
+			k.store.remove(d.Id)
 			wrote = true
 		case errors.As(err, &fieldErrs):
 			d.WriteErrors = fieldErrs

@@ -79,16 +79,6 @@ describe('m2mRow', () => {
     expect(state.selects[0].fkTable).toBe('x')
   })
 
-  it('PK выключен — чекбокс неактивен с подсказкой; без связки — активен', () => {
-    const off = m2mRowState(entity([attr('id', { pk_row: true, primary_key: false }), fk('a', 'x'), fk('b', 'y')], true))
-    expect(off.disabled).toBe(true)
-    expect(off.hint).toBe('Enable PK first')
-
-    const on = m2mRowState(entity([attr('id', { pk_row: true, primary_key: true }), fk('a', 'x'), fk('b', 'y')], true))
-    expect(on.disabled).toBe(false)
-    expect(on.hint).toBe('')
-  })
-
   it('без выбранной колонки кнопка «перейти» неактивна (fkTable пусто)', () => {
     const state = m2mRowState(entity([fk('a', 'x'), fk('b', 'y')], true))
     expect(state.selects.map((s) => s.fkTable)).toEqual(['', ''])

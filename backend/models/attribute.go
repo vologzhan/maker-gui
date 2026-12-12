@@ -40,21 +40,22 @@ func (a *Attribute) PrimaryKey() bool { return a.node.ValueBool(attrPk) }
 func (a *Attribute) Unique() bool     { return a.node.ValueBool(attrUnique) }
 
 // Link — связующая колонка связки m2m: входит в связующую пару и ссылается на таблицу (FAQ 3, 7).
-func (a *Attribute) Link() bool { return a.FkTable() != "" && a.inPair() }
-
-// inPair — колонка входит в связующую пару связки (Entity.Links), с целью или без (№6).
-func (a *Attribute) inPair() bool {
-	return a.entity.M2m() && stdslices.Contains(a.entity.Links(), a)
+func (a *Attribute) Link() bool {
+	return a.FkTable() != "" && a.entity.M2m() && stdslices.Contains(a.entity.Links(), a)
 }
 
-// pkRow — колонка — строка PK: с ,pk вне связующей пары (в паре ,pk — составной ключ, №6).
-func (a *Attribute) pkRow() bool     { return a.PrimaryKey() && !a.inPair() }
+// pkRow — колонка — строка PK: единственная с ,pk. Составной ключ бывает только в файлах,
+// написанных не maker-gui: строки PK у такой таблицы нет.
+func (a *Attribute) pkRow() bool {
+	return a.PrimaryKey() && !stdslices.ContainsFunc(a.entity.attributes, func(b *Attribute) bool {
+		return b != a && b.PrimaryKey()
+	})
+}
 func (a *Attribute) Entity() *Entity { return a.entity }
 
-// Delete — колонка удаляется, кроме строки PK (409, FAQ 8), связующих колонок связки и колонок
-// составного ключа связки без цели (409, FAQ 28, №6).
+// Delete — колонка удаляется, кроме колонок PK (409, FAQ 8) и связующих колонок связки (409, FAQ 28).
 func (a *Attribute) Delete() error {
-	if a.Link() || a.PrimaryKey() && a.inPair() {
+	if a.Link() {
 		return LinkNotDeletable()
 	}
 	if a.PrimaryKey() {
@@ -139,8 +140,7 @@ func (e *Entity) fillFkFromPrimaryKey(v *AttributeValues) error {
 	return nil
 }
 
-// primaryKey — строка PK таблицы и её логический тип; nil — одиночного PK нет (у связки с
-// выключенным PK ключ составной из связующих колонок, FAQ 29).
+// primaryKey — строка PK таблицы и её логический тип; nil — одиночного PK нет.
 func (e *Entity) primaryKey() (*Attribute, string, error) {
 	attrs, err := e.Attributes()
 	if err != nil {
@@ -185,7 +185,7 @@ var pkNames = map[string]string{"int": "id", "uuid": "uuid"}
 
 // pkNameByType — имя строки PK после правки v (PkNameAfter); свободно — не занято другой колонкой.
 func (a *Attribute) pkNameByType(prev typeconv.ColumnType, v *AttributeValues) {
-	if !a.pkRow() || !v.PrimaryKey {
+	if !a.pkRow() {
 		return
 	}
 	v.NameDb = PkNameAfter(a.NameDb(), prev, v.Type, v.NameDb, func(name string) bool {
@@ -256,12 +256,11 @@ func newAttributeValues(prev typeconv.ColumnType, v AttributeValues) map[string]
 	if typ.Name == typeconv.ColumnFk {
 		typ = typeconv.ColumnType{Name: v.FkType}
 	}
-	pkRow := v.PkRow && v.PrimaryKey
-	def := primaryKeyDefault(prev, typ, pkRow, v.Default)
+	def := primaryKeyDefault(prev, typ, v.PkRow, v.Default)
 	return map[string]string{
 		attrName:     v.NameDb,
 		attrNameDb:   v.NameDb,
-		attrTypeDb:   typ.Db(pkRow),
+		attrTypeDb:   typ.Db(v.PkRow),
 		attrTypeGo:   typ.Go(),
 		attrDefault:  def,
 		attrFkTable:  v.FkTable,
@@ -269,7 +268,7 @@ func newAttributeValues(prev typeconv.ColumnType, v AttributeValues) map[string]
 		attrNullable: typeconv.BoolToString(v.Nullable),
 		attrPk:       typeconv.BoolToString(v.PrimaryKey),
 		// у первичного ключа UNIQUE не ставится: ключ и так уникален
-		attrUnique: typeconv.BoolToString(v.Unique && !pkRow),
+		attrUnique: typeconv.BoolToString(v.Unique && !v.PkRow),
 	}
 }
 

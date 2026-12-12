@@ -10,7 +10,7 @@ function part(kind: Entity, names: string[]): RemovedPart[] {
 }
 
 function columnNames(entity: TreeEntity): string[] {
-  return entity.attributes.filter((a) => !(a.pk_row && !a.primary_key)).map((a) => a.name_db)
+  return entity.attributes.map((a) => a.name_db)
 }
 
 function fieldNames(endpoint: TreeEndpoint): string[] {

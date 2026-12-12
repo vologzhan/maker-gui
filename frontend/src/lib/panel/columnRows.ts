@@ -5,7 +5,6 @@ import { typeDefault } from './columnDefault'
 export interface ColumnRow {
   attribute: TreeAttribute
   isPk: boolean
-  isPkToggle: boolean
   showLength: boolean
   isFk: boolean
   isLink: boolean
@@ -13,11 +12,10 @@ export interface ColumnRow {
 
 export const pkTypes = ['int', 'uuid']
 
-export function columnRows(attributes: TreeAttribute[], m2m = false): ColumnRow[] {
+export function columnRows(attributes: TreeAttribute[]): ColumnRow[] {
   return attributes.map((attribute) => ({
     attribute,
     isPk: attribute.pk_row,
-    isPkToggle: attribute.pk_row && m2m,
     showLength: attribute.type === 'string',
     isFk: attribute.type === 'fk',
     isLink: attribute.link,
@@ -30,14 +28,6 @@ export function canRemove(row: ColumnRow): boolean {
 
 export function typeLocked(row: ColumnRow): boolean {
   return row.isLink
-}
-
-export function rowInactive(row: ColumnRow): boolean {
-  return row.isPkToggle && !row.attribute.primary_key
-}
-
-export function uniqueByKey(row: ColumnRow): boolean {
-  return row.isPk && row.attribute.primary_key
 }
 
 export function typeLabel(type: string): string {

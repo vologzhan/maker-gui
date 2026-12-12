@@ -47,7 +47,7 @@ func assertOrder(t *testing.T, sql, first, then string) {
 	assert.Less(t, strings.Index(sql, first), strings.Index(sql, then), sql)
 }
 
-// Р8, №13: удаление колонки, на которую ссылаются (отключение PK связки) — ограничение снимается
+// Р8, №13: удаление колонки, на которую ссылаются — ограничение снимается
 // до DROP COLUMN, в down ставится после ADD COLUMN; порядок таблиц в схеме не важен.
 func TestDiffDroppedKeyColumn(t *testing.T) {
 	unlinked := fkToId()

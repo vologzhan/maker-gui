@@ -477,68 +477,43 @@ func newPostTag(t *testing.T, dir string) *api {
 	return a
 }
 
-// Выключаемый PK связки (FAQ 29, 40): без PK ключ составной из связующих, строка PK — черновик
-// (после перечитывания — id/int, выключенная); включение возвращает колонку первой.
-func TestM2mPrimaryKeyToggle(t *testing.T) {
+// compositePk переписывает файл связки post_tag на составной ключ из связующих колонок, как при
+// правке вручную, и перечитывает исходники.
+func compositePk(t *testing.T, a *api, dir string) {
+	t.Helper()
+	file := filepath.Join(dir, "shop/entity/post-tag.go")
+	src := regexp.MustCompile(`(?m)^\tId .*\n`).ReplaceAllString(readFile(t, file), "")
+	src = regexp.MustCompile(`bun:"(post_id|tag_id)"`).ReplaceAllString(src, `bun:"$1,pk"`)
+	require.NoError(t, os.WriteFile(file, []byte(src), 0o644))
+	a.ok("POST", "/api/service/reload", nil)
+}
+
+// Составной ключ, написанный вручную: строки PK нет, колонки ключа читаются без ошибок, не
+// удаляются и сохраняют ,pk при правке и после снятия связки.
+func TestCompositePkFromFile(t *testing.T) {
 	dir := t.TempDir()
 	a := newPostTag(t, dir)
+	compositePk(t, a, dir)
 	file := filepath.Join(dir, "shop/entity/post-tag.go")
-	assert.Equal(t, true, attributeNamed(a, "post", "id")["pk_row"])
 
-	pkId := attributeNamed(a, "post_tag", "id")["id"].(string)
-	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "primary_key": false})
-	src := readFile(t, file)
-	assert.NotContains(t, src, "\tId ")
-	assert.Contains(t, src, `bun:"post_id,pk"`)
-	assert.Contains(t, src, `bun:"tag_id,pk"`)
-	assert.Contains(t, src, "maker:type_db=integer,fk=post|id\n")
-	assert.Contains(t, currentMigrationUp(a), "CONSTRAINT post_tag_pkey PRIMARY KEY (post_id,tag_id)")
+	assert.Len(t, list(entityNamed(a, "post_tag")["attributes"]), 2)
+	col := attributeNamed(a, "post_tag", "post_id")
+	assert.Equal(t, true, col["primary_key"])
+	assert.Equal(t, false, col["pk_row"])
+	assert.Equal(t, true, col["link"])
+	assert.Equal(t, []any{}, col["errors"])
 
-	attrs := list(entityNamed(a, "post_tag")["attributes"])
-	assert.Equal(t, pkId, attrs[0]["id"])
-	assert.Equal(t, true, attrs[0]["pk_row"])
-	assert.Equal(t, false, attrs[0]["primary_key"])
-	assert.Equal(t, true, attrs[0]["draft"])
-	assert.Equal(t, true, attributeNamed(a, "post_tag", "post_id")["primary_key"])
-	assert.Equal(t, false, attributeNamed(a, "post_tag", "post_id")["pk_row"])
+	out := a.ok("PUT", "/api/attribute/"+col["id"].(string), map[string]any{"name_db": "article_id", "type": "fk", "fk_table": "post", "primary_key": true})
+	assert.Equal(t, []string{}, errorsOf(out))
+	assert.Contains(t, readFile(t, file), `bun:"article_id,pk"`)
 
-	assert.NotEmpty(t, errorsOf(a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "nullable": true})), "у выключенной строки PK нет NULL")
-	code, _ := a.do("DELETE", "/api/attribute/"+pkId, nil)
-	assert.Equal(t, http.StatusConflict, code, "строку PK не удалить")
-	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "key", "type": "uuid"})
-	assert.Equal(t, "uuid", attributeNamed(a, "post_tag", "key")["type"])
-	assert.Equal(t, src, readFile(t, file), "черновик строки PK файл не меняет")
-
-	xId := entityIdNamed(a, "x")
-	out := a.ok("POST", "/api/attribute/entity/"+xId, map[string]any{"id": uuid.New().String(), "name_db": "post_tag_id", "type": "fk", "fk_table": "post_tag"})
-	assert.Equal(t, []string{"fk_table: table 'post_tag' has no single primary key"}, errorsOf(out), "цель без одиночного PK")
-
-	// перечитывание: черновик строки PK сохраняется (FAQ 8) — key/uuid, выключенная, с тем же id
-	a.ok("POST", "/api/service/reload", nil)
-	attrs = list(entityNamed(a, "post_tag")["attributes"])
-	assert.Equal(t, "key", attrs[0]["name_db"])
-	assert.Equal(t, "uuid", attrs[0]["type"])
-	assert.Equal(t, true, attrs[0]["pk_row"])
-	assert.Equal(t, false, attrs[0]["primary_key"])
-	assert.Equal(t, pkId, attrs[0]["id"])
-	assert.Equal(t, pkId, list(entityNamed(a, "post_tag")["attributes"])[0]["id"])
-
-	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
-	src = readFile(t, file)
-	assert.Regexp(t, "struct \\{\n\tbun.BaseModel `bun:\"table:post_tag\"`\n\n\tId +uuid.UUID `bun:\"id,pk\"`", src)
-	assert.Contains(t, src, `bun:"post_id"`)
-	assert.Contains(t, src, `bun:"tag_id"`)
-	attrs = list(entityNamed(a, "post_tag")["attributes"])
-	assert.Equal(t, true, attrs[0]["primary_key"])
-	assert.Equal(t, false, attrs[0]["draft"])
-
-	// выключение PK связки, на которую ссылаются, — список связанных колонок, файл не меняется (TASK п. 5)
-	a.ok("POST", "/api/attribute/entity/"+entityIdNamed(a, "x"), map[string]any{"id": uuid.New().String(), "name_db": "post_tag_id", "type": "fk", "fk_table": "post_tag"})
-	src = readFile(t, file) // обратная связь Xes в связке
-	out = a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "uuid", "primary_key": false})
-	// записанная x.post_tag_id и черновик x.post_tag_id, созданный при выключенном PK (№18)
-	assert.Len(t, list(out["linked"].(map[string]any)["links"]), 2)
-	assert.Equal(t, src, readFile(t, file))
+	code, _ := putPostTag(a, false)
+	require.Equal(t, http.StatusOK, code)
+	col = attributeNamed(a, "post_tag", "article_id")
+	assert.Equal(t, false, col["pk_row"])
+	code, _ = a.do("DELETE", "/api/attribute/"+col["id"].(string), nil)
+	assert.Equal(t, http.StatusConflict, code)
+	assert.Contains(t, readFile(t, file), `bun:"tag_id,pk"`)
 }
 
 // unlinkOnDisk — колонка column связки post_tag на диске после разрыва связи (FAQ 5): без fk=,
@@ -555,34 +530,7 @@ func unlinkOnDisk(t *testing.T, dir, column string) {
 	}
 }
 
-// Колонка с ,pk связки без цели — часть составного ключа и после перечитывания (№6); выбор
-// таблицы возвращает связующую колонку и m2m-связи.
-func TestM2mPkColumnWithoutTarget(t *testing.T) {
-	dir := t.TempDir()
-	a := newPostTag(t, dir)
-	pkId := attributeNamed(a, "post_tag", "id")["id"].(string)
-	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "primary_key": false})
-	unlinkOnDisk(t, dir, "post_id")
-	a.ok("POST", "/api/service/reload", nil)
-
-	col := attributeNamed(a, "post_tag", "post_id")
-	assert.Equal(t, "int", col["type"])
-	assert.Equal(t, true, col["primary_key"])
-	assert.Equal(t, false, col["pk_row"])
-	assert.Equal(t, false, col["link"])
-	assert.Equal(t, []any{}, col["errors"])
-	assert.Equal(t, true, attributeNamed(a, "post_tag", "id")["pk_row"], "строка PK выключена")
-	code, _ := a.do("DELETE", "/api/attribute/"+col["id"].(string), nil)
-	assert.Equal(t, http.StatusConflict, code, "колонку составного ключа не удалить")
-
-	out := a.ok("PUT", "/api/attribute/"+col["id"].(string), map[string]any{"name_db": "post_id", "type": "fk", "fk_table": "post", "primary_key": true})
-	assert.Equal(t, []string{}, errorsOf(out))
-	assert.Equal(t, true, attributeNamed(a, "post_tag", "post_id")["link"])
-	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/post.go")), "m2m:post_tag,")
-	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/post-tag.go")), `bun:"post_id,pk"`)
-}
-
-// Разорванная пара связки с включённым PK после перечитывания не угадывается по двум
+// Разорванная пара связки после перечитывания не угадывается по двум
 // оставшимся FK (Р7): правка другой таблицы не пишет m2m tag↔author.
 func TestM2mBrokenPairNotGuessed(t *testing.T) {
 	dir := t.TempDir()

@@ -45,34 +45,25 @@ func chooseTable(t *testing.T, a *api, col map[string]any, table string) {
 
 // Unlink незаписанной связки сохраняет many-to-many (№32, Р4): таблица и колонка на оставшуюся
 // цель записаны, вторая колонка — черновик без таблицы; выбор таблицы восстанавливает связку.
-// Так же после перечитывания и с выключенным PK (до второй цели таблица с PK).
+// Так же после перечитывания.
 func TestUnlinkDraftLinkKeepsM2m(t *testing.T) {
-	for _, mode := range []string{"plain", "reload", "pk off"} {
+	for _, mode := range []string{"plain", "reload"} {
 		t.Run(mode, func(t *testing.T) {
 			dir := t.TempDir()
 			a := userPost(t, dir)
 			sid := services(a)[0]["id"].(string)
 			tagId := dupDraft(a, sid, "tag")
 			draftLink(a, sid, "post_tag", "post", tagId)
-			if mode == "pk off" {
-				pk := attributeNamed(a, "post_tag", "id")
-				a.ok("PUT", "/api/attribute/"+pk["id"].(string), map[string]any{"name_db": "id", "type": "int", "primary_key": false})
-			}
 
 			code, out := deleteWith(a, tagId, map[string]string{"post_tag": "unlink"})
 			require.Equal(t, http.StatusOK, code, "%v", out)
-			file := filepath.Join(dir, "shop/entity/post-tag.go")
-			require.FileExists(t, file)
+			require.FileExists(t, filepath.Join(dir, "shop/entity/post-tag.go"))
 			assert.Equal(t, true, entityNamed(a, "post_tag")["m2m"])
 			post := attributeNamed(a, "post_tag", "post_id")
 			assert.Equal(t, true, post["link"])
 			assert.Equal(t, "post", post["fk_table"])
 			assert.Equal(t, false, post["draft"])
 			assertUnlinked(t, attributeNamed(a, "post_tag", "tag_id"))
-			if mode == "pk off" {
-				assert.Contains(t, readFile(t, file), "\tId ")
-				assert.NotEmpty(t, attributeNamed(a, "post_tag", "id")["errors"])
-			}
 			if mode == "reload" {
 				a.ok("POST", "/api/service/reload", nil)
 			}
@@ -82,12 +73,6 @@ func TestUnlinkDraftLinkKeepsM2m(t *testing.T) {
 			assert.Equal(t, true, attributeNamed(a, "post_tag", "tag_id")["link"])
 			assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/user.go")), "m2m:post_tag,")
 			assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/post.go")), "m2m:post_tag,")
-			if mode == "pk off" {
-				src := readFile(t, file)
-				assert.NotContains(t, src, "\tId ")
-				assert.Contains(t, src, `bun:"post_id,pk"`)
-				assert.Contains(t, src, `bun:"tag_id,pk"`)
-			}
 		})
 	}
 }

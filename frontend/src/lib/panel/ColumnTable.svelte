@@ -17,31 +17,28 @@
   import { tableTarget } from './goTo'
   import { errorMessage, type TreeNode } from '../tree'
   import { typeDefault } from './columnDefault'
-  import { canRemove, columnRows, fkNameFollows, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLocked, uniqueByKey } from './columnRows'
+  import { canRemove, columnRows, fkNameFollows, fkTableOptions, rowTypeLabel, rowTypeOptions, typeLocked } from './columnRows'
   import { type AttributeChange } from './requests'
 
   let {
     attributes,
     tables = [],
-    m2m = false,
     section = null,
     entityId = '',
     tableName = '',
-  }: { attributes: TreeAttribute[]; tables?: string[]; m2m?: boolean; section?: TreeNode | null; entityId?: string; tableName?: string } = $props()
+  }: { attributes: TreeAttribute[]; tables?: string[]; section?: TreeNode | null; entityId?: string; tableName?: string } = $props()
 
-  const rows = $derived(columnRows(attributes, m2m))
-
-  const linkColumns = $derived(attributes.filter((a) => a.link).map((a) => a.name_db))
+  const rows = $derived(columnRows(attributes))
 
   function save(a: TreeAttribute, change: AttributeChange) {
-    return saveForm(() => writeAttribute(tableName, linkColumns, a, change))
+    return saveForm(() => writeAttribute(tableName, a, change))
   }
 
   function saveFkTable(a: TreeAttribute, table: string) {
     if (table === '' || !fkNameFollows(a.name_db, a.fk_table, a.fk_column)) return save(a, { fk_table: table })
     return saveOrReport(async () => {
       const { name } = await attribute.name({ entity_id: entityId, id: a.id, fk_table: table })
-      await writeAttribute(tableName, linkColumns, a, { fk_table: table, name_db: name })
+      await writeAttribute(tableName, a, { fk_table: table, name_db: name })
     })
   }
 
@@ -58,13 +55,12 @@
             label={FIELD.name}
             value={a.name_db}
             message={fieldMessage(a.errors, 'name_db')}
-            disabled={rowInactive(row)}
             onsave={(v) => save(a, { name_db: v as string })}
           />
           {#if !a.draft && errorMessage(a.errors, 'type')}<Message text={TEXT.typeUnknownInFile(errorMessage(a.errors, 'type'))} />{/if}
         </td>
         <td class="type">
-          <Field hideLabel label={FIELD.type} kind="select" options={rowTypeOptions(row, treeStore.columnTypes)} optionLabel={rowTypeLabel(row)} value={a.type} message={fieldMessage(a.errors, 'type')} disabled={typeLocked(row) || rowInactive(row)} onsave={(v) => save(a, { type: v as string })} />
+          <Field hideLabel label={FIELD.type} kind="select" options={rowTypeOptions(row, treeStore.columnTypes)} optionLabel={rowTypeLabel(row)} value={a.type} message={fieldMessage(a.errors, 'type')} disabled={typeLocked(row)} onsave={(v) => save(a, { type: v as string })} />
         </td>
         {#if row.isFk}
           <td>
@@ -85,37 +81,29 @@
         {/if}
         <td>
           {#if row.showLength}
-            <Field hideLabel label={FIELD.length} value={String(a.length)} disabled={rowInactive(row)} onsave={(v) => save(a, { length: Number(v) || 0 })} />
+            <Field hideLabel label={FIELD.length} value={String(a.length)} onsave={(v) => save(a, { length: Number(v) || 0 })} />
           {/if}
         </td>
         <td>
-          <Field hideLabel label={FIELD.unique} kind="checkbox" value={uniqueByKey(row) || a.unique} disabled={uniqueByKey(row) || rowInactive(row)} onsave={(v) => save(a, { unique: v as boolean })} />
+          <Field hideLabel label={FIELD.unique} kind="checkbox" value={row.isPk || a.unique} disabled={row.isPk} onsave={(v) => save(a, { unique: v as boolean })} />
         </td>
         <td>
-          <Field hideLabel label={FIELD.nullable} kind="checkbox" value={a.nullable} disabled={row.isPk || rowInactive(row)} onsave={(v) => save(a, { nullable: v as boolean })} />
+          <Field hideLabel label={FIELD.nullable} kind="checkbox" value={a.nullable} disabled={row.isPk} onsave={(v) => save(a, { nullable: v as boolean })} />
         </td>
         <td class="default">
           <ControlRow>
-            <Field hideLabel label={FIELD.default} value={a.default} disabled={row.isPk || rowInactive(row)} onsave={(v) => save(a, { default: v as string })} />
+            <Field hideLabel label={FIELD.default} value={a.default} disabled={row.isPk} onsave={(v) => save(a, { default: v as string })} />
             <ControlSlot><TextButton
               text={TEXT.auto}
               label={TEXT.defaultAuto}
               title={suggested === '' ? TEXT.noDefault : TEXT.defaultValue(suggested)}
-              disabled={row.isPk || rowInactive(row) || suggested === '' || suggested === a.default}
-              onclick={() => saveOrReport(() => writeAttribute(tableName, linkColumns, a, { default: suggested }))}
+              disabled={row.isPk || suggested === '' || suggested === a.default}
+              onclick={() => saveOrReport(() => writeAttribute(tableName, a, { default: suggested }))}
             /></ControlSlot>
           </ControlRow>
         </td>
         <td class="actions">
-          {#if row.isPkToggle}
-            <TextButton
-              tone={a.primary_key ? 'danger' : 'add'}
-              text={a.primary_key ? TEXT.disable : TEXT.enable}
-              label={a.primary_key ? TEXT.disablePk : TEXT.enablePk}
-              title={a.primary_key ? TEXT.disablePkTitle : TEXT.enablePk}
-              onclick={() => saveOrReport(() => writeAttribute(tableName, linkColumns, a, { primary_key: !a.primary_key }))}
-            />
-          {:else if canRemove(row)}
+          {#if canRemove(row)}
             <RemoveConfirm label={removeLabel('column')} onclick={() => void removePlain(a.id, columnRemoveDialog(a.name_db), () => attribute.delete({ id: a.id }))} />
           {/if}
         </td>

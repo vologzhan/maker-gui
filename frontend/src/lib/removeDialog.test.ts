@@ -128,12 +128,10 @@ describe('removedParts: состав удаляемого по узлу', () => 
     expect(removeDialog(node).text).toBe('This will also delete: 3 fields.')
   })
 
-  it('таблица: колонки; выключенная строка PK связки в состав не входит', () => {
+  it('таблица: колонки', () => {
     const m2m = table('post_tag', [attr('id', { pk_row: true, primary_key: true }), attr('post_id'), attr('tag_id')])
-    const off = table('post_tag', [attr('id', { pk_row: true, primary_key: false }), attr('post_id'), attr('tag_id')])
     expect(removeDialog(nodeIn({ ...svc, entities: [m2m] }, 'entity')).text).toBe('The table and its 3 columns will be deleted.')
-    expect(removeDialog(nodeIn({ ...svc, entities: [off] }, 'entity')).text).toBe('The table and its 2 columns will be deleted.')
-    expect(removedParts(nodeIn({ ...svc, entities: [off] }, 'entity'))).toEqual([{ kind: 'column', names: ['post_id', 'tag_id'] }])
+    expect(removedParts(nodeIn({ ...svc, entities: [m2m] }, 'entity'))).toEqual([{ kind: 'column', names: ['id', 'post_id', 'tag_id'] }])
   })
 
   it('таблица без колонок: только фраза о самой таблице', () => {

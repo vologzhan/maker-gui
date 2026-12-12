@@ -18,7 +18,7 @@ func (r *relSchema) table(name string, m2m bool, columns ...RelColumn) {
 	for i := range columns {
 		columns[i].Id = rid(name + "." + columns[i].Name)
 	}
-	pk := RelColumn{Id: rid(name + ".id"), Name: "id", Pk: true}
+	pk := RelColumn{Id: rid(name + ".id"), Name: "id"}
 	r.s.Tables = append(r.s.Tables, RelTable{Id: rid(name), Name: name, M2m: m2m, Columns: append([]RelColumn{pk}, columns...)})
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeAttribute } from '../../api/response/tree'
-import { canRemove, hasColumn, timestampColumnBody, timestampColumns, columnRows, createColumnBody, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLabel, typeLocked, uniqueByKey } from './columnRows'
+import { canRemove, hasColumn, timestampColumnBody, timestampColumns, columnRows, createColumnBody, fkTableOptions, rowTypeLabel, rowTypeOptions, typeLabel, typeLocked } from './columnRows'
 
 function column(name: string, type: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
   return { id: name, name_db: name, type, length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
@@ -21,18 +21,6 @@ describe('columnRows', () => {
     expect(plain.isPk).toBe(false)
     expect(rowTypeOptions(pk, ['int', 'uuid', 'string', 'fk'])).toEqual(['int', 'uuid'])
     expect(rowTypeOptions(plain, ['int', 'uuid', 'string', 'fk'])).toEqual(['int', 'uuid', 'string', 'fk'])
-  })
-
-  it('Unique у включённого PK — отмечен и заблокирован, хотя флага нет (ключ и так уникален)', () => {
-    const [pk, off, plain] = columnRows([
-      column('id', 'int', { pk_row: true, primary_key: true }),
-      column('id', 'int', { pk_row: true }),
-      column('title', 'string', { unique: true }),
-    ], true)
-    expect(pk.attribute.unique).toBe(false)
-    expect(uniqueByKey(pk)).toBe(true)
-    expect(uniqueByKey(off)).toBe(false)
-    expect(uniqueByKey(plain)).toBe(false)
   })
 
   it('тип fk в списке подписан как FK, остальные — как есть', () => {
@@ -94,7 +82,7 @@ describe('columnRows: связка (FAQ 28, 40, 41)', () => {
   })
 
   it('колонка составного ключа без цели — без удаления, тип редактируется (№6)', () => {
-    const [keyPart] = columnRows([column('post_id', 'int', { primary_key: true })], true)
+    const [keyPart] = columnRows([column('post_id', 'int', { primary_key: true })])
     expect(keyPart.isPk).toBe(false)
     expect(canRemove(keyPart)).toBe(false)
     expect(typeLocked(keyPart)).toBe(false)
@@ -104,20 +92,6 @@ describe('columnRows: связка (FAQ 28, 40, 41)', () => {
     const [plain] = columnRows([column('title', 'string')])
     expect(canRemove(plain)).toBe(true)
     expect(typeLocked(plain)).toBe(false)
-  })
-
-  it('строка PK связки — кнопка «enable»/«disable», выключенная строка неактивна целиком', () => {
-    const [on] = columnRows([column('id', 'int', { pk_row: true, primary_key: true })], true)
-    const [off] = columnRows([column('id', 'int', { pk_row: true, primary_key: false })], true)
-    expect(on.isPkToggle).toBe(true)
-    expect(rowInactive(on)).toBe(false)
-    expect(off.isPkToggle).toBe(true)
-    expect(rowInactive(off)).toBe(true)
-  })
-
-  it('строка PK обычной таблицы — без переключателя', () => {
-    const [pk] = columnRows([column('id', 'int', { pk_row: true, primary_key: true })], false)
-    expect(pk.isPkToggle).toBe(false)
   })
 })
 

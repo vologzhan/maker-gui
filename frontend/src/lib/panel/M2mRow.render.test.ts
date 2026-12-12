@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import type { TreeAttribute, TreeEntity } from '../../api/response/tree'
 import M2mRow from './M2mRow.svelte'
-import { m2mPkHint } from './m2mRow'
 
 function attr(name: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
   return { id: name, name_db: name, type: 'int', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
@@ -16,12 +15,7 @@ function entity(attributes: TreeAttribute[], m2m: boolean): TreeEntity {
 }
 
 const plain = entity([attr('id', { pk_row: true, primary_key: true }), attr('title')], false)
-const linkPk = entity([
-  attr('id', { pk_row: true, primary_key: false }),
-  attr('author_id', { type: 'fk', fk_table: 'author', fk_column: 'id', link: true, primary_key: true }),
-  attr('post_id', { type: 'fk', fk_table: 'post', fk_column: 'id', link: true, primary_key: true }),
-], true)
-const linkNoPk = entity([
+const link = entity([
   attr('id', { pk_row: true, primary_key: true }),
   attr('author_id', { type: 'fk', fk_table: 'author', fk_column: 'id', link: true }),
   attr('post_id', { type: 'fk', fk_table: 'post', fk_column: 'id', link: true }),
@@ -37,19 +31,12 @@ describe('M2mRow', () => {
     expect(out).toContain('many-to-many')
     expect(out).not.toContain('<select')
     expect(out).not.toMatch(/<input[^>]*type="checkbox"[^>]*disabled/)
-    expect(out).not.toContain(m2mPkHint)
   })
 
   it('связка с парой: два select с колонками и «перейти» без выбранной FK-таблицы', () => {
-    const out = html(linkNoPk)
+    const out = html(link)
     expect(out.match(/<select/g)).toHaveLength(2)
     expect(out).toMatch(/<input[^>]*type="checkbox"[^>]*checked/)
     expect(out).toContain('author_id')
-  })
-
-  it('связка с выключенным PK: чекбокс disabled и подсказка «Сначала включите PK»', () => {
-    const out = html(linkPk)
-    expect(out).toMatch(/<input[^>]*type="checkbox"[^>]*disabled/)
-    expect(out).toContain(m2mPkHint)
   })
 })

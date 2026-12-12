@@ -14,7 +14,7 @@ export function httpMethod(method: string): string {
   return method.toUpperCase()
 }
 
-export type AttributeChange = Partial<Omit<AttributeUpdate, 'id'>>
+export type AttributeChange = Partial<Omit<AttributeUpdate, 'id' | 'primary_key'>>
 
 export function attributeUpdate(d: TreeAttribute, change: AttributeChange): AttributeUpdate {
   const type = change.type ?? d.type
@@ -28,7 +28,7 @@ export function attributeUpdate(d: TreeAttribute, change: AttributeChange): Attr
     default: pkTypeChanged ? '' : (change.default ?? keptDefault(d, type, nullable, change.fk_table)),
     fk_table: type === 'fk' ? (change.fk_table ?? d.fk_table) : '',
     nullable,
-    primary_key: change.primary_key ?? d.primary_key,
+    primary_key: d.primary_key,
     unique: change.unique ?? d.unique,
     version: '',
     choices: [],

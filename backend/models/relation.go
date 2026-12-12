@@ -32,7 +32,6 @@ type RelColumn struct {
 	FkTable  string
 	FkColumn string
 	Unique   bool
-	Pk       bool
 	Link     bool
 }
 

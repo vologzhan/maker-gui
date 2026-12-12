@@ -1,10 +1,7 @@
-import { TEXT } from '../dictionary'
 import type { EntityUpdate } from '../../api/request/entity'
 import type { TreeAttribute, TreeEntity } from '../../api/response/tree'
 import type { Uuid } from '../../api/types'
 import { followTableName, m2mTableName, type TablePair } from '../tableName'
-
-export const m2mPkHint = TEXT.m2mPkHint
 
 export type LinkValues = [Uuid | null, Uuid | null]
 
@@ -17,8 +14,6 @@ export interface M2mSelect {
 
 export interface M2mRowState {
   checked: boolean
-  disabled: boolean
-  hint: string
   selects: [M2mSelect, M2mSelect]
 }
 
@@ -50,8 +45,6 @@ function currentValues(entity: TreeEntity): LinkValues {
 export function m2mRowState(entity: TreeEntity): M2mRowState {
   const values = currentValues(entity)
   const fks = fkColumns(entity)
-  const pkRow = entity.attributes.find((a) => a.pk_row)
-  const disabled = entity.m2m && pkRow?.primary_key === false
   const selects = values.map((value, i) => {
     const other = values[1 - i]
     const picked = fks.find((a) => a.id === value)
@@ -63,7 +56,7 @@ export function m2mRowState(entity: TreeEntity): M2mRowState {
     }
   }) as [M2mSelect, M2mSelect]
 
-  return { checked: entity.m2m, disabled, hint: disabled ? m2mPkHint : '', selects }
+  return { checked: entity.m2m, selects }
 }
 
 function tablesOf(entity: TreeEntity, values: LinkValues): TablePair {

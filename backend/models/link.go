@@ -11,12 +11,8 @@ import (
 // схемы, без меток. Колонки пары — в порядке колонок файла таблицы.
 
 // linkPair — связующая пара связки t по записанным связям files (таблица → её связи):
-// колонки с ,pk (PK выключен), иначе m2m-связь в любой цели, иначе — если пару не разорвали
-// (pairBroken) — правило №9.
+// m2m-связь в любой цели, иначе — если пару не разорвали (pairBroken) — правило №9.
 func linkPair(t RelTable, files map[string][]fileRelation) ([2]uuid.UUID, bool) {
-	if pair, ok := pkPair(t); ok {
-		return pair, true
-	}
 	if pair, ok := m2mPair(t, files); ok {
 		return pair, true
 	}
@@ -44,18 +40,6 @@ func defaultLinkPair(t RelTable) ([2]uuid.UUID, bool) {
 	var ids []uuid.UUID
 	for _, c := range t.Columns {
 		if c.FkTable != "" {
-			ids = append(ids, c.Id)
-		}
-	}
-
-	return filePairOf(t, ids...)
-}
-
-// pkPair — колонки с ,pk: при выключенном PK их ровно две (DisablePk), с таблицей или без (№6).
-func pkPair(t RelTable) ([2]uuid.UUID, bool) {
-	var ids []uuid.UUID
-	for _, c := range t.Columns {
-		if c.Pk {
 			ids = append(ids, c.Id)
 		}
 	}

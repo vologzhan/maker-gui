@@ -113,39 +113,6 @@ func TestM2mCheckboxBadLinkColumns(t *testing.T) {
 	assert.Equal(t, false, entityNamed(a, "post_tag")["draft"])
 }
 
-// При выключенном PK (FAQ 4, 11): новая пара переносит ,pk, снять галочку нельзя (ошибка поля m2m).
-func TestM2mCheckboxDisabledPk(t *testing.T) {
-	dir := t.TempDir()
-	a := newPlainPostTag(t, dir)
-	file := filepath.Join(dir, "shop/entity/post-tag.go")
-	code, _ := putPostTag(a, true)
-	require.Equal(t, http.StatusOK, code)
-	a.ok("POST", "/api/attribute/entity/"+entityIdNamed(a, "post_tag"), map[string]any{"id": uuid.New().String(), "name_db": "main_tag_id", "type": "fk", "fk_table": "tag"})
-	pkId := attributeNamed(a, "post_tag", "id")["id"].(string)
-	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "primary_key": false})
-	assert.Contains(t, readFile(t, file), `bun:"tag_id,pk"`)
-
-	code, _ = putPostTag(a, true, "post_id", "main_tag_id")
-	require.Equal(t, http.StatusOK, code)
-	src := readFile(t, file)
-	assert.Contains(t, src, `bun:"post_id,pk"`)
-	assert.Contains(t, src, `bun:"main_tag_id,pk"`)
-	assert.Contains(t, src, `bun:"tag_id"`)
-	assert.Contains(t, currentMigrationUp(a), "PRIMARY KEY (post_id,main_tag_id)")
-	assert.Equal(t, false, attributeNamed(a, "post_tag", "tag_id")["primary_key"])
-	assert.Equal(t, false, attributeNamed(a, "post_tag", "tag_id")["pk_row"])
-
-	code, out := putPostTag(a, false)
-	assert.Equal(t, http.StatusOK, code)
-	assert.Equal(t, []string{"m2m: many-to-many of table 'post_tag' can't be removed while its primary key is disabled"}, errorsOf(out))
-	assert.Equal(t, src, readFile(t, file))
-
-	// после перечитывания пара — по ,pk
-	a.ok("POST", "/api/service/reload", nil)
-	assert.Equal(t, true, attributeNamed(a, "post_tag", "main_tag_id")["link"])
-	assert.Equal(t, false, attributeNamed(a, "post_tag", "tag_id")["link"])
-}
-
 // Черновик поверх связующей колонки после смены пары — не связующий в дереве.
 func TestM2mCheckboxDraftOverLink(t *testing.T) {
 	a := newPlainPostTag(t, t.TempDir())

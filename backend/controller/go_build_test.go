@@ -54,9 +54,6 @@ func TestGoServiceBuilds(t *testing.T) {
 	// связка m2m: маркер и связующие колонки собираются
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "product_order_item", "link_tables": []string{"product", "order_item"}})
 	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/repository/di.go")), "\tdb.RegisterModel((*entity.ProductOrderItem)(nil))\n")
-	// выключенный PK связки: составной ключ из связующих
-	pkId := attributeNamed(a, "product_order_item", "id")["id"].(string)
-	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "primary_key": false})
 
 	// все виды связей bun: has-one (unique FK), самоссылка, m2m с именами и регистрацией связки
 	tagId := uuid.New().String()

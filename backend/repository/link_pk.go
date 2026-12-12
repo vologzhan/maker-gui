@@ -24,16 +24,9 @@ func (r *Repository) UpdateAttribute(id uuid.UUID, v models.AttributeValues, req
 	if err != nil {
 		return nil, nil, err
 	}
-	if v, err = r.attributeValues(parentId, id, v); err != nil {
-		return nil, nil, err
-	}
+	v = r.attributeValues(parentId, id, v)
 	put := func() (models.FieldErrors, error) { return r.PutAttribute(parentId, id, v, PutUpdate) }
-	links, g, err := PkLinks{}, models.LinkGraph{}, error(nil)
-	if v.PkRow && !v.PrimaryKey {
-		g, links.List, err = r.disablePkList(parentId, id, v)
-	} else {
-		g, links, err = r.pkEditLinks(parentId, id, v)
-	}
+	g, links, err := r.pkEditLinks(parentId, id, v)
 	if err != nil || links.List.Version() == "" {
 		if err != nil {
 			return nil, nil, err
@@ -55,11 +48,11 @@ func (r *Repository) UpdateAttribute(id uuid.UUID, v models.AttributeValues, req
 }
 
 // pkEditLinks — список правки строки PK id таблицы parentId значениями v. Пуст, если это не
-// включённая строка PK (записанная или незаписанной таблицы) или у значений есть ошибки.
+// строка PK (записанная или незаписанной таблицы) или у значений есть ошибки.
 func (r *Repository) pkEditLinks(parentId, id uuid.UUID, v models.AttributeValues) (models.LinkGraph, PkLinks, error) {
 	a, written := r.attributes[id]
 	_, tableWritten := r.entities[parentId]
-	if !v.PkRow || !v.PrimaryKey || tableWritten && !written {
+	if !v.PkRow || tableWritten && !written {
 		return models.LinkGraph{}, PkLinks{}, nil
 	}
 	errs, err := r.AttributeErrors(parentId, id, v)
@@ -132,63 +125,6 @@ func (r *Repository) updateAttribute(e *models.Entity, attr *models.Attribute, v
 	})
 	if err == nil {
 		r.renameDrafts(g, ops)
-	}
-
-	return err
-}
-
-// confirmDisable — ошибка черновика выключения PK, который записался бы сам, но есть ссылки (Р1).
-const confirmDisable = "Linked columns need confirmation: enable PK, then disable it again."
-
-// disablePkList — список выключения PK id связки parentId (TASK п. 5, №13, Р3). Пуст, если строка
-// PK не записана, у значений есть ошибки или связующие колонки не на месте (тогда — ошибка поля
-// primary_key у черновика, без списка).
-func (r *Repository) disablePkList(parentId, id uuid.UUID, v models.AttributeValues) (models.LinkGraph, models.LinkList, error) {
-	a, written := r.attributes[id]
-	if !written || !a.Entity().M2m() || a.Entity().CheckDisablePk() != nil {
-		return models.LinkGraph{}, models.LinkList{}, nil
-	}
-	errs, err := r.AttributeErrors(parentId, id, v)
-	if err != nil || len(errs.WithoutUnsaved()) > 0 {
-		return models.LinkGraph{}, models.LinkList{}, err
-	}
-	g, err := r.linkGraph(r.parentOf(parentId))
-	if err != nil {
-		return models.LinkGraph{}, models.LinkList{}, err
-	}
-
-	return g, models.DisablePkLinks(g, parentId), nil
-}
-
-// disablePk выключает PK pk связки e: проверка пары до первой мутации, ссылки на связку — по
-// выбору из put (Р1), разрыв и удаление ссылок и выключение — одной правкой таблиц (№20).
-func (r *Repository) disablePk(e *models.Entity, pk *models.Attribute) error {
-	if err := e.CheckDisablePk(); err != nil {
-		return err
-	}
-	s := e.Service()
-	g, err := r.linkGraph(s.Id())
-	if err != nil {
-		return err
-	}
-	ops, ok := r.confirmedOps(pk.Id(), models.DisablePkLinks(g, e.Id()))
-	if !ok {
-		return models.FieldErrors{{Name: "primary_key", Message: confirmDisable}}
-	}
-	p, err := r.deletePlan(s.Id(), e.Id(), g, ops, false)
-	if err != nil {
-		return err
-	}
-	err = r.ChangeTables(s, func() error {
-		if p.written() {
-			if err := r.deleteWritten(s, p); err != nil {
-				return err
-			}
-		}
-		return e.DisablePk(pk)
-	})
-	if err == nil {
-		r.afterDelete(p)
 	}
 
 	return err
