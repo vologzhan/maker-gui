@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+
 	"github.com/vologzhan/maker-gui/backend/models"
 	"github.com/vologzhan/maker-gui/backend/repository"
 	"github.com/vologzhan/maker-gui/backend/request"
@@ -13,38 +14,17 @@ type Create struct {
 }
 
 func (c *Create) Handle(ctx context.Context, req request.ControllerCreate) (*response.ControllerCreate, error) {
-	service, err := c.rep.Service(req.ServiceId)
+	v := models.ControllerValues{Name: req.Name, Path: req.Path}
+	errs, err := c.rep.PutController(req.ServiceId, req.Id, v, repository.Creation(req.Draft))
 	if err != nil {
 		return nil, err
 	}
 
-	if err := checkNameFree(service, req.Name, nil); err != nil {
-		return nil, err
-	}
-
-	controller, err := models.NewController(service, req.Id, req.Name, req.Path)
-	if err != nil {
-		return nil, err
-	}
-
-	c.rep.CreateController(controller)
-
-	if err := service.Flush(); err != nil {
-		return nil, err
-	}
-
-	return &response.ControllerCreate{}, nil
+	return &response.ControllerCreate{Errors: fieldErrors(errs)}, nil
 }
 
-// checkNameFree — имя не занято другим контроллером сервиса.
-func checkNameFree(service *models.Service, name string, self *models.Controller) error {
-	existing, err := service.FindController(name)
-	if err != nil {
-		return err
-	}
-	if existing != nil && existing != self {
-		return models.Conflict("controller '%s' already exists", name)
-	}
-
-	return nil
+func fieldErrors(errs models.FieldErrors) []response.ControllerFieldError {
+	return models.MapFieldErrors(errs, func(e models.FieldError) response.ControllerFieldError {
+		return response.ControllerFieldError{Name: e.Name, Message: e.Message}
+	})
 }

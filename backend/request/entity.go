@@ -7,6 +7,7 @@ type EntityCreate struct {
 	Id         uuid.UUID `json:"id"`
 	Name       string    `json:"name"`
 	LinkTables []string  `json:"link_tables"`
+	Draft      bool      `json:"draft"`
 }
 
 type EntityUpdate struct {
@@ -18,4 +19,10 @@ type EntityUpdate struct {
 
 type EntityDelete struct {
 	Id uuid.UUID `param:"id"`
+}
+
+// dto
+type EntityFieldError struct {
+	Name    string `json:"name"`
+	Message string `json:"message"`
 }

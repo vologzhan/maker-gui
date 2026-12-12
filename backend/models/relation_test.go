@@ -115,7 +115,7 @@ func TestRelationsSingle(t *testing.T) {
 	assert.Equal(t, []string{"Posts m2m []Post `m2m:post_tag,join:Tag=Post`"}, relationsOf(rels, "tag"))
 }
 
-// Коллизии автоимён (FAQ 46): имя с номером, поле колонки остаётся (Author1), совпавшие автоимена —
+// Коллизии автоимён (FAQ 46): имя с номером, поле колонки остаётся (Author2), совпавшие автоимена —
 // номера по порядку (Posts1, Posts2); у всех — WarnCollision.
 func TestRelationsCollisions(t *testing.T) {
 	var r relSchema
@@ -125,7 +125,7 @@ func TestRelationsCollisions(t *testing.T) {
 
 	rels := Relations(r.s, nil)
 	assert.Equal(t, []string{
-		"Author1 belongs-to *User `rel:belongs-to,join:author_id=id`",
+		"Author2 belongs-to *User `rel:belongs-to,join:author_id=id`",
 		"User belongs-to *User `rel:belongs-to,join:user_id=id`",
 		"Users m2m []User `m2m:user_post,join:Post=User`",
 	}, relationsOf(rels, "post"))
@@ -164,20 +164,20 @@ func TestRelationsNames(t *testing.T) {
 	r.table("post_tag", true, RelColumn{Name: "post"}, link("post_id", "post"), link("tag_id", "tag"))
 
 	rels := Relations(r.s, nil)
-	require.Equal(t, []string{"Post1 belongs-to *Post `rel:belongs-to,join:post_id=id`", "Tag belongs-to *Tag `rel:belongs-to,join:tag_id=id`"}, relationsOf(rels, "post_tag"))
-	assert.Equal(t, []string{"Posts m2m []Post `m2m:post_tag,join:Tag=Post1`"}, relationsOf(rels, "tag"))
+	require.Equal(t, []string{"Post2 belongs-to *Post `rel:belongs-to,join:post_id=id`", "Tag belongs-to *Tag `rel:belongs-to,join:tag_id=id`"}, relationsOf(rels, "post_tag"))
+	assert.Equal(t, []string{"Posts m2m []Post `m2m:post_tag,join:Tag=Post2`"}, relationsOf(rels, "tag"))
 
 	key := RelationKey{Source: rid("post_tag.post_id"), Side: SideOwner}
 	rels = Relations(r.s, map[RelationKey]string{key: "Article"})
 	assert.Equal(t, []string{"Posts m2m []Post `m2m:post_tag,join:Tag=Article`"}, relationsOf(rels, "tag"))
-	assert.Equal(t, "Post1", findRelation(rels, key).AutoName)
+	assert.Equal(t, "Post2", findRelation(rels, key).AutoName)
 
 	tagKey := RelationKey{Source: rid("post_tag.tag_id"), Side: SideOwner}
 	assert.True(t, IsAutoName(rels, tagKey, ""))
 	assert.True(t, IsAutoName(rels, tagKey, "Tag"))
 	assert.False(t, IsAutoName(rels, tagKey, "Label"))
 	assert.False(t, IsAutoName(rels, key, "Article"))
-	assert.True(t, IsAutoName(rels, key, "Post1"))
+	assert.True(t, IsAutoName(rels, key, "Post2"))
 }
 
 func findRelation(rels []Relation, key RelationKey) Relation {

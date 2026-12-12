@@ -99,13 +99,13 @@ func (f *Field) isPath() bool { return f.Source() == typeconv.SourcePath }
 // обычное поле нельзя сделать path-полем: path-поля следуют за path endpoint.
 func (f *Field) Update(name string, t typeconv.FieldType, source string) error {
 	if f.isPath() && strcase.ToSnake(name) != f.Name() {
-		return badRequest("path field '%s' is renamed by changing the endpoint path", f.Name())
+		return FieldErr("name", "path field '%s' is renamed by changing the endpoint path", f.Name())
 	}
 	if f.isPath() && source != typeconv.SourcePath {
-		return badRequest("path field '%s' must stay in path", f.Name())
+		return FieldErr("source", "path field '%s' must stay in path", f.Name())
 	}
 	if f.part == PartRequest && !f.isPath() && source == typeconv.SourcePath {
-		return badRequest("path fields follow the endpoint path: add ':%s' to it", strcase.ToSnake(name))
+		return FieldErr("source", "path fields follow the endpoint path: add ':%s' to it", strcase.ToSnake(name))
 	}
 
 	if err := checkFieldNameFree(*f.siblings(), name, f); err != nil {
@@ -169,40 +169,10 @@ func NewEndpointField(e *Endpoint, part Part, id uuid.UUID, name string, t typec
 // checkEndpointPart — поле endpoint лежит в request или response; path-поля руками не создаются.
 func checkEndpointPart(part Part, name, source string) error {
 	if part != PartRequest && part != PartResponse {
-		return badRequest("part: '%s' must be request or response", part)
+		return FieldErr("part", "'%s' must be request or response", part)
 	}
 	if part == PartRequest && source == typeconv.SourcePath {
-		return badRequest("path fields follow the endpoint path: add ':%s' to it", strcase.ToSnake(name))
-	}
-
-	return nil
-}
-
-// CheckEndpointDraftField проверяет поле черновика endpoint (узла endpoint ещё нет)
-// так же, как поле настоящего: часть, поля у шаблона, тип, источник, имя не занято
-// параметром path. Незаполненные тип и источник допустимы — поле останется черновиком.
-func CheckEndpointDraftField(c *Controller, path string, v FieldValues) error {
-	if err := checkEndpointPart(v.Part, v.Name, v.Source); err != nil {
-		return err
-	}
-	if !c.Service().HasFields() {
-		return badRequest("template of service '%s' has no DTO fields", c.Service().Name())
-	}
-	if v.Type.Name != "" {
-		if err := checkFieldType(c, v.Type.Name); err != nil {
-			return err
-		}
-	}
-	if v.Part != PartRequest {
-		return nil
-	}
-	if v.Source != "" {
-		if _, err := sourceTag(v.Source); err != nil {
-			return err
-		}
-	}
-	if slices.Contains(typeconv.PathParams(path), strcase.ToSnake(v.Name)) {
-		return FieldNameTaken(v.Name)
+		return FieldErr("source", "path fields follow the endpoint path: add ':%s' to it", strcase.ToSnake(name))
 	}
 
 	return nil
@@ -210,7 +180,7 @@ func CheckEndpointDraftField(c *Controller, path string, v FieldValues) error {
 
 // FieldNameTaken — имя поля уже занято в своей части.
 func FieldNameTaken(name string) error {
-	return conflict("field '%s' already exists", strcase.ToSnake(name))
+	return NameTaken("name", "field '%s' already exists", strcase.ToSnake(name))
 }
 
 func newEndpointField(e *Endpoint, part Part, id uuid.UUID, name string, t typeconv.FieldType, source string) (*Field, error) {
@@ -299,7 +269,7 @@ func checkFieldType(c *Controller, name string) error {
 		return err
 	}
 	if dto == nil {
-		return badRequest("type: '%s' is neither a scalar %v nor a DTO type of controller '%s'", name, typeconv.Scalars, c.Name())
+		return FieldErr("type", "'%s' is neither a scalar %v nor a DTO type of controller '%s'", name, typeconv.Scalars, c.Name())
 	}
 
 	return nil
@@ -309,7 +279,7 @@ func checkFieldType(c *Controller, name string) error {
 func sourceTag(source string) (string, error) {
 	tag, err := typeconv.SourceTag(source)
 	if err != nil {
-		return "", badRequest("source: '%s' must be one of path, query, body", source)
+		return "", FieldErr("source", "'%s' must be one of path, query, body", source)
 	}
 
 	return tag, nil

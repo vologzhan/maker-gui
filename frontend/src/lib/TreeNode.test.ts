@@ -5,15 +5,15 @@ import TreeNodeRow from './TreeNode.svelte'
 import { icons } from './icons'
 
 function controllerNode(): TreeNode {
-  const svc = { has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go',
+  const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go',
     has_entities: false, has_controllers: true, has_fields: false, fixed: false,
-    entities: [], controllers: [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [] }] }
+    entities: [], controllers: [{ draft: false, errors: [], id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [] }] }
   const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controller')
   if (!node) throw new Error('нет контроллера')
   return node
 }
 
-function props(over: Record<string, unknown> = {}) {
+function props(over: Record<string, unknown> = { draft: false, errors: [],}) {
   const noop = () => {}
   return { node: controllerNode(), depth: 2, expanded: false, selected: false, renaming: false,
     onselect: noop, ontoggle: noop, oncontext: noop, onrename: noop, oncancelrename: noop, ...over }
@@ -39,9 +39,9 @@ describe('TreeNode: строка меню (FAQ 3)', () => {
 
 describe('TreeNode: метка связки (FAQ 28)', () => {
   function entityRow(m2m: boolean) {
-    const svc = { has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go',
+    const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go',
       has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [],
-      entities: [{ id: 'pt', name: 'post_tag', attributes: [], m2m, relations: [] }] }
+      entities: [{ draft: false, errors: [], id: 'pt', name: 'post_tag', attributes: [], m2m, relations: [] }] }
     const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'entity')
     if (!node) throw new Error('нет таблицы')
     return render(TreeNodeRow, { props: props({ node }) }).body
@@ -58,11 +58,11 @@ describe('TreeNode: метка связки (FAQ 28)', () => {
 
 describe('TreeNode: значок по типу узла', () => {
   function rowOf(kind: TreeNode['kind']): string {
-    const svc = { has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go',
+    const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go',
       has_entities: true, has_controllers: true, has_fields: false, fixed: false,
-      entities: [{ id: 'e', name: 'product', attributes: [], m2m: false, relations: [] }],
-      controllers: [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [
-        { id: 'ep', name: 'get', method: 'GET', path: '/x', full_path: '/api/item/x', draft: false, missing: [], request: [], response: [] },
+      entities: [{ draft: false, errors: [], id: 'e', name: 'product', attributes: [], m2m: false, relations: [] }],
+      controllers: [{ draft: false, errors: [], id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [
+        { id: 'ep', name: 'get', method: 'GET', path: '/x', full_path: '/api/item/x', draft: false, errors: [], request: [], response: [] },
       ] }] }
     const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === kind)
     if (!node) throw new Error(`нет узла ${kind}`)

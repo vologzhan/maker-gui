@@ -1,5 +1,6 @@
 <script lang="ts">
   import { FIELD, TEXT } from '../dictionary'
+  import { fieldMessage } from '../ui/fieldErrors'
   import type { TreeEntity } from '../../api/response/tree'
   import { entity } from '../../api/controller/entity'
   import { saveForm } from '../actions'
@@ -21,7 +22,7 @@
   <CollapseBlock issueKey={child.key}>
     {#snippet head()}
       <span class="name">
-        <Field hideLabel label={FIELD.name} value={data.name} required onsave={(name) => saveForm(() => entity.update(entityUpdate(data, { name: name as string })))} />
+        <Field hideLabel label={FIELD.name} value={data.name} message={fieldMessage(data.errors, 'name')} onsave={(name) => saveForm(() => entity.update(entityUpdate(data, { name: name as string })))} />
       </span>
     {/snippet}
     {#snippet actions()}

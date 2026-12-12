@@ -12,21 +12,20 @@ import {
 } from './tree'
 
 function field(id: string, name: string, draft = false): TreeField {
-  return { default_name: false, id, name, type: 'string', array: false, optional: false, source: 'json', draft, missing: draft ? ['type'] : [], error: '' }
+  return { id, name, type: 'string', array: false, optional: false, source: 'json', draft, errors: draft ? [{ name: 'type', message: 'required' }] : [] }
 }
 
 function attribute(id: string, name: string): TreeAttribute {
-  return { default_name: false,
-    id, name_db: name, type: 'text', length: 0, error: '', default: '', fk_table: '', fk_column: '', fk_type: '',
-    nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, missing: [],
+  return { id, name_db: name, type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+    nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
   }
 }
 
 function endpoint(id: string, name: string, request: TreeField[] = [], response: TreeField[] = []): TreeEndpoint {
-  return { id, name, method: 'Post', path: '/x', full_path: '/api/x/x', draft: false, missing: [], request, response }
+  return { id, name, method: 'Post', path: '/x', full_path: '/api/x/x', draft: false, errors: [], request, response }
 }
 
-const goService: TreeService = { has_migrations: true, has_docker: false, migration: null,
+const goService: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, migration: null,
   id: 'go-id',
   name: 'shop',
   template: 'go',
@@ -34,11 +33,11 @@ const goService: TreeService = { has_migrations: true, has_docker: false, migrat
   has_controllers: true,
   has_fields: false,
   fixed: false,
-  entities: [{ id: 'ent', name: 'product', attributes: [attribute('col', 'title')], m2m: false, relations: [] }],
+  entities: [{ draft: false, errors: [], id: 'ent', name: 'product', attributes: [attribute('col', 'title')], m2m: false, relations: [] }],
   controllers: [],
 }
 
-const makerService: TreeService = { has_migrations: false, has_docker: false, migration: null,
+const makerService: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
   id: 'maker-id',
   name: 'maker-gui',
   template: 'maker',
@@ -48,14 +47,14 @@ const makerService: TreeService = { has_migrations: false, has_docker: false, mi
   fixed: true,
   entities: [],
   controllers: [
-    { 
+    { draft: false, errors: [], 
       id: 'ctl',
       name: 'field',
       path: '/api/field',
       endpoints: [
         endpoint('ep', 'create', [field('f1', 'name'), field('f2', 'kind', true)], [field('r1', 'id')]),
       ],
-      dtos: [{ default_name: false, id: 'dto', name: 'FieldItem', fields: [field('d1', 'value')] }],
+      dtos: [{ draft: false, errors: [], id: 'dto', name: 'FieldItem', fields: [field('d1', 'value')] }],
     },
   ],
 }
@@ -104,7 +103,7 @@ describe('buildTree', () => {
   })
 
   it('у черновика endpoint тоже нет детей', () => {
-    const draft: TreeEndpoint = { ...endpoint('ep-draft', 'archive'), draft: true, missing: ['method'] }
+    const draft: TreeEndpoint = { ...endpoint('ep-draft', 'archive'), draft: true, errors: [{ name: 'method', message: 'required' }] }
     const svc: TreeService = {
       ...makerService,
       controllers: [{ ...makerService.controllers[0], endpoints: [draft] }],
@@ -112,6 +111,23 @@ describe('buildTree', () => {
     const ep = byPath(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] }), 'maker-gui', 'controllers', 'field', 'archive')
     expect(ep.draft).toBe(true)
     expect(ep.children).toEqual([])
+  })
+
+  it('draft и errors узла дерева берутся из данных всех видов', () => {
+    const errors = [{ name: 'name', message: 'required' }]
+    const svc: TreeService = {
+      ...makerService,
+      draft: true,
+      errors,
+      controllers: [{ ...makerService.controllers[0], draft: true, errors }],
+    }
+    const roots = buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })
+    const service = byPath(roots, 'maker-gui')
+    expect(service.draft).toBe(true)
+    expect(service.errors).toEqual(errors)
+    const ctl = byPath(roots, 'maker-gui', 'controllers', 'field')
+    expect(ctl.draft).toBe(true)
+    expect(ctl.errors).toEqual(errors)
   })
 
   it('под контроллером нет раздела «Типы DTO» (FAQ 4): только endpoint', () => {
@@ -202,5 +218,25 @@ describe('hash', () => {
   it('пустой или битый хэш — пустой путь', () => {
     expect(pathFromHash('')).toEqual([])
     expect(pathFromHash('#%E0%A4%A')).toEqual([])
+  })
+})
+
+describe('сегмент адреса — текущее имя, у пустого или дублирующего — id (№13)', () => {
+  const svc = (entities: TreeGet['services'][number]['entities']): TreeGet => ({
+    templates: ['go'], field_types: [], column_types: [],
+    services: [{ draft: false, errors: [], id: 'svc', name: 'shop', template: 'go', has_migrations: false, has_docker: false, migration: null,
+      has_entities: true, has_controllers: false, has_fields: false, fixed: false, entities, controllers: [] }],
+  })
+  const table = (id: string, name: string) => ({ draft: name === '', errors: [], id, name, attributes: [], m2m: false, relations: [] })
+
+  it('два узла с одним именем: первый — имя, второй — id', () => {
+    const tables = flatten(buildTree(svc([table('a', 'tag'), table('b', 'tag')]))).filter((n) => n.kind === 'entity')
+    expect(tables.map((t) => t.path.at(-1))).toEqual(['tag', 'b'])
+  })
+
+  it('узел с пустым именем — адрес по id', () => {
+    const [draft] = flatten(buildTree(svc([table('d', '')]))).filter((n) => n.kind === 'entity')
+    expect(draft.path.at(-1)).toBe('d')
+    expect(resolveSelection(buildTree(svc([table('d', '')])), { key: null, path: draft.path })?.key).toBe('entity:d')
   })
 })

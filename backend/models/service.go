@@ -47,15 +47,36 @@ func (s *Service) HasControllers() bool { return s.node.HasNamespace("controller
 
 // HasFields — в шаблоне сервиса у endpoint есть поля DTO (request/response) и DTO-типы.
 func (s *Service) HasFields() bool {
-	ns := s.root.set.Template
-	for _, name := range []string{"service", "controller", "endpoint"} {
+	return s.root.templateHas("service", "controller", "endpoint", partNamespace[PartRequest])
+}
+
+// ServiceCaps — что есть в шаблоне сервисов набора; у черновика сервиса узла нет, поэтому — по набору.
+type ServiceCaps struct {
+	Entities    bool
+	Controllers bool
+	Fields      bool
+	Migrations  bool
+}
+
+// ServiceCaps — возможности сервисов набора по его шаблону.
+func (r *Root) ServiceCaps() ServiceCaps {
+	return ServiceCaps{
+		Entities:    r.templateHas("service", "entity"),
+		Controllers: r.templateHas("service", "controller"),
+		Fields:      r.templateHas("service", "controller", "endpoint", partNamespace[PartRequest]),
+		Migrations:  r.templateHas("service", migrationNamespace),
+	}
+}
+
+// templateHas — в шаблоне набора есть цепочка пространств имён path от корня.
+func (r *Root) templateHas(path ...string) bool {
+	ns := r.set.Template
+	for _, name := range path {
 		if ns = ns.Children[name]; ns == nil {
 			return false
 		}
 	}
-
-	_, ok := ns.Children[partNamespace[PartRequest]]
-	return ok
+	return true
 }
 
 // SharedTypes — имена endpoint должны быть уникальны во всём сервисе.
@@ -125,8 +146,8 @@ func (s *Service) Controllers() ([]*Controller, error) {
 }
 
 func NewService(root *Root, id uuid.UUID, name string) (*Service, error) {
-	if root.Fixed() {
-		return nil, forbidden("template set '%s' has a fixed service", root.Name())
+	if err := root.CheckNotFixed(); err != nil {
+		return nil, err
 	}
 	if err := root.checkServiceNameFree(name, nil); err != nil {
 		return nil, err

@@ -1,6 +1,7 @@
 package models
 
 import (
+	"fmt"
 	stdslices "slices"
 	"strconv"
 	"strings"
@@ -128,10 +129,17 @@ func (e *Entity) Update(nameDb string) error {
 func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string) (*Entity, error) {
 	m2m := len(links) > 0
 	if m2m && len(links) != LinkSlots {
-		return nil, badRequest("link_tables: many-to-many table needs exactly %d tables", LinkSlots)
+		return nil, FieldErr("link_tables", "many-to-many table needs exactly %d tables", LinkSlots)
 	}
 	if err := service.checkEntityNameFree(nameDb, nil); err != nil {
 		return nil, err
+	}
+	// цели связующих колонок проверяются до создания узла: ошибка не оставляет полусвязку
+	for i, target := range links {
+		v := AttributeValues{Type: typeconv.ColumnType{Name: typeconv.ColumnFk}, FkTable: target}
+		if err := service.resolveFk(&v); err != nil {
+			return nil, FieldErr(fmt.Sprintf("link_tables[%d]", i), "%s", err.Error())
+		}
 	}
 
 	values := newEntityValues(nameDb)
@@ -203,7 +211,7 @@ func (s *Service) checkEntityNameFree(name string, self *Entity) error {
 	}
 	for _, e := range entities {
 		if e != self && strcase.ToKebab(e.Name()) == strcase.ToKebab(name) {
-			return conflict("table '%s' already exists", e.Name())
+			return NameTaken("name", "table '%s' already exists", e.Name())
 		}
 	}
 
@@ -301,7 +309,7 @@ func (e *Entity) unsetM2m() error {
 		return err
 	}
 	if disabled {
-		return conflict("many-to-many of table '%s' can't be removed while its primary key is disabled", e.NameDb())
+		return FieldErr("m2m", "many-to-many of table '%s' can't be removed while its primary key is disabled", e.NameDb())
 	}
 	e.pair = nil
 
@@ -316,12 +324,12 @@ func (e *Entity) setPair(columns []uuid.UUID) (bool, error) {
 	for _, id := range columns {
 		i := stdslices.IndexFunc(t.Columns, func(c RelColumn) bool { return c.Id == id })
 		if i < 0 || t.Columns[i].FkTable == "" {
-			return false, badRequest("link_columns: '%s' is not a foreign key column of table '%s'", id, e.NameDb())
+			return false, FieldErr("link_columns", "'%s' is not a foreign key column of table '%s'", id, e.NameDb())
 		}
 	}
 	pair, ok := filePairOf(t, columns...)
 	if !ok {
-		return false, badRequest("link_columns: needs %d different columns", LinkSlots)
+		return false, FieldErr("link_columns", "needs %d different columns", LinkSlots)
 	}
 	old := e.Links()
 	if len(old) == LinkSlots && old[0].Id() == pair[0] && old[1].Id() == pair[1] {
@@ -339,7 +347,7 @@ func (e *Entity) setPair(columns []uuid.UUID) (bool, error) {
 			return false, err
 		}
 	} else if def, ok := defaultLinkPair(t); !e.hasRelations() && (!ok || def != pair) {
-		return false, conflict("template of table '%s' has no relations to keep the chosen link columns", e.NameDb())
+		return false, FieldErr("link_columns", "template of table '%s' has no relations to keep the chosen link columns", e.NameDb())
 	}
 	e.pair = pair[:]
 
@@ -385,14 +393,14 @@ func (e *Entity) readLinkPair(files map[string][]fileRelation) error {
 // получают ,pk. 409 — на связку ссылаются FK (как FAQ 7) или в файле нет двух связующих.
 func (e *Entity) DisablePk(pk *Attribute) error {
 	if err := e.checkNotReferenced(); err != nil {
-		return err
+		return FieldErr("primary_key", "%s", err.Error())
 	}
 	links, err := e.links()
 	if err != nil {
 		return err
 	}
 	if len(links) != LinkSlots {
-		return conflict("primary key of table '%s' can be disabled only when both link columns are set", e.NameDb())
+		return FieldErr("primary_key", "primary key of table '%s' can be disabled only when both link columns are set", e.NameDb())
 	}
 	if err := pk.node.Delete(); err != nil {
 		return err

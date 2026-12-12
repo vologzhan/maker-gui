@@ -62,6 +62,7 @@ export const TEXT = {
   collapse: 'Collapse',
   empty: 'Nothing yet.',
   notFilled: 'not filled',
+  fkDefaultName: 'default name from the foreign key',
   changeMe: 'change me',
   draft: 'draft',
   draftTitle: (missing: string) => `Draft: not filled ${missing}`,

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { fieldMessage } from '../ui/fieldErrors'
   import { setIssueNode } from '../issues.svelte'
   import Field from './Field.svelte'
   import type { TreeEntity } from '../../api/response/tree'
@@ -23,7 +24,7 @@
 
 <div>
   <PageHeader {node} />
-  <Field label={FIELD.name} value={data.name} required onsave={(name) => saveForm(() => entity.update(entityUpdate(data, { name: name as string })))} />
+  <Field label={FIELD.name} value={data.name} message={fieldMessage(data.errors, 'name')} onsave={(name) => saveForm(() => entity.update(entityUpdate(data, { name: name as string })))} />
   <M2mRow data={data} section={node.parent} />
   <SectionHeader level="h3" heading={ENTITY.column.many} />
   <EntityColumns {node} />

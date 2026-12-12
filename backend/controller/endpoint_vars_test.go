@@ -1,7 +1,6 @@
 package controller_test
 
 import (
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,7 +21,7 @@ func TestEndpointBodiesAreVariables(t *testing.T) {
 	ctlId := uuid.New().String()
 	a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "item"})
 	epId := uuid.New().String()
-	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": epId, "name": "archive", "method": "POST", "path": "/archive"})
+	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"draft": true, "id": epId, "name": "archive", "method": "POST", "path": "/archive"})
 
 	epFile := filepath.Join(dir, "shop/controller/item/archive.go")
 	diFile := filepath.Join(dir, "shop/controller/item/di.go")
@@ -45,10 +44,12 @@ func TestEndpointBodiesAreVariables(t *testing.T) {
 	assert.NotContains(t, readFile(t, epFile), "maker:keep-di-endpoint")
 
 	// переименование endpoint: тела и пустой struct сохраняются
-	// правка на диске: первая попытка получает 409 и перечитывает файлы, повтор проходит
-	code, _ := a.do("PUT", "/api/endpoint/"+epId, map[string]any{"name": "archive_all", "method": "POST", "path": "/archive"})
-	assert.Equal(t, http.StatusConflict, code)
-	epId = endpointNamed(a, "archive")
+	// правка на диске: первая попытка — ошибка без поля, файлы перечитаны, значения в черновике;
+	// повтор проходит
+	out := a.ok("PUT", "/api/endpoint/"+epId, map[string]any{"name": "archive_all", "method": "POST", "path": "/archive"})
+	require.Len(t, list(out["errors"]), 1)
+	assert.Equal(t, "", list(out["errors"])[0]["name"])
+	epId = endpointNamed(a, "archive_all")
 	a.ok("PUT", "/api/endpoint/"+epId, map[string]any{"name": "archive_all", "method": "POST", "path": "/archive"})
 	renamed := readFile(t, filepath.Join(dir, "shop/controller/item/archive-all.go"))
 	assert.Contains(t, renamed, "type ArchiveAll struct {\n}", "struct остаётся пустым")

@@ -1,7 +1,13 @@
+export interface FieldError {
+  name: string
+  message: string
+}
+
 export class HttpError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly errors: FieldError[] = [],
   ) {
     super(message)
   }
@@ -42,12 +48,15 @@ export async function call<T = unknown>(method: string, path: string, req: objec
 
   if (!res.ok) {
     let message = `${res.status} ${res.statusText}`
+    let errors: FieldError[] = []
     try {
       const data = await res.json()
-      if (data?.message) message = data.message
+      if (Array.isArray(data?.errors)) errors = data.errors as FieldError[]
+      if (errors.length > 0) message = errors[0].message
+      else if (data?.message) message = data.message
     } catch {
     }
-    throw new HttpError(message, res.status)
+    throw new HttpError(message, res.status, errors)
   }
 
   const text = await res.text()

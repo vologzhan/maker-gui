@@ -9,16 +9,16 @@ const ROW_RE = (heading: string, label: string) =>
   new RegExp(`<div class="section-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}(?:<!--[^>]*-->)*</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
 
 function endpointNode(service: Partial<TreeService>, ep: Partial<TreeEndpoint> = {}) {
-  const svc: TreeService = { has_migrations: false, has_docker: false, migration: null,
+  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: false, has_controllers: true,
     has_fields: true, fixed: true, entities: [], controllers: [],
     ...service,
   }
   const endpoint: TreeEndpoint = { 
-    id: 'ep', name: 'list', method: 'Get', path: '', full_path: '/api/item', draft: false, missing: [],
+    id: 'ep', name: 'list', method: 'Get', path: '', full_path: '/api/item', draft: false, errors: [],
     request: [], response: [], ...ep,
   }
-  svc.controllers = [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint] }]
+  svc.controllers = [{ draft: false, errors: [], id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint] }]
   const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.id === 'ep')
   if (!node) throw new Error('нет узла endpoint')
   return node
@@ -74,7 +74,7 @@ describe('EndpointForm', () => {
   })
 
   it('поле с неизвестным типом в коде: ошибка видна в строке таблицы (бывший FieldForm.test)', () => {
-    const field = { default_name: false, id: 'f', name: 'items', type: '', array: true, optional: false, source: '', draft: false, missing: [], error: "field 'items': unknown type 'Controller'" }
+    const field = { id: 'f', name: 'items', type: '', array: true, optional: false, source: '', draft: false, errors: [{ name: 'type', message: "field 'items': unknown type 'Controller'" }] }
     const html = render(EndpointForm, { props: { node: endpointNode({}, { response: [field] }) } }).body
     expect(html).toContain('unknown type')
     expect(html).toContain('role="alert"')

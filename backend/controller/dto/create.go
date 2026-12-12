@@ -14,23 +14,16 @@ type Create struct {
 }
 
 func (c *Create) Handle(ctx context.Context, req request.DtoCreate) (*response.DtoCreate, error) {
-	controller, err := c.rep.Controller(req.ControllerId)
+	errs, err := c.rep.PutDto(req.ControllerId, req.Id, models.DtoValues{Name: req.Name}, repository.Creation(req.Draft))
 	if err != nil {
 		return nil, err
 	}
 
-	dto, err := models.NewDto(controller, req.Id, req.Name)
-	if err != nil {
-		return nil, err
-	}
+	return &response.DtoCreate{Errors: fieldErrors(errs)}, nil
+}
 
-	c.rep.CreateDto(dto)
-
-	if err := controller.Service().Flush(); err != nil {
-		return nil, err
-	}
-
-	c.rep.SetDefaultName(req.Id, req.Name == "")
-
-	return &response.DtoCreate{}, nil
+func fieldErrors(errs models.FieldErrors) []response.DtoFieldError {
+	return models.MapFieldErrors(errs, func(e models.FieldError) response.DtoFieldError {
+		return response.DtoFieldError{Name: e.Name, Message: e.Message}
+	})
 }

@@ -11,6 +11,7 @@ type FieldCreate struct {
 	Array    bool      `json:"array"`
 	Optional bool      `json:"optional"`
 	Source   string    `json:"source"`
+	Draft    bool      `json:"draft"`
 }
 
 type FieldUpdate struct {
@@ -24,4 +25,10 @@ type FieldUpdate struct {
 
 type FieldDelete struct {
 	Id uuid.UUID `param:"id"`
+}
+
+// dto
+type FieldFieldError struct {
+	Name    string `json:"name"`
+	Message string `json:"message"`
 }

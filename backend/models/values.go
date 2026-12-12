@@ -1,14 +1,165 @@
 package models
 
 import (
+	"fmt"
+	"regexp"
+	"slices"
+
+	"github.com/google/uuid"
 	"github.com/vologzhan/maker-common/strcase"
 	"github.com/vologzhan/maker-gui/backend/util/typeconv"
 )
 
-// DraftValues — значения узла из запроса создания или изменения; Missing —
-// имена незаполненных обязательных полей (пусто — узел можно записать на диск).
+// DraftValues — значения узла из запроса создания или изменения; Validate — все собственные ошибки полей.
 type DraftValues interface {
-	Missing() []string
+	Validate() FieldErrors
+}
+
+// RequiredMessage — сообщение об обязательном поле, которое не заполнено.
+const RequiredMessage = "required"
+
+var (
+	snakeName = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)
+	kebabName = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
+	// routePath — путь маршрута: пустой или из сегментов "/seg", "/:param".
+	routePath = regexp.MustCompile(`^(/[A-Za-z0-9_.*:\-]*)*$`)
+)
+
+// HttpMethods — методы, которые можно выбрать для endpoint.
+var HttpMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
+
+var fieldSources = []string{typeconv.SourcePath, typeconv.SourceQuery, typeconv.SourceBody}
+
+// Missing — имена полей с ошибкой required; пусто — обязательные заполнены.
+func Missing(errs FieldErrors) []string {
+	out := []string{}
+	for _, e := range errs {
+		if e.Message == RequiredMessage {
+			out = append(out, e.Name)
+		}
+	}
+	return out
+}
+
+// Invalid — ошибки, кроме required (их решает черновик); nil, если таких нет.
+func Invalid(errs FieldErrors) error {
+	var out FieldErrors
+	for _, e := range errs {
+		if e.Message != RequiredMessage {
+			out = append(out, e)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func required(name string) FieldErrors {
+	return FieldErrors{{Name: name, Message: RequiredMessage}}
+}
+
+func bad(name, format string, args ...any) FieldErrors {
+	return FieldErrors{{Name: name, Message: fmt.Sprintf(format, args...)}}
+}
+
+// snake — непустое значение в snake_case; пустое допустимо.
+func snake(name, value string) FieldErrors {
+	if value == "" || snakeName.MatchString(value) {
+		return nil
+	}
+	return bad(name, "'%s' must be snake_case (a-z, 0-9, _), e.g. get_active", value)
+}
+
+// requiredSnake — обязательное имя в snake_case.
+func requiredSnake(name, value string) FieldErrors {
+	if value == "" {
+		return required(name)
+	}
+	return snake(name, value)
+}
+
+func kebab(name, value string) FieldErrors {
+	if kebabName.MatchString(value) {
+		return nil
+	}
+	return bad(name, "'%s' must be kebab-case (a-z, 0-9, -), e.g. service-1", value)
+}
+
+func path(value string) FieldErrors {
+	if routePath.MatchString(value) {
+		return nil
+	}
+	return bad("path", "'%s' must be empty or like /items/:id", value)
+}
+
+func httpMethod(value string) FieldErrors {
+	if value == "" || slices.Contains(HttpMethods, value) {
+		return nil
+	}
+	return bad("method", "'%s' must be one of %v", value, HttpMethods)
+}
+
+// ServiceValues — значения сервиса; Template — набор шаблонов (у черновика сервиса родителя-узла нет).
+type ServiceValues struct {
+	Template string
+	Name     string
+}
+
+func (v ServiceValues) Validate() FieldErrors {
+	if v.Name == "" {
+		return required("name")
+	}
+	return kebab("name", v.Name)
+}
+
+// EntityValues — значения таблицы; LinkColumns — связующая пара связки m2m (пусто — пара не меняется);
+// LinkTables — цели связующих колонок новой связки (имя записанной таблицы или id черновика, FAQ 15).
+type EntityValues struct {
+	Name        string
+	M2m         bool
+	LinkColumns []uuid.UUID
+	LinkTables  []string
+}
+
+func (v EntityValues) Validate() FieldErrors {
+	errs := append(requiredSnake("name", v.Name), linkPairErrors(v.M2m, v.LinkColumns)...)
+	if len(v.LinkTables) > 0 && len(v.LinkTables) != LinkSlots {
+		errs = append(errs, bad("link_tables", "many-to-many table needs exactly %d tables", LinkSlots)...)
+	}
+	return errs
+}
+
+// linkPairErrors — связующая пара (FAQ 11, 13, 18): без галочки m2m пусто, с ней — пусто или две разные колонки.
+func linkPairErrors(m2m bool, ids []uuid.UUID) FieldErrors {
+	switch {
+	case !m2m && len(ids) > 0:
+		return bad("link_columns", "must be empty when m2m is false")
+	case len(ids) != 0 && len(ids) != 2:
+		return bad("link_columns", "must be empty or contain 2 columns")
+	case len(ids) == 2 && ids[0] == ids[1]:
+		return bad("link_columns", "columns must differ")
+	}
+	return nil
+}
+
+// ControllerValues — значения контроллера.
+type ControllerValues struct {
+	Name string
+	Path string
+}
+
+func (v ControllerValues) Validate() FieldErrors {
+	return append(requiredSnake("name", v.Name), path(v.Path)...)
+}
+
+// DtoValues — значения DTO-типа.
+type DtoValues struct {
+	Name string
+}
+
+func (v DtoValues) Validate() FieldErrors {
+	return requiredSnake("name", v.Name)
 }
 
 // AttributeValues — значения колонки.
@@ -28,47 +179,46 @@ type AttributeValues struct {
 	PkRow bool
 }
 
-const attrType = "type"
-
-func (v AttributeValues) Missing() []string {
-	return missing(map[string]bool{
-		attrType:    v.Type.Name == "",
-		attrFkTable: v.Type.Name == typeconv.ColumnFk && v.FkTable == "",
-	}, attrType, attrFkTable)
-}
-
-// Check — значения, которые нельзя записать ни в черновик, ни на диск (400).
-func (v AttributeValues) Check() error {
+// Validate — ошибки колонки: имя, тип, fk_table, связующая колонка и правила строки PK (FAQ 2, 8).
+func (v AttributeValues) Validate() FieldErrors {
+	errs := requiredSnake("name_db", v.NameDb)
+	if v.Type.Name == "" {
+		errs = append(errs, required("type")...)
+	}
+	if v.Type.Name == typeconv.ColumnFk && v.FkTable == "" {
+		errs = append(errs, required("fk_table")...)
+	}
 	if err := v.Type.CheckLength(); err != nil {
-		return badRequest("%s", err.Error())
+		errs = append(errs, FieldError{Name: "type", Message: err.Error()})
 	}
 	if v.FkTable != "" && v.Type.Name != typeconv.ColumnFk {
-		return badRequest("fk_table: only for type fk")
+		errs = append(errs, bad("fk_table", "only for type fk")...)
 	}
 	if v.Link && v.Type.Name != typeconv.ColumnFk {
-		return badRequest("type: link column of many-to-many table must be fk")
+		errs = append(errs, bad("type", "link column of many-to-many table must be fk")...)
 	}
 	// у связующих колонок выключенного PK связки флаг PK — составной ключ, тип fk
 	if v.PrimaryKey && !v.Link || v.PkRow {
-		return v.checkPrimaryKey()
+		errs = append(errs, v.primaryKeyErrors()...)
 	}
 
-	return nil
+	return errs
 }
 
-// checkPrimaryKey — у строки PK тип int или uuid, без NULL; Default только автоматический у uuid (FAQ 2, 8).
-func (v AttributeValues) checkPrimaryKey() error {
+// primaryKeyErrors — у строки PK тип int или uuid, без NULL; Default только автоматический у uuid (FAQ 2, 8).
+func (v AttributeValues) primaryKeyErrors() FieldErrors {
+	var errs FieldErrors
 	if v.Type.Name != "int" && v.Type.Name != "uuid" {
-		return badRequest("primary_key: type must be int or uuid")
+		errs = append(errs, bad("primary_key", "type must be int or uuid")...)
 	}
 	if v.Nullable {
-		return badRequest("primary_key: nullable is not allowed")
+		errs = append(errs, bad("primary_key", "nullable is not allowed")...)
 	}
 	if v.Default != "" && !(v.Type.Name == "uuid" && v.Default == genRandomUuid) {
-		return badRequest("primary_key: default is not allowed")
+		errs = append(errs, bad("primary_key", "default is not allowed")...)
 	}
 
-	return nil
+	return errs
 }
 
 // EndpointValues — значения endpoint: имя в snake_case, метод в верхнем регистре.
@@ -78,8 +228,14 @@ type EndpointValues struct {
 	Path   string
 }
 
-func (v EndpointValues) Missing() []string {
-	return missing(map[string]bool{endpointMethod: v.Method == ""}, endpointMethod)
+func (v EndpointValues) Validate() FieldErrors {
+	errs := requiredSnake("name", v.Name)
+	if v.Method == "" {
+		errs = append(errs, required("method")...)
+	} else {
+		errs = append(errs, httpMethod(v.Method)...)
+	}
+	return append(errs, path(v.Path)...)
 }
 
 // FieldValues — значения поля DTO; Source — только у полей request.
@@ -90,27 +246,22 @@ type FieldValues struct {
 	Source string
 }
 
-const (
-	fieldTypeKey   = "type"
-	fieldSourceKey = "source"
-)
-
-func (v FieldValues) Missing() []string {
-	return missing(map[string]bool{
-		fieldTypeKey:   v.Type.Name == "",
-		fieldSourceKey: v.Part == PartRequest && v.Source == "",
-	}, fieldTypeKey, fieldSourceKey)
-}
-
-// missing — имена из order, для которых empty истинно, в порядке order.
-func missing(empty map[string]bool, order ...string) []string {
-	out := []string{}
-	for _, name := range order {
-		if empty[name] {
-			out = append(out, name)
-		}
+// Validate — ошибки поля: имя и тип в snake_case (тип — ещё и id черновика DTO, FAQ 15), тип и источник обязательны (источник — у полей request).
+func (v FieldValues) Validate() FieldErrors {
+	errs := requiredSnake("name", v.Name)
+	if v.Type.Name == "" {
+		errs = append(errs, required("type")...)
 	}
-	return out
+	if !IsDraftRef(v.Type.Name) {
+		errs = append(errs, snake("type", v.Type.Name)...)
+	}
+	switch {
+	case v.Source == "" && v.Part == PartRequest:
+		errs = append(errs, required("source")...)
+	case v.Source != "" && !slices.Contains(fieldSources, v.Source):
+		errs = append(errs, bad("source", "'%s' must be one of %v", v.Source, fieldSources)...)
+	}
+	return errs
 }
 
 // Values — значения колонки; тип из файла, который не разобран, пуст (ошибка — Column).

@@ -15,30 +15,11 @@ type Update struct {
 }
 
 func (c *Update) Handle(ctx context.Context, req request.EndpointUpdate) (*response.EndpointUpdate, error) {
-	controller, err := c.controller(req.Id)
+	v := models.EndpointValues{Name: req.Name, Method: req.Method, Path: req.Path}
+	errs, err := c.rep.PutEndpoint(uuid.Nil, req.Id, v, repository.PutUpdate)
 	if err != nil {
 		return nil, err
 	}
 
-	values := models.EndpointValues{Name: req.Name, Method: req.Method, Path: req.Path}
-
-	if err := put(c.rep, controller, uuid.Nil, req.Id, values); err != nil {
-		return nil, err
-	}
-
-	return &response.EndpointUpdate{}, nil
-}
-
-// controller — контроллер endpoint или черновика endpoint.
-func (c *Update) controller(id uuid.UUID) (*models.Controller, error) {
-	if draft := c.rep.EndpointDraft(id); draft != nil {
-		return c.rep.Controller(draft.ParentId)
-	}
-
-	endpoint, err := c.rep.Endpoint(id)
-	if err != nil {
-		return nil, err
-	}
-
-	return endpoint.Controller(), nil
+	return &response.EndpointUpdate{Errors: fieldErrors(errs)}, nil
 }

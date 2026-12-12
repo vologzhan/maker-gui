@@ -5,19 +5,19 @@ import { buildTree, flatten, type TreeNode } from './tree'
 
 const attr = (over: Partial<TreeAttribute> = {}): TreeAttribute => ({
   id: 'a', name_db: 'title', default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false,
-  draft: false, missing: [], type: 'string', length: 0, error: '', default_name: false, unique: false, link: false, pk_row: false, ...over,
+  draft: false, errors: [], type: 'string', length: 0, unique: false, link: false, pk_row: false, ...over,
 })
 const relation = (over: Partial<TreeRelation> = {}): TreeRelation => ({
-  id: 'r', name: 'Tags', kind: 'has-many', table: 'tag', join_from: 'id', join_to: 'x', placeholder: '', warn: '', missing: [], ...over,
+  id: 'r', name: 'Tags', kind: 'has-many', table: 'tag', join_from: 'id', join_to: 'x', placeholder: '', warn: '', errors: [], ...over,
 })
-const entity = (over: Partial<TreeEntity> = {}): TreeEntity => ({ id: 'e', name: 'product', attributes: [attr()], m2m: false, relations: [], ...over })
+const entity = (over: Partial<TreeEntity> = {}): TreeEntity => ({ draft: false, errors: [], id: 'e', name: 'product', attributes: [attr()], m2m: false, relations: [], ...over })
 const endpoint = (over: Partial<TreeEndpoint> = {}): TreeEndpoint => ({
-  id: 'ep', name: 'list', method: 'get', path: '', full_path: '', draft: false, missing: [], request: [], response: [], ...over,
+  id: 'ep', name: 'list', method: 'get', path: '', full_path: '', draft: false, errors: [], request: [], response: [], ...over,
 })
-const controller = (over: Partial<TreeController> = {}): TreeController => ({ id: 'c', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint()], ...over })
+const controller = (over: Partial<TreeController> = {}): TreeController => ({ draft: false, errors: [], id: 'c', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint()], ...over })
 
 function tree(entities: TreeEntity[], controllers: TreeController[], over: Partial<TreeService> = {}): TreeNode[] {
-  const svc: TreeService = { has_migrations: false, has_docker: false, migration: null, id: 's', name: 'shop', template: 'go',
+  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null, id: 's', name: 'shop', template: 'go',
     has_entities: true, has_controllers: true, has_fields: false, fixed: false, entities, controllers, ...over }
   return flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] }))
 }
@@ -37,11 +37,20 @@ describe('nodeIssue: ошибки и предупреждения формы в 
   })
 
   it('незаполненная колонка — ошибка у таблицы, раздела и сервиса; контроллеры не задеты', () => {
-    const nodes = tree([entity({ attributes: [attr({ missing: ['type'] })] })], [controller()])
+    const nodes = tree([entity({ attributes: [attr({ errors: [{ name: 'type', message: 'required' }] })] })], [controller()])
     expect(nodeIssue(byKind(nodes, 'entity')[0])).toBe('error')
     expect(nodeIssue(byKind(nodes, 'entities')[0])).toBe('error')
     expect(nodeIssue(byKind(nodes, 'service')[0])).toBe('error')
     expect(nodeIssue(byKind(nodes, 'controllers')[0])).toBe(null)
+  })
+
+  it('errors самого узла и DTO-типа — ошибка (FAQ 5)', () => {
+    const taken = [{ name: 'name', message: "table 'product' already exists" }]
+    expect(nodeIssue(byKind(tree([entity({ errors: taken })], []), 'entity')[0])).toBe('error')
+    expect(nodeIssue(byKind(tree([], [controller({ errors: taken })]), 'controller')[0])).toBe('error')
+    expect(nodeIssue(byKind(tree([], [controller({ dtos: [{ id: 'd', name: 'tag', fields: [], draft: true, errors: taken }] })]), 'controller')[0])).toBe('error')
+    expect(nodeIssue(byKind(tree([], [], { errors: taken }), 'service')[0])).toBe('error')
+    expect(nodeIssue(byKind(tree([entity({ relations: [relation({ errors: [{ name: 'name', message: 'required' }] })] })], []), 'entity')[0])).toBe('error')
   })
 
   it('«change me» у связи — предупреждение и у родителей', () => {
@@ -51,17 +60,17 @@ describe('nodeIssue: ошибки и предупреждения формы в 
   })
 
   it('у родителя ошибка одного ребёнка и предупреждение другого — красный', () => {
-    const nodes = tree([entity({ id: 'e1', relations: [relation({ warn: 'self' })] }), entity({ id: 'e2', name: 'tag', attributes: [attr({ error: 'xx' })] })], [])
+    const nodes = tree([entity({ id: 'e1', relations: [relation({ warn: 'self' })] }), entity({ id: 'e2', name: 'tag', attributes: [attr({ errors: [{ name: 'type', message: 'xx' }] })] })], [])
     expect(nodeIssue(byKind(nodes, 'entities')[0])).toBe('error')
   })
 
   it('на самом элементе ошибка и предупреждение — красный', () => {
-    const nodes = tree([entity({ attributes: [attr({ missing: ['type'] })], relations: [relation({ warn: 'self' })] })], [])
+    const nodes = tree([entity({ attributes: [attr({ errors: [{ name: 'type', message: 'required' }] })], relations: [relation({ warn: 'self' })] })], [])
     expect(nodeIssue(byKind(nodes, 'entity')[0])).toBe('error')
   })
 
   it('endpoint с незаполненным полем — ошибка у endpoint, контроллера и выше', () => {
-    const nodes = tree([], [controller({ endpoints: [endpoint({ missing: ['method'] })] })])
+    const nodes = tree([], [controller({ endpoints: [endpoint({ errors: [{ name: 'method', message: 'required' }] })] })])
     expect(nodeIssue(byKind(nodes, 'endpoint')[0])).toBe('error')
     expect(nodeIssue(byKind(nodes, 'controller')[0])).toBe('error')
     expect(nodeIssue(byKind(nodes, 'controllers')[0])).toBe('error')
@@ -80,13 +89,13 @@ describe('nodeIssue: ошибки и предупреждения формы в 
   })
 
   it('новая миграция — жёлтый у сервиса и корня', () => {
-    const nodes = tree([], [], { has_migrations: true, migration: { name: 'm', up: 'x', down: 'y' } })
+    const nodes = tree([], [], { draft: false, errors: [], has_migrations: true, migration: { name: 'm', up: 'x', down: 'y' } })
     expect(nodeIssue(byKind(nodes, 'service')[0])).toBe('warning')
     expect(nodeIssue(byKind(nodes, 'services')[0])).toBe('warning')
   })
 
   it('внешняя ошибка сервиса (миграция или docker) побеждает жёлтый миграции', () => {
-    const nodes = tree([], [], { has_migrations: true, migration: { name: 'm', up: 'x', down: 'y' } })
+    const nodes = tree([], [], { draft: false, errors: [], has_migrations: true, migration: { name: 'm', up: 'x', down: 'y' } })
     const svc = byKind(nodes, 'service')[0]
     const failed = (n: TreeNode) => (n.key === svc.key ? 'error' : null)
     expect(nodeIssue(svc, failed)).toBe('error')

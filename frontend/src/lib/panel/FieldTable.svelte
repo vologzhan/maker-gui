@@ -1,8 +1,10 @@
 <script lang="ts">
   import Message from '../ui/Message.svelte'
+  import { fieldMessage } from '../ui/fieldErrors'
   import EditTable from './EditTable.svelte'
   import NameField from './NameField.svelte'
   import type { TreeField } from '../../api/response/tree'
+  import { errorMessage } from '../tree'
   import { field } from '../../api/controller/field'
   import { saveForm, saveOrReport } from '../actions'
   import { sourceOptions, typeOptions } from '../fieldType'
@@ -43,15 +45,14 @@
           <NameField
             hideLabel
             name={f.name}
-            defaultName={f.default_name}
             disabled={row.locks.name}
-            missing={f.missing.includes('name')}
+            message={fieldMessage(f.errors, 'name')}
             onsave={(name) => save(f, { name })}
           />
-          {#if f.error}<Message text={TEXT.typeUnknownInCode(f.error)} />{/if}
+          {#if !f.draft && errorMessage(f.errors, 'type')}<Message text={TEXT.typeUnknownInCode(errorMessage(f.errors, 'type'))} />{/if}
         </td>
         <td>
-          <Field hideLabel label={FIELD.type} kind="select" options={types} value={f.type} missing={f.missing.includes('type')} onsave={(v) => save(f, { type: v as string })} />
+          <Field hideLabel label={FIELD.type} kind="select" options={types} value={f.type} message={fieldMessage(f.errors, 'type')} onsave={(v) => save(f, { type: v as string })} />
         </td>
         <td>
           <Field hideLabel label={FIELD.array} kind="checkbox" value={f.array} onsave={(v) => save(f, { array: v as boolean })} />
@@ -61,7 +62,7 @@
         </td>
         {#if hasSource}
           <td>
-            <Field hideLabel label={FIELD.source} kind="select" options={sourceOptions(row.locks.source)} value={f.source} disabled={row.locks.source} missing={f.missing.includes('source')} onsave={(v) => save(f, { source: v as string })} />
+            <Field hideLabel label={FIELD.source} kind="select" options={sourceOptions(row.locks.source)} value={f.source} disabled={row.locks.source} message={fieldMessage(f.errors, 'source')} onsave={(v) => save(f, { source: v as string })} />
           </td>
         {/if}
         <td class="actions">

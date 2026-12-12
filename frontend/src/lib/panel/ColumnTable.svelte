@@ -1,5 +1,6 @@
 <script lang="ts">
   import Message from '../ui/Message.svelte'
+  import { fieldMessage } from '../ui/fieldErrors'
   import EditTable from './EditTable.svelte'
   import type { TreeAttribute } from '../../api/response/tree'
   import { attribute } from '../../api/controller/attribute'
@@ -14,23 +15,31 @@
   import ControlRow from '../ui/ControlRow.svelte'
   import ControlSlot from '../ui/ControlSlot.svelte'
   import { tableTarget } from './goTo'
-  import type { TreeNode } from '../tree'
+  import { errorMessage, type TreeNode } from '../tree'
   import { typeDefault } from './columnDefault'
-  import { canRemove, columnNameEdit, columnNameInput, columnRows, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLocked, uniqueByKey } from './columnRows'
+  import { canRemove, columnRows, fkNameFollows, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLocked, uniqueByKey, isFkDefaultName } from './columnRows'
   import { attributeUpdate, type AttributeChange } from './requests'
-  import { namePlaceholder } from '../names'
 
   let {
     attributes,
     tables = [],
     m2m = false,
     section = null,
-  }: { attributes: TreeAttribute[]; tables?: string[]; m2m?: boolean; section?: TreeNode | null } = $props()
+    entityId = '',
+  }: { attributes: TreeAttribute[]; tables?: string[]; m2m?: boolean; section?: TreeNode | null; entityId?: string } = $props()
 
   const rows = $derived(columnRows(attributes, m2m))
 
   function save(a: TreeAttribute, change: AttributeChange) {
     return saveForm(() => attribute.update(attributeUpdate(a, change)))
+  }
+
+  function saveFkTable(a: TreeAttribute, table: string) {
+    if (table === '' || !fkNameFollows(a.name_db, a.fk_table, a.fk_column)) return save(a, { fk_table: table })
+    return saveOrReport(async () => {
+      const { name } = await attribute.name({ entity_id: entityId, id: a.id, fk_table: table })
+      await attribute.update(attributeUpdate(a, { fk_table: table, name_db: name }))
+    })
   }
 
 </script>
@@ -44,16 +53,16 @@
           <Field
             hideLabel
             label={FIELD.name}
-            value={columnNameInput(a)}
-            placeholder={namePlaceholder(a.default_name, a.name_db)}
-            missing={a.missing.includes('name_db')}
+            value={a.name_db}
+            message={fieldMessage(a.errors, 'name_db')}
+            warning={isFkDefaultName(a) ? TEXT.fkDefaultName : ''}
             disabled={rowInactive(row)}
-            onsave={(v) => (columnNameEdit(a, v as string) ? save(a, { name_db: v as string }) : Promise.resolve())}
+            onsave={(v) => save(a, { name_db: v as string })}
           />
-          {#if a.error}<Message text={TEXT.typeUnknownInFile(a.error)} />{/if}
+          {#if !a.draft && errorMessage(a.errors, 'type')}<Message text={TEXT.typeUnknownInFile(errorMessage(a.errors, 'type'))} />{/if}
         </td>
         <td class="type">
-          <Field hideLabel label={FIELD.type} kind="select" options={rowTypeOptions(row, treeStore.columnTypes)} optionLabel={rowTypeLabel(row)} value={a.type} missing={a.missing.includes('type')} disabled={typeLocked(row) || rowInactive(row)} onsave={(v) => save(a, { type: v as string })} />
+          <Field hideLabel label={FIELD.type} kind="select" options={rowTypeOptions(row, treeStore.columnTypes)} optionLabel={rowTypeLabel(row)} value={a.type} message={fieldMessage(a.errors, 'type')} disabled={typeLocked(row) || rowInactive(row)} onsave={(v) => save(a, { type: v as string })} />
         </td>
         {#if row.isFk}
           <td>
@@ -64,8 +73,8 @@
                 kind="select"
                 options={fkTableOptions(tables, a.fk_table)}
                 value={a.fk_table}
-                missing={a.missing.includes('fk_table')}
-                onsave={(v) => save(a, { fk_table: v as string })}
+                message={fieldMessage(a.errors, 'fk_table')}
+                onsave={(v) => saveFkTable(a, v as string)}
               />
             </GoToField>
           </td>

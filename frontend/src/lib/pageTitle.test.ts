@@ -3,13 +3,13 @@ import type { TreeController, TreeEndpoint, TreeEntity, TreeGet, TreeService } f
 import { buildTree, flatten, type TreeNode } from './tree'
 import { pageTitle } from './pageTitle'
 
-const entity: TreeEntity = { id: 'ent', name: 'users', attributes: [], m2m: false, relations: [] }
+const entity: TreeEntity = { draft: false, errors: [], id: 'ent', name: 'users', attributes: [], m2m: false, relations: [] }
 const endpoint: TreeEndpoint = {
-  id: 'ep', name: 'GetUser', method: 'Get', path: '/x', full_path: '/api/user/x', draft: false, missing: [],
+  id: 'ep', name: 'GetUser', method: 'Get', path: '/x', full_path: '/api/user/x', draft: false, errors: [],
   request: [], response: [], 
 }
-const controller: TreeController = { id: 'ctl', name: 'user', path: '/api/user', endpoints: [endpoint], dtos: [], }
-const service: TreeService = {
+const controller: TreeController = { draft: false, errors: [], id: 'ctl', name: 'user', path: '/api/user', endpoints: [endpoint], dtos: [], }
+const service: TreeService = { draft: false, errors: [],
   id: 'svc', name: 'catalog', template: 'go', has_entities: true, has_controllers: true, has_fields: false,
   fixed: false, entities: [entity], controllers: [controller], migration: null, has_migrations: false, has_docker: false,
 }

@@ -65,10 +65,10 @@ func TestSelfNewControllerBuilds(t *testing.T) {
 	a.ok("POST", "/api/controller/service/"+sid, map[string]any{"id": empty, "name": "my_ctl"})
 	withDraft := uuid.New().String()
 	a.ok("POST", "/api/controller/service/"+sid, map[string]any{"id": withDraft, "name": "other_ctl"})
-	a.ok("POST", "/api/endpoint/controller/"+withDraft, map[string]any{"id": uuid.New().String(), "name": "run"})
+	a.ok("POST", "/api/endpoint/controller/"+withDraft, map[string]any{"draft": true, "id": uuid.New().String(), "name": "run"})
 	goBuild(t, dir)
 
 	a.ok("PUT", "/api/controller/"+empty, map[string]any{"name": "my_ctl2", "path": "/api/my-ctl"})
-	a.ok("POST", "/api/endpoint/controller/"+empty, map[string]any{"id": uuid.New().String(), "name": "get_all", "method": "GET"})
+	a.ok("POST", "/api/endpoint/controller/"+empty, map[string]any{"draft": true, "id": uuid.New().String(), "name": "get_all", "method": "GET"})
 	goBuild(t, dir)
 }

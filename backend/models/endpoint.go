@@ -176,7 +176,7 @@ func (c *Controller) CheckEndpointNameFree(name string) error {
 		return err
 	}
 	if dto != nil {
-		return conflict("DTO type '%s' already exists in controller '%s'", dto.Name(), c.Name())
+		return NameTaken("name", "DTO type '%s' already exists in controller '%s'", dto.Name(), c.Name())
 	}
 
 	return nil

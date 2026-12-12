@@ -108,6 +108,12 @@ func TestSelfControllers(t *testing.T) {
 		require.Contains(t, ctls, name)
 		assert.Equal(t, "/api/"+name, ctls[name]["path"])
 	}
+	for _, name := range []string{"attribute", "controller", "dto", "endpoint", "entity", "field"} {
+		assert.NotEmpty(t, ctls[name]["dtos"], "%s: DTO-типы не распознаны (нет маркера // dto)", name)
+	}
+	raw, err := json.Marshal(ctls)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), "unknown type", "собственные типы maker-gui не разбираются")
 
 	routes := func(c map[string]any) map[string]string {
 		out := map[string]string{}
@@ -149,11 +155,15 @@ func TestSelfControllers(t *testing.T) {
 		"controller": "POST /api/controller/service/:service_id",
 		"endpoint":   "POST /api/endpoint/controller/:controller_id",
 	} {
-		assert.Equal(t, map[string]string{
+		want := map[string]string{
 			"create": create,
 			"update": "PUT /api/" + name + "/:id",
 			"delete": "DELETE /api/" + name + "/:id",
-		}, routes(ctls[name]), name)
+		}
+		if name == "attribute" {
+			want["name"] = "POST /api/attribute/name"
+		}
+		assert.Equal(t, want, routes(ctls[name]), name)
 	}
 }
 
@@ -182,7 +192,7 @@ func TestSelfSourcesComplete(t *testing.T) {
 
 			var read []string
 			for _, f := range list(e["request"]) {
-				assert.Empty(t, f["error"], "%s.%s.%s", name, ep, f["name"])
+				assert.Empty(t, f["errors"], "%s.%s.%s", name, ep, f["name"])
 				read = append(read, strcase.ToPascal(f["name"].(string)))
 			}
 			goName := strcase.ToPascal(name) + strcase.ToPascal(ep)

@@ -7,7 +7,7 @@ vi.mock('../api/controller/tree', () => ({ tree: { get } }))
 import { TreeStore } from './state.svelte'
 
 function service(ctlId: string, epId: string): TreeService {
-  return { has_migrations: false, has_docker: false, migration: null,
+  return { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
     id: 'svc',
     name: 'maker-gui',
     template: 'maker',
@@ -17,12 +17,12 @@ function service(ctlId: string, epId: string): TreeService {
     fixed: true,
     entities: [],
     controllers: [
-      { 
+      { draft: false, errors: [], 
         id: ctlId,
         name: 'field',
         path: '/api/field',
         dtos: [],
-        endpoints: [{ id: epId, name: 'create', method: 'Post', path: '/', full_path: '/api/field', draft: false, missing: [], request: [], response: [] }],
+        endpoints: [{ id: epId, name: 'create', method: 'Post', path: '/', full_path: '/api/field', draft: false, errors: [], request: [], response: [] }],
       },
     ],
   }

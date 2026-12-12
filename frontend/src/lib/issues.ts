@@ -1,4 +1,4 @@
-import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeRelation, TreeService } from '../api/response/tree'
+import type { TreeController, TreeEndpoint, TreeEntity, TreeRelation, TreeService } from '../api/response/tree'
 import { m2mRowState } from './panel/m2mRow'
 import type { TreeNode } from './tree'
 
@@ -10,25 +10,25 @@ export function worst(a: Issue, b: Issue): Issue {
   return null
 }
 
-const broken = (item: TreeAttribute | TreeField) => item.missing.length > 0 || item.error !== ''
-const relationIssue = (r: TreeRelation): Issue => (r.missing.length > 0 ? 'error' : r.warn !== '' ? 'warning' : null)
+const broken = (item: { errors: unknown[] }) => item.errors.length > 0
+const relationIssue = (r: TreeRelation): Issue => (broken(r) ? 'error' : r.warn !== '' ? 'warning' : null)
 
 function entityIssue(e: TreeEntity): Issue {
-  if (e.name === '' || e.attributes.some(broken)) return 'error'
+  if (e.name === '' || broken(e) || e.attributes.some(broken)) return 'error'
   if (e.m2m && m2mRowState(e).selects.some((s) => s.empty)) return 'error'
   return e.relations.map(relationIssue).reduce(worst, null)
 }
 
 function controllerIssue(c: TreeController): Issue {
-  return c.name === '' || c.path === '' || c.dtos.some((d) => d.fields.some(broken)) ? 'error' : null
+  return c.name === '' || c.path === '' || broken(c) || c.dtos.some((d) => broken(d) || d.fields.some(broken)) ? 'error' : null
 }
 
 function endpointIssue(ep: TreeEndpoint): Issue {
-  return ep.name === '' || ep.missing.length > 0 || [...ep.request, ...ep.response].some(broken) ? 'error' : null
+  return ep.name === '' || broken(ep) || [...ep.request, ...ep.response].some(broken) ? 'error' : null
 }
 
 export function ownIssue(node: TreeNode): Issue {
-  if (node.kind === 'service') return (node.data as TreeService).migration ? 'warning' : null
+  if (node.kind === 'service') return broken(node.data as TreeService) ? 'error' : (node.data as TreeService).migration ? 'warning' : null
   if (node.kind === 'entity') return entityIssue(node.data as TreeEntity)
   if (node.kind === 'controller') return controllerIssue(node.data as TreeController)
   if (node.kind === 'endpoint') return endpointIssue(node.data as TreeEndpoint)

@@ -6,8 +6,8 @@ import { buildTree, flatten } from '../tree'
 import EntityForm from './EntityForm.svelte'
 
 function entityNode() {
-  const ent: TreeEntity = { id: 'ent', name: 'item', attributes: [], m2m: false, relations: [] }
-  const svc: TreeService = { has_migrations: false, has_docker: false, migration: null,
+  const ent: TreeEntity = { draft: false, errors: [], id: 'ent', name: 'item', attributes: [], m2m: false, relations: [] }
+  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: true, has_controllers: false,
     has_fields: false, fixed: true, entities: [ent], controllers: [],
   }
@@ -19,9 +19,9 @@ function entityNode() {
 describe('EntityForm: «+ created_at», «+ updated_at», «+ deleted_at» после «+ Колонка»', () => {
   it('кнопки после «+ Колонка»; кнопки колонки, которая уже есть, нет', () => {
     const node = entityNode()
-    ;(node.data as TreeEntity).attributes = [{ default_name: false, id: 'c', name_db: 'created_at', type: 'datetime', length: 0, default: '',
+    ;(node.data as TreeEntity).attributes = [{ id: 'c', name_db: 'created_at', type: 'datetime', length: 0, default: '',
       fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false, unique: false, link: false, pk_row: false,
-      draft: false, missing: [], error: '' }]
+      draft: false, errors: [] }]
     const html = render(EntityForm, { props: { node } }).body.replace(/<!--[\s\S]*?-->/g, '')
     const at = (name: string) => html.indexOf(`aria-label="Add column ${name}"`)
     expect(at('created_at')).toBe(-1)
@@ -57,13 +57,13 @@ describe('EntityForm: подписи «Таблица» над заголовк�
 
 function entityWithRelations() {
   const relations = [
-    { id: 'r1', name: 'Parent', kind: 'belongs-to', table: 'category', join_from: 'parent_id', join_to: 'id', placeholder: '', warn: '', missing: [] },
-    { id: 'r2', name: '', kind: 'has-many', table: 'category', join_from: 'id', join_to: 'parent_id', placeholder: 'Categories', warn: 'self', missing: [] },
-    { id: 'r3', name: '', kind: 'has-many', table: 'article', join_from: 'id', join_to: 'author_id', placeholder: 'Articles1', warn: 'numbered', missing: [] },
-    { id: 'r4', name: '', kind: 'belongs-to', table: 'user', join_from: 'user_id', join_to: 'id', placeholder: '', warn: '', missing: ['name'] },
+    { id: 'r1', name: 'Parent', kind: 'belongs-to', table: 'category', join_from: 'parent_id', join_to: 'id', placeholder: '', warn: '', errors: [] },
+    { id: 'r2', name: '', kind: 'has-many', table: 'category', join_from: 'id', join_to: 'parent_id', placeholder: 'Categories', warn: 'self', errors: [] },
+    { id: 'r3', name: '', kind: 'has-many', table: 'article', join_from: 'id', join_to: 'author_id', placeholder: 'Articles1', warn: 'numbered', errors: [] },
+    { id: 'r4', name: '', kind: 'belongs-to', table: 'user', join_from: 'user_id', join_to: 'id', placeholder: '', warn: '', errors: [{ name: 'name', message: 'required' }] },
   ]
-  const ent: TreeEntity = { id: 'ent', name: 'category', attributes: [], m2m: false, relations }
-  const svc: TreeService = { has_migrations: false, has_docker: false, migration: null,
+  const ent: TreeEntity = { draft: false, errors: [], id: 'ent', name: 'category', attributes: [], m2m: false, relations }
+  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: true, has_controllers: false,
     has_fields: false, fixed: true, entities: [ent], controllers: [],
   }
@@ -133,9 +133,9 @@ describe('EntityForm: подсказка имени связи', () => {
 })
 
 describe('EntityForm: кнопка «auto» у Default', () => {
-  const col = (over: object) => ({ default_name: false, id: 'c', name_db: 'c', type: 'int', length: 0, default: '',
+  const col = (over: object) => ({ id: 'c', name_db: 'c', type: 'int', length: 0, default: '',
     fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false, unique: false, link: false, pk_row: false,
-    draft: false, missing: [], error: '', ...over })
+    draft: false, errors: [], ...over })
   const html = (attrs: object[]) => {
     const node = entityNode()
     ;(node.data as TreeEntity).attributes = attrs as TreeEntity['attributes']
@@ -157,9 +157,9 @@ describe('EntityForm: кнопка «auto» у Default', () => {
 })
 
 describe('EntityForm: PK связки — кнопка «enable»/«disable» вместо чекбокса (FAQ 40)', () => {
-  const pk = (primary_key: boolean) => ({ default_name: false, id: 'pk', name_db: 'id', type: 'int', length: 0, default: '',
+  const pk = (primary_key: boolean) => ({ id: 'pk', name_db: 'id', type: 'int', length: 0, default: '',
     fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key, unique: false, link: false, pk_row: true,
-    draft: false, missing: [], error: '' })
+    draft: false, errors: [] })
   const html = (m2m: boolean, primary_key: boolean) => {
     const node = entityNode()
     const data = node.data as TreeEntity

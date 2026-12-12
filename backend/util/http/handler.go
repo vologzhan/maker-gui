@@ -38,27 +38,43 @@ func Handler[Req, Res any](h HandlerFunc[Req, Res]) echo.HandlerFunc {
 
 		if v, ok := any(req).(validator); ok {
 			if err := v.Validate(); err != nil {
-				return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+				return failure(c, err, http.StatusBadRequest)
 			}
 		}
 
 		res, err := callLocked(c.Request().Context(), h, req)
 
 		if err != nil {
-			var httpErr *echo.HTTPError
-			if errors.As(err, &httpErr) {
-				return httpErr
-			}
-			// текст ошибки нужен интерфейсу, чтобы показать причину
-			var coded interface{ StatusCode() int }
-			if errors.As(err, &coded) {
-				return echo.NewHTTPError(coded.StatusCode(), err.Error())
-			}
-			return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+			return failure(c, err, http.StatusInternalServerError)
 		}
 
 		return c.JSON(http.StatusOK, res)
 	}
+}
+
+// fieldErrorsBody — ошибка, которая отдаётся телом ответа (ошибки полей).
+type fieldErrorsBody interface {
+	FieldErrorsBody() any
+}
+
+// failure отвечает на ошибку: ошибки полей — телом {"errors"}, остальные — {"message"};
+// статус — у ошибки, если она его задаёт, иначе def.
+func failure(c echo.Context, err error, def int) error {
+	var httpErr *echo.HTTPError
+	if errors.As(err, &httpErr) {
+		return httpErr
+	}
+	status := def
+	var coded interface{ StatusCode() int }
+	if errors.As(err, &coded) {
+		status = coded.StatusCode()
+	}
+	var body fieldErrorsBody
+	if errors.As(err, &body) {
+		return c.JSON(status, body.FieldErrorsBody())
+	}
+	// текст ошибки нужен интерфейсу, чтобы показать причину
+	return echo.NewHTTPError(status, err.Error())
 }
 
 // callLocked выполняет h под общим мьютексом; h может отпустить его раньше через Unlock

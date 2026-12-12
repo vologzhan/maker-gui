@@ -59,7 +59,7 @@ func TestTree(t *testing.T) {
 	assert.Equal(t, "int", attrs[0]["type"])
 	assert.Equal(t, true, attrs[0]["primary_key"])
 	assert.Equal(t, false, attrs[0]["draft"])
-	assert.Equal(t, []any{}, attrs[0]["missing"])
+	assert.Equal(t, []any{}, attrs[0]["errors"])
 
 	a.ok("PUT", "/api/service/"+serviceId, map[string]any{"name": "store"})
 	assert.Equal(t, "store", services(a)[0]["name"])
@@ -107,7 +107,7 @@ func TestTreeMaker(t *testing.T) {
 	require.NotEmpty(t, req)
 	assert.Equal(t, map[string]any{
 		"id": req[0]["id"], "name": "controller_id", "type": "uuid", "array": false, "optional": false,
-		"source": "path", "draft": false, "missing": []any{}, "error": "", "default_name": false,
+		"source": "path", "draft": false, "errors": []any{},
 	}, req[0])
 
 	sid := svc["id"].(string)
@@ -157,9 +157,8 @@ func TestTreeFieldTypes(t *testing.T) {
 	assert.Equal(t, []any{"int", "datetime", "uuid", "string", "float", "json", "bool"}, out["field_types"])
 }
 
-// Сервис, таблица, контроллер и endpoint имеют имя без отметки «по умолчанию» (№19): ключа default_name в дереве нет;
-// у колонки ключ остаётся.
-func TestTreeHasNoDefaultNameForNamedKinds(t *testing.T) {
+// У всех узлов дерева есть draft и errors; missing, error и default_name ушли (FAQ 5, 19).
+func TestTreeNodesHaveDraftAndErrors(t *testing.T) {
 	a := newAPI(t, t.TempDir())
 	serviceId := uuid.New().String()
 	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop", "template": "go"})
@@ -168,14 +167,31 @@ func TestTreeHasNoDefaultNameForNamedKinds(t *testing.T) {
 	ctlId := uuid.New().String()
 	a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "item", "path": "/api/item"})
 	epId := uuid.New().String()
-	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": epId, "name": "archive", "method": "POST", "path": "/archive"})
+	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"draft": true, "id": epId, "name": "archive", "path": "/archive"})
 
-	svc := serviceNode(a, serviceId)
-	assert.NotContains(t, svc, "default_name")
 	ent := entitiesOf(a, serviceId)[0]
-	assert.NotContains(t, ent, "default_name")
-	assert.Contains(t, list(ent["attributes"])[0], "default_name")
 	ctl := controllersOf(a, serviceId)[0]
-	assert.NotContains(t, ctl, "default_name")
-	assert.NotContains(t, list(ctl["endpoints"])[0], "default_name")
+	ep := list(ctl["endpoints"])[0]
+	for name, node := range map[string]map[string]any{
+		"service": serviceNode(a, serviceId), "entity": ent, "attribute": list(ent["attributes"])[0],
+		"controller": ctl, "endpoint": ep,
+	} {
+		assert.Contains(t, node, "draft", name)
+		assert.Contains(t, node, "errors", name)
+		for _, gone := range []string{"missing", "error", "default_name"} {
+			assert.NotContains(t, node, gone, name)
+		}
+	}
+	assert.Equal(t, true, ep["draft"])
+	assert.Equal(t, []any{map[string]any{"name": "method", "message": "required"}}, ep["errors"], "черновик endpoint без метода")
+	assert.Equal(t, []any{}, ctl["errors"])
+}
+
+// errorNames — имена полей с ошибкой у узла дерева.
+func errorNames(node map[string]any) []any {
+	out := []any{}
+	for _, e := range list(node["errors"]) {
+		out = append(out, e["name"])
+	}
+	return out
 }

@@ -5,7 +5,7 @@ import { buildTree } from '../tree'
 import { dockerGroup } from '../nodeActions'
 import ActionRow from './ActionRow.svelte'
 
-const svc: TreeService = { has_migrations: false, has_docker: true, migration: null,
+const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: true, migration: null,
   id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: false, has_fields: false, fixed: false,
   entities: [], controllers: [] }
 

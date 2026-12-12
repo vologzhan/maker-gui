@@ -5,6 +5,7 @@ export type ControllerCreate = {
   id: Uuid
   name: string
   path: string
+  draft: boolean
 }
 
 export type ControllerUpdate = {
@@ -15,5 +16,10 @@ export type ControllerUpdate = {
 
 export type ControllerDelete = {
   id: Uuid
+}
+
+export type ControllerFieldError = {
+  name: string
+  message: string
 }
 

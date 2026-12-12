@@ -7,6 +7,7 @@ type ControllerCreate struct {
 	Id        uuid.UUID `json:"id"`
 	Name      string    `json:"name"`
 	Path      string    `json:"path"`
+	Draft     bool      `json:"draft"`
 }
 
 type ControllerUpdate struct {
@@ -17,4 +18,10 @@ type ControllerUpdate struct {
 
 type ControllerDelete struct {
 	Id uuid.UUID `param:"id"`
+}
+
+// dto
+type ControllerFieldError struct {
+	Name    string `json:"name"`
+	Message string `json:"message"`
 }

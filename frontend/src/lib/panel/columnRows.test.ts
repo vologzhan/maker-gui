@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeAttribute } from '../../api/response/tree'
-import { canRemove, columnNameEdit, hasColumn, timestampColumnBody, timestampColumns, columnNameInput, columnRows, createColumnBody, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLabel, typeLocked, uniqueByKey } from './columnRows'
+import { canRemove, hasColumn, isFkDefaultName, timestampColumnBody, timestampColumns, columnRows, createColumnBody, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLabel, typeLocked, uniqueByKey } from './columnRows'
 
 function column(name: string, type: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
-  return { default_name: false,
-    id: name, name_db: name, type, length: 0, error: '', default: '', fk_table: '', fk_column: '', fk_type: '',
-    nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, missing: [],
+  return { id: name, name_db: name, type, length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+    nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
     ...extra,
   }
 }
@@ -115,25 +114,6 @@ describe('columnRows: связка (FAQ 28, 40, 41)', () => {
   })
 })
 
-describe('имя FK-колонки по умолчанию (FAQ 43)', () => {
-  const fk = { type: 'fk', fk_table: 'user', fk_column: 'id', default_name: true }
-
-  it('<таблица>_<PK> видно в поле, имя по умолчанию другое — поле пустое', () => {
-    expect(columnNameInput(column('user_id', 'fk', fk))).toBe('user_id')
-    expect(columnNameInput(column('new_column', 'fk', fk))).toBe('')
-    expect(columnNameInput(column('new_column', 'int', { default_name: true }))).toBe('')
-    expect(columnNameInput(column('owner', 'fk', { ...fk, default_name: false }))).toBe('owner')
-  })
-
-  it('показанное имя и пустое поле — не правка: имя остаётся по умолчанию и следует за FK-таблицей', () => {
-    const a = column('user_id', 'fk', fk)
-    expect(columnNameEdit(a, 'user_id')).toBe(false)
-    expect(columnNameEdit(a, '')).toBe(false)
-    expect(columnNameEdit(a, 'owner_id')).toBe(true)
-    expect(columnNameEdit(column('owner', 'fk', { ...fk, default_name: false }), '')).toBe(true)
-  })
-})
-
 describe('колонки времени: created_at, updated_at, deleted_at', () => {
   it('тип datetime; created_at — NOT NULL с Default now(), updated_at и deleted_at — NULL с Default NULL', () => {
     const bodies = timestampColumns.map((c) => timestampColumnBody('ent', 'id', c))
@@ -149,5 +129,18 @@ describe('колонки времени: created_at, updated_at, deleted_at', ()
     const attrs = [column('created_at', 'datetime')]
     expect(hasColumn(attrs, 'created_at')).toBe(true)
     expect(hasColumn(attrs, 'updated_at')).toBe(false)
+  })
+})
+
+describe('isFkDefaultName (Р7): имя FK-колонки, равное <fk_table>_<fk_column>, подсвечено', () => {
+  const fk = (name_db: string) =>
+    ({ ...column('user_id', 'fk', { fk_table: 'user', fk_column: 'id', fk_type: 'int' }), name_db }) as TreeAttribute
+
+  it('равное выведенному имени — подсвечено', () => {
+    expect(isFkDefaultName(fk('user_id'))).toBe(true)
+  })
+
+  it('ручное имя — не подсвечено', () => {
+    expect(isFkDefaultName(fk('author'))).toBe(false)
   })
 })

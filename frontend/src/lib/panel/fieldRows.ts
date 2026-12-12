@@ -1,6 +1,6 @@
 import type { FieldCreate } from '../../api/request/field'
 import type { TreeController, TreeField, TreeService } from '../../api/response/tree'
-import { defaultSource, fieldLocks, type FieldLocks, type FieldPart } from '../fieldType'
+import { defaultSource, fieldLocks, refName, type FieldLocks, type FieldPart } from '../fieldType'
 import type { TreeNode } from '../tree'
 
 export type TablePart = FieldPart
@@ -20,11 +20,11 @@ export function fieldRows(fields: TreeField[], part: TablePart): FieldRow[] {
 
 export function createFieldBody(parentId: string, part: TablePart, id: string, type: string, method: string): FieldCreate {
   const source = part === 'request' ? defaultSource(method) : ''
-  return { parent_id: parentId, id, part, name: '', type, array: false, optional: false, source }
+  return { parent_id: parentId, id, part, name: '', type, array: false, optional: false, source, draft: true }
 }
 
 export function dtoNamesOfController(controller: TreeController): string[] {
-  return controller.dtos.map((d) => d.name)
+  return controller.dtos.map((d) => refName(d.name, d.id))
 }
 
 export function endpointDtoNames(node: TreeNode): string[] {

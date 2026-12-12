@@ -31,7 +31,7 @@ vi.mock('../api/controller/controller', () => ({
 }))
 
 import { buildTree, flatten, type TreeNode } from './tree'
-import { renameNode, sectionCreates, serviceCreateAction, runCreate, submitCreate, type CreateAction } from './actions'
+import { renameNode, reportSaveError, saveForm, sectionCreates, serviceCreateAction, runCreate, submitCreate, type CreateAction } from './actions'
 import { endpointCreate, menuGroups, menuItems } from './nodeActions'
 import { createDialog } from './createDialog.svelte'
 import { emptyValues, type CreateValues } from './createDialog'
@@ -39,27 +39,26 @@ import { HttpError } from '../api/http'
 import { toasts } from './toasts.svelte'
 import { treeStore } from './state.svelte'
 
-const goService: TreeService = { has_migrations: true, has_docker: false, migration: null,
+const goService: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, migration: null,
   id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false,
   has_fields: false, fixed: false,
-  entities: [{ 
+  entities: [{ draft: false, errors: [], 
     id: 'ent', name: 'product', m2m: false, relations: [],
-    attributes: [{ default_name: false,
-      id: 'col', name_db: 'column', type: 'text', length: 0, error: '', default: '', fk_table: '', fk_column: '', fk_type: '',
-      nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, missing: [],
+    attributes: [{ id: 'col', name_db: 'column', type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+      nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
     }],
   }],
   controllers: [],
 }
 
-const makerService: TreeService = { has_migrations: false, has_docker: false, migration: null,
+const makerService: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
   id: 'mk', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
   has_fields: true, fixed: true, entities: [],
-  controllers: [{ 
-    id: 'ctl', name: 'field', path: '/api/field', dtos: [{ default_name: false, id: 'dto', name: 'FieldItem', fields: [] }],
+  controllers: [{ draft: false, errors: [], 
+    id: 'ctl', name: 'field', path: '/api/field', dtos: [{ draft: false, errors: [], id: 'dto', name: 'FieldItem', fields: [] }],
     endpoints: [{ 
       id: 'ep', name: 'create', method: 'Post', path: '/create', full_path: '/api/field/create',
-      draft: false, missing: [], request: [], response: [],
+      draft: false, errors: [], request: [], response: [],
     }],
   }],
 }
@@ -128,8 +127,8 @@ describe('menuItems', () => {
     const ep = find(buildTree(data), 'create')
     const groups = menuGroups(ep)
     expect(groups.map((g) => g.title)).toEqual(['Request', 'Response', null])
-    expect(groups[0].items).toEqual([expect.objectContaining({ op: 'run', style: 'add', text: 'Field', page: ep })])
-    expect(groups[1].items).toEqual([expect.objectContaining({ op: 'run', style: 'add', text: 'Field', page: ep })])
+    expect(groups[0].items).toEqual([expect.objectContaining({ op: 'create', text: 'Field', request: { kind: 'field', anchor: ep, part: 'request', method: 'POST', dtoNames: expect.any(Array) } })])
+    expect(groups[1].items).toEqual([expect.objectContaining({ op: 'create', text: 'Field', request: { kind: 'field', anchor: ep, part: 'response', method: 'POST', dtoNames: expect.any(Array) } })])
     expect(groups[2].items.map((i) => i.op)).toEqual(['rename', 'delete'])
   })
 
@@ -140,10 +139,13 @@ describe('menuItems', () => {
     expect(groups[1].items.map((i) => i.op)).toEqual(['rename', 'delete'])
   })
 
-  it('контроллер — пункт «Добавить endpoint» и только он (FAQ 9)', () => {
+  it('контроллер — пункты «Добавить endpoint» и «Добавить тип DTO» через модалку (FAQ 9)', () => {
     const ctl = find(buildTree(data), 'field')
     const creates = menuItems(ctl).filter((i) => i.op === 'create')
-    expect(creates).toEqual([expect.objectContaining({ request: { kind: 'endpoint', anchor: ctl } })])
+    expect(creates).toEqual([
+      expect.objectContaining({ request: { kind: 'endpoint', anchor: ctl } }),
+      expect.objectContaining({ request: { kind: 'dto', anchor: ctl } }),
+    ])
   })
 
   it('фиксированный сервис maker — меню пустое', () => {
@@ -233,7 +235,7 @@ describe('окно создания (TASK 3, №5, №7)', () => {
     })
     await submitCreate({ kind: 'endpoint', anchor: ctl }, values({ name: 'list', method: 'POST', path: '/list' }))
     const body = mocks.epCreate.mock.calls[0][0]
-    expect(body).toEqual({ controller_id: 'ctl', id: expect.any(String), name: 'list', method: 'POST', path: '/list' })
+    expect(body).toEqual({ controller_id: 'ctl', id: expect.any(String), name: 'list', method: 'POST', path: '/list', draft: false })
     expect(createDialog.request).toBeNull()
     expect(treeStore.selected?.key).toBe(`endpoint:${body.id}`)
     expect(treeStore.isExpanded(ctl)).toBe(true)
@@ -247,7 +249,7 @@ describe('окно создания (TASK 3, №5, №7)', () => {
     })
     await submitCreate({ kind: 'service', templates: ['go'] }, values({ name: 'shop', template: 'go' }))
     const body = mocks.svcCreate.mock.calls[0][0]
-    expect(body).toEqual({ id: expect.any(String), name: 'shop', template: 'go' })
+    expect(body).toEqual({ id: expect.any(String), name: 'shop', template: 'go', draft: false })
     expect(createDialog.request).toBeNull()
     expect(treeStore.selected?.key).toBe(`service:${body.id}`)
   })
@@ -257,12 +259,12 @@ describe('окно создания (TASK 3, №5, №7)', () => {
     const ctlSection = flatten(buildTree(ctlData)).find((n) => n.kind === 'controllers')
     if (!ctlSection) throw new Error('нет раздела контроллеров')
     await submitCreate({ kind: 'controller', anchor: ctlSection }, values({ name: 'user', path: '/api/user' }))
-    expect(mocks.ctlCreate).toHaveBeenCalledWith({ service_id: 'go', id: expect.any(String), name: 'user', path: '/api/user' })
+    expect(mocks.ctlCreate).toHaveBeenCalledWith({ service_id: 'go', id: expect.any(String), name: 'user', path: '/api/user', draft: false })
   })
 
   it('таблица уходит с введённым именем, без таблиц связки', async () => {
     await submitCreate({ kind: 'entity', anchor: section('entities') }, values({ name: 'order' }))
-    expect(mocks.entCreate).toHaveBeenCalledWith({ service_id: 'go', id: expect.any(String), name: 'order', link_tables: [] })
+    expect(mocks.entCreate).toHaveBeenCalledWith({ service_id: 'go', id: expect.any(String), name: 'order', link_tables: [], draft: false })
   })
 
   it('связка m2m — одним запросом с именем и двумя таблицами', async () => {
@@ -315,9 +317,63 @@ describe('подписи меню сервиса и раздела таблиц 
 
 describe('создание связки (FAQ 28)', () => {
   it('в разделе таблиц нет отдельного пункта связки', () => {
-    const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [{ has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [], entities: [] } as unknown as TreeService] }))
+    const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [{ draft: false, errors: [], has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [], entities: [] } as unknown as TreeService] }))
       .find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
     expect(sectionCreates(section)).toEqual([expect.objectContaining({ request: { kind: 'entity', anchor: section } })])
+  })
+})
+
+describe('reportSaveError (№26): перезагрузка дерева по errors, не по 409', () => {
+  it('400 с errors перезагружает дерево', async () => {
+    mocks.get.mockClear()
+
+    reportSaveError(new HttpError('required', 400, [{ name: 'name', message: 'required' }]))
+
+    await vi.waitFor(() => expect(mocks.get).toHaveBeenCalled())
+  })
+
+  it('400 без errors дерево не перезагружает', async () => {
+    mocks.get.mockClear()
+
+    reportSaveError(new HttpError('bad', 400, []))
+
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mocks.get).not.toHaveBeenCalled()
+  })
+})
+
+describe('модалка создания и ошибки полей (FAQ 11, 25, Р8)', () => {
+  it('сохранение с ошибкой без поля (200 errors) показывает тост, с полем — только под полем', async () => {
+    await saveForm(() => Promise.resolve({ errors: [{ name: '', message: 'changed on disk' }] }))
+    expect(toasts.map((t) => t.text)).toContain('changed on disk')
+    toasts.splice(0)
+    await saveForm(() => Promise.resolve({ errors: [{ name: 'name', message: 'занято' }] }))
+    expect(toasts).toHaveLength(0)
+  })
+
+  it('400 с полем name: модалка не закрывается, ошибка уходит с ответом (FAQ 11)', async () => {
+    const ctl = find(treeStore.roots, 'field')
+    createDialog.request = { kind: 'endpoint', anchor: ctl }
+    mocks.epCreate.mockRejectedValue(new HttpError('bad', 400, [{ name: 'name', message: 'required' }]))
+    await expect(submitCreate({ kind: 'endpoint', anchor: ctl }, { ...emptyValues(), name: '', method: 'POST' })).rejects.toMatchObject({
+      errors: [{ name: 'name', message: 'required' }],
+    })
+    expect(createDialog.request).not.toBeNull()
+  })
+
+  it('Р8: переименование с ошибкой поля — тост первым сообщением и переход на узел', async () => {
+    const ep = find(buildTree(data), 'create')
+    mocks.epUpdate.mockResolvedValue({ errors: [{ name: 'name', message: 'занято' }] })
+    await renameNode(ep, 'make')
+    expect(toasts.map((t) => t.text)).toContain('занято')
+    expect(treeStore.selected?.key).toBe(ep.key)
+  })
+
+  it('меню контроллера и endpoint создаёт DTO и поле через модалку', () => {
+    const ctl = find(treeStore.roots, 'field')
+    expect(menuItems(ctl).find((i) => i.op === 'create' && i.request.kind === 'dto')).toBeDefined()
+    const ep = find(treeStore.roots, 'create')
+    expect(menuItems(ep).find((i) => i.op === 'create' && i.request.kind === 'field')).toBeDefined()
   })
 })

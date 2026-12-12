@@ -23,80 +23,83 @@ type TreeService struct {
 	Migration      *TreeMigration   `json:"migration"`
 	HasMigrations  bool             `json:"has_migrations"`
 	HasDocker      bool             `json:"has_docker"`
+	Draft          bool             `json:"draft"`
+	Errors         []TreeFieldError `json:"errors"`
 }
 
 // dto
 type TreeEntity struct {
-	Id         uuid.UUID       `json:"id"`
-	Name       string          `json:"name"`
-	Attributes []TreeAttribute `json:"attributes"`
-	M2m        bool            `json:"m2m"`
-	Relations  []TreeRelation  `json:"relations"`
+	Id         uuid.UUID        `json:"id"`
+	Name       string           `json:"name"`
+	Attributes []TreeAttribute  `json:"attributes"`
+	M2m        bool             `json:"m2m"`
+	Relations  []TreeRelation   `json:"relations"`
+	Draft      bool             `json:"draft"`
+	Errors     []TreeFieldError `json:"errors"`
 }
 
 // dto
 type TreeAttribute struct {
-	Id          uuid.UUID `json:"id"`
-	NameDb      string    `json:"name_db"`
-	Default     string    `json:"default"`
-	FkTable     string    `json:"fk_table"`
-	FkColumn    string    `json:"fk_column"`
-	FkType      string    `json:"fk_type"`
-	Nullable    bool      `json:"nullable"`
-	PrimaryKey  bool      `json:"primary_key"`
-	Draft       bool      `json:"draft"`
-	Missing     []string  `json:"missing"`
-	Type        string    `json:"type"`
-	Length      int       `json:"length"`
-	Error       string    `json:"error"`
-	DefaultName bool      `json:"default_name"`
-	Unique      bool      `json:"unique"`
-	Link        bool      `json:"link"`
-	PkRow       bool      `json:"pk_row"`
+	Id         uuid.UUID        `json:"id"`
+	NameDb     string           `json:"name_db"`
+	Default    string           `json:"default"`
+	FkTable    string           `json:"fk_table"`
+	FkColumn   string           `json:"fk_column"`
+	FkType     string           `json:"fk_type"`
+	Nullable   bool             `json:"nullable"`
+	PrimaryKey bool             `json:"primary_key"`
+	Draft      bool             `json:"draft"`
+	Type       string           `json:"type"`
+	Length     int              `json:"length"`
+	Unique     bool             `json:"unique"`
+	Link       bool             `json:"link"`
+	PkRow      bool             `json:"pk_row"`
+	Errors     []TreeFieldError `json:"errors"`
 }
 
 // dto
 type TreeController struct {
-	Id        uuid.UUID      `json:"id"`
-	Name      string         `json:"name"`
-	Path      string         `json:"path"`
-	Endpoints []TreeEndpoint `json:"endpoints"`
-	Dtos      []TreeDto      `json:"dtos"`
+	Id        uuid.UUID        `json:"id"`
+	Name      string           `json:"name"`
+	Path      string           `json:"path"`
+	Endpoints []TreeEndpoint   `json:"endpoints"`
+	Dtos      []TreeDto        `json:"dtos"`
+	Draft     bool             `json:"draft"`
+	Errors    []TreeFieldError `json:"errors"`
 }
 
 // dto
 type TreeEndpoint struct {
-	Id       uuid.UUID   `json:"id"`
-	Name     string      `json:"name"`
-	Method   string      `json:"method"`
-	Path     string      `json:"path"`
-	FullPath string      `json:"full_path"`
-	Draft    bool        `json:"draft"`
-	Missing  []string    `json:"missing"`
-	Request  []TreeField `json:"request"`
-	Response []TreeField `json:"response"`
+	Id       uuid.UUID        `json:"id"`
+	Name     string           `json:"name"`
+	Method   string           `json:"method"`
+	Path     string           `json:"path"`
+	FullPath string           `json:"full_path"`
+	Draft    bool             `json:"draft"`
+	Request  []TreeField      `json:"request"`
+	Response []TreeField      `json:"response"`
+	Errors   []TreeFieldError `json:"errors"`
 }
 
 // dto
 type TreeDto struct {
-	Id          uuid.UUID   `json:"id"`
-	Name        string      `json:"name"`
-	Fields      []TreeField `json:"fields"`
-	DefaultName bool        `json:"default_name"`
+	Id     uuid.UUID        `json:"id"`
+	Name   string           `json:"name"`
+	Fields []TreeField      `json:"fields"`
+	Draft  bool             `json:"draft"`
+	Errors []TreeFieldError `json:"errors"`
 }
 
 // dto
 type TreeField struct {
-	Id          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	Type        string    `json:"type"`
-	Array       bool      `json:"array"`
-	Optional    bool      `json:"optional"`
-	Source      string    `json:"source"`
-	Draft       bool      `json:"draft"`
-	Missing     []string  `json:"missing"`
-	Error       string    `json:"error"`
-	DefaultName bool      `json:"default_name"`
+	Id       uuid.UUID        `json:"id"`
+	Name     string           `json:"name"`
+	Type     string           `json:"type"`
+	Array    bool             `json:"array"`
+	Optional bool             `json:"optional"`
+	Source   string           `json:"source"`
+	Draft    bool             `json:"draft"`
+	Errors   []TreeFieldError `json:"errors"`
 }
 
 // dto
@@ -108,13 +111,19 @@ type TreeMigration struct {
 
 // dto
 type TreeRelation struct {
-	Id          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	Kind        string    `json:"kind"`
-	Table       string    `json:"table"`
-	JoinFrom    string    `json:"join_from"`
-	JoinTo      string    `json:"join_to"`
-	Placeholder string    `json:"placeholder"`
-	Warn        string    `json:"warn"`
-	Missing     []string  `json:"missing"`
+	Id          uuid.UUID        `json:"id"`
+	Name        string           `json:"name"`
+	Kind        string           `json:"kind"`
+	Table       string           `json:"table"`
+	JoinFrom    string           `json:"join_from"`
+	JoinTo      string           `json:"join_to"`
+	Placeholder string           `json:"placeholder"`
+	Warn        string           `json:"warn"`
+	Errors      []TreeFieldError `json:"errors"`
+}
+
+// dto
+type TreeFieldError struct {
+	Name    string `json:"name"`
+	Message string `json:"message"`
 }

@@ -16,7 +16,7 @@ type Update struct {
 }
 
 func (c *Update) Handle(ctx context.Context, req request.AttributeUpdate) (*response.AttributeUpdate, error) {
-	values := models.AttributeValues{
+	v := models.AttributeValues{
 		NameDb:     req.NameDb,
 		Type:       typeconv.ColumnType{Name: req.Type, Length: req.Length},
 		Default:    req.Default,
@@ -25,10 +25,10 @@ func (c *Update) Handle(ctx context.Context, req request.AttributeUpdate) (*resp
 		PrimaryKey: req.PrimaryKey,
 		Unique:     req.Unique,
 	}
-
-	if err := put(c.rep, uuid.Nil, req.Id, values); err != nil {
+	errs, err := c.rep.PutAttribute(uuid.Nil, req.Id, v, repository.PutUpdate)
+	if err != nil {
 		return nil, err
 	}
 
-	return &response.AttributeUpdate{}, nil
+	return &response.AttributeUpdate{Errors: fieldErrors(errs)}, nil
 }

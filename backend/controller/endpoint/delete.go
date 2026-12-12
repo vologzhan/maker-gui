@@ -13,12 +13,11 @@ type Delete struct {
 }
 
 func (c *Delete) Handle(ctx context.Context, req request.EndpointDelete) (*response.EndpointDelete, error) {
-	if c.rep.DeleteDraft(req.Id) {
-		return &response.EndpointDelete{}, nil
-	}
-
 	endpoint, err := c.rep.Endpoint(req.Id)
 	if err != nil {
+		if c.rep.DeleteDraft(req.Id) {
+			return &response.EndpointDelete{}, nil
+		}
 		return nil, err
 	}
 
@@ -27,6 +26,7 @@ func (c *Delete) Handle(ctx context.Context, req request.EndpointDelete) (*respo
 	}
 
 	c.rep.DeleteEndpoint(endpoint)
+	c.rep.DeleteDraft(req.Id)
 
 	if err := endpoint.Controller().Service().Flush(); err != nil {
 		return nil, err

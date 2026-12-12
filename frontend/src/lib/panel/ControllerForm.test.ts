@@ -8,17 +8,15 @@ import ControllerForm from './ControllerForm.svelte'
 const ROW_RE = (heading: string, label: string) =>
   new RegExp(`<div class="section-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}(?:<!--[^>]*-->)*</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
 
-const f = (id: string, name: string): TreeField => ({ default_name: false,
-  id, name, type: 'string', array: false, optional: false, source: '', draft: false, missing: [], error: '',
-})
+const f = (id: string, name: string): TreeField => ({ id, name, type: 'string', array: false, optional: false, source: '', draft: false, errors: [], })
 
 function controllerNode(has_fields: boolean, template = 'maker', endpoints: TreeController['endpoints'] = []) {
-  const ctl: TreeController = { 
+  const ctl: TreeController = { draft: false, errors: [], 
     id: 'ctl', name: 'item', path: '/api/item',
     endpoints,
-    dtos: [{ default_name: false, id: 'dto', name: 'ItemDto', fields: [f('a', 'title'), f('b', 'count')] }],
+    dtos: [{ draft: false, errors: [], id: 'dto', name: 'ItemDto', fields: [f('a', 'title'), f('b', 'count')] }],
   }
-  const svc: TreeService = { has_migrations: false, has_docker: false, migration: null,
+  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
     id: 'svc', name: 'svc', template, has_entities: false, has_controllers: true,
     has_fields, fixed: true, entities: [], controllers: [ctl],
   }
@@ -43,7 +41,7 @@ describe('ControllerForm: типы DTO', () => {
 })
 
 describe('ControllerForm: endpoint и удаление (FAQ 11)', () => {
-  const ep = { id: 'ep', name: 'list', method: 'Get', path: '/list', full_path: '/api/item/list', draft: false, missing: [], request: [], response: [] }
+  const ep = { id: 'ep', name: 'list', method: 'Get', path: '/list', full_path: '/api/item/list', draft: false, errors: [], request: [], response: [] }
 
   it('список endpoint, «+ Endpoint» нет и «Удалить контроллер»', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true, 'maker', [ep]) } }).body
@@ -77,7 +75,7 @@ describe('DtoBlock: корзина в строке имени типа, «+ По
 })
 
 describe('ControllerForm: раздел «Endpoints» с «+ Endpoint» под списком', () => {
-  const ep = { id: 'ep', name: 'list', method: 'Get', path: '/list', full_path: '/api/item/list', draft: false, missing: [], request: [], response: [] }
+  const ep = { id: 'ep', name: 'list', method: 'Get', path: '/list', full_path: '/api/item/list', draft: false, errors: [], request: [], response: [] }
 
   it('заголовок «Endpoints», «+ Endpoint» после строк endpoint', () => {
     const html = render(ControllerForm, { props: { node: controllerNode(true, 'maker', [ep]) } }).body
@@ -88,7 +86,7 @@ describe('ControllerForm: раздел «Endpoints» с «+ Endpoint» под с
 
 describe('ControllerForm: endpoint — та же таблица, что на странице Controllers', () => {
   const ep = (id: string, name: string, method: string) =>
-    ({ id, name, method, path: '/' + name, full_path: '', draft: false, missing: [], request: [], response: [] })
+    ({ id, name, method, path: '/' + name, full_path: '', draft: false, errors: [], request: [], response: [] })
 
   it('строки таблицы: name, method, префикс контроллера и path, затем переход и корзина', () => {
     const node = controllerNode(true, 'maker', [ep('e1', 'list', 'Get'), ep('e2', 'create', 'Post')])
@@ -99,10 +97,11 @@ describe('ControllerForm: endpoint — та же таблица, что на с�
   })
 })
 
-describe('ControllerForm: обязательные имя и путь (№21)', () => {
-  it('пустой путь показывает «не заполнено»', () => {
+describe('ControllerForm: ошибки полей из дерева (шаг 7б)', () => {
+  it('ошибка path из дерева показывает «не заполнено» под полем', () => {
     const node = controllerNode(true)
     node.data = { ...(node.data as TreeController), path: '' }
+    node.errors = [{ name: 'path', message: 'required' }]
     const html = render(ControllerForm, { props: { node } }).body
     expect(html).toContain('not filled')
   })

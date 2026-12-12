@@ -20,7 +20,7 @@ func newPlainPostTag(t *testing.T, dir string) *api {
 	}
 	linkId := entityIdNamed(a, "post_tag")
 	for _, target := range []string{"post", "tag"} {
-		a.ok("POST", "/api/attribute/entity/"+linkId, map[string]any{"id": uuid.New().String(), "name_db": "", "type": "fk", "fk_table": target})
+		a.ok("POST", "/api/attribute/entity/"+linkId, map[string]any{"id": uuid.New().String(), "name_db": target + "_id", "type": "fk", "fk_table": target})
 	}
 	return a
 }
@@ -84,14 +84,18 @@ func TestM2mCheckboxToggle(t *testing.T) {
 	a.ok("DELETE", "/api/attribute/"+mainTagId, nil)
 }
 
-// Неверные link_columns — 400: при снятой галочке, одна колонка, одинаковые, не FK, чужая таблица.
+// Неверные link_columns — ошибки полей, связка не записывается: при снятой галочке, одна колонка,
+// одинаковые, не FK, чужая таблица.
 func TestM2mCheckboxBadLinkColumns(t *testing.T) {
-	a := newPlainPostTag(t, t.TempDir())
+	dir := t.TempDir()
+	a := newPlainPostTag(t, dir)
 	linkId := entityIdNamed(a, "post_tag")
 	postId := attributeNamed(a, "post_tag", "post_id")["id"].(string)
 	tagId := attributeNamed(a, "post_tag", "tag_id")["id"].(string)
 	pkId := attributeNamed(a, "post_tag", "id")["id"].(string)
 	foreign := attributeNamed(a, "post", "id")["id"].(string)
+	di := filepath.Join(dir, "shop/repository/di.go")
+	before := readFile(t, di)
 	for _, body := range []map[string]any{
 		{"m2m": false, "link_columns": []string{postId, tagId}},
 		{"m2m": true, "link_columns": []string{postId}},
@@ -101,13 +105,15 @@ func TestM2mCheckboxBadLinkColumns(t *testing.T) {
 		{"m2m": true, "link_columns": []string{postId, uuid.New().String()}},
 	} {
 		body["name"] = "post_tag"
-		code, _ := a.do("PUT", "/api/entity/"+linkId, body)
-		assert.Equal(t, http.StatusBadRequest, code, body)
+		assert.NotEmpty(t, errorsOf(a.ok("PUT", "/api/entity/"+linkId, body)), body)
 	}
+	assert.Equal(t, before, readFile(t, di))
+	assert.Equal(t, []string{}, errorsOf(a.ok("PUT", "/api/entity/"+linkId, map[string]any{"name": "post_tag", "m2m": false})))
 	assert.Equal(t, false, entityNamed(a, "post_tag")["m2m"])
+	assert.Equal(t, false, entityNamed(a, "post_tag")["draft"])
 }
 
-// При выключенном PK (FAQ 4, 11): новая пара переносит ,pk, снять галочку нельзя (409).
+// При выключенном PK (FAQ 4, 11): новая пара переносит ,pk, снять галочку нельзя (ошибка поля m2m).
 func TestM2mCheckboxDisabledPk(t *testing.T) {
 	dir := t.TempDir()
 	a := newPlainPostTag(t, dir)
@@ -129,9 +135,10 @@ func TestM2mCheckboxDisabledPk(t *testing.T) {
 	assert.Equal(t, false, attributeNamed(a, "post_tag", "tag_id")["primary_key"])
 	assert.Equal(t, false, attributeNamed(a, "post_tag", "tag_id")["pk_row"])
 
-	code, _ = putPostTag(a, false)
-	assert.Equal(t, http.StatusConflict, code)
-	assert.Equal(t, true, entityNamed(a, "post_tag")["m2m"])
+	code, out := putPostTag(a, false)
+	assert.Equal(t, http.StatusOK, code)
+	assert.Equal(t, []string{"m2m: many-to-many of table 'post_tag' can't be removed while its primary key is disabled"}, errorsOf(out))
+	assert.Equal(t, src, readFile(t, file))
 
 	// после перечитывания пара — по ,pk
 	a.ok("POST", "/api/service/reload", nil)

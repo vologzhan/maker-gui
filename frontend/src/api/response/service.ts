@@ -1,9 +1,11 @@
 import type { Time, Uuid } from '../types'
 
 export type ServiceCreate = {
+  errors: ServiceFieldError[]
 }
 
 export type ServiceUpdate = {
+  errors: ServiceFieldError[]
 }
 
 export type ServiceDelete = {
@@ -30,5 +32,10 @@ export type ServiceContainer = {
   name: string
   status: string
   ports: string
+}
+
+export type ServiceFieldError = {
+  name: string
+  message: string
 }
 

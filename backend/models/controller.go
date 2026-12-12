@@ -33,6 +33,14 @@ func (c *Controller) Path() string {
 	return defaultControllerPath(c.Name())
 }
 
+// ControllerPathOrDefault — путь контроллера: заданный или по умолчанию от имени.
+func ControllerPathOrDefault(name, path string) string {
+	if path != "" {
+		return path
+	}
+	return defaultControllerPath(name)
+}
+
 func defaultControllerPath(name string) string {
 	return "/api/" + strcase.ToKebab(name)
 }

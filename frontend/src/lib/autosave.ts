@@ -11,18 +11,13 @@ export function commitPolicy(kind: FieldKind): 'blur' | 'change' {
   return kind === 'text' ? 'blur' : 'change'
 }
 
-export function isUnsendable<V>(next: V, required: boolean): boolean {
-  return required && (next as unknown) === ''
-}
-
 export async function autosave<V>(
   saved: V,
   next: V,
   send: (value: V) => Promise<unknown>,
   onOtherError: (error: unknown) => void,
-  required = false,
 ): Promise<SaveOutcome<V>> {
-  if (next === saved || isUnsendable(next, required)) return { saved, error: null }
+  if (next === saved) return { saved, error: null }
   try {
     await send(next)
     return { saved: next, error: null }

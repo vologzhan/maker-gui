@@ -1,6 +1,6 @@
 <script lang="ts">
   import ListAdd from './ListAdd.svelte'
-  import { sectionCreates } from '../actions'
+  import { sectionDraftCreates } from '../nodeActions'
   import type { TreeNode } from '../tree'
   import ActionButton from '../ui/ActionButton.svelte'
   import GroupList from './GroupList.svelte'
@@ -9,7 +9,7 @@
 
   let { node }: { node: TreeNode } = $props()
 
-  const creates = $derived(sectionCreates(node))
+  const creates = $derived(sectionDraftCreates(node))
 </script>
 
 <div class="section">

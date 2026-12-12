@@ -4,6 +4,7 @@ export type DtoCreate = {
   controller_id: Uuid
   id: Uuid
   name: string
+  draft: boolean
 }
 
 export type DtoUpdate = {
@@ -13,5 +14,10 @@ export type DtoUpdate = {
 
 export type DtoDelete = {
   id: Uuid
+}
+
+export type DtoFieldError = {
+  name: string
+  message: string
 }
 

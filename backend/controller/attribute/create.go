@@ -3,7 +3,6 @@ package attribute
 import (
 	"context"
 
-	"github.com/google/uuid"
 	"github.com/vologzhan/maker-gui/backend/models"
 	"github.com/vologzhan/maker-gui/backend/repository"
 	"github.com/vologzhan/maker-gui/backend/request"
@@ -16,7 +15,7 @@ type Create struct {
 }
 
 func (c *Create) Handle(ctx context.Context, req request.AttributeCreate) (*response.AttributeCreate, error) {
-	values := models.AttributeValues{
+	v := models.AttributeValues{
 		NameDb:     req.NameDb,
 		Type:       typeconv.ColumnType{Name: req.Type, Length: req.Length},
 		Default:    req.Default,
@@ -25,31 +24,16 @@ func (c *Create) Handle(ctx context.Context, req request.AttributeCreate) (*resp
 		PrimaryKey: req.PrimaryKey,
 		Unique:     req.Unique,
 	}
-
-	if err := put(c.rep, req.EntityId, req.Id, values); err != nil {
+	errs, err := c.rep.PutAttribute(req.EntityId, req.Id, v, repository.PutDraft)
+	if err != nil {
 		return nil, err
 	}
 
-	return &response.AttributeCreate{}, nil
+	return &response.AttributeCreate{Errors: fieldErrors(errs)}, nil
 }
 
-// put создаёт или изменяет колонку; пока не заполнены обязательные значения,
-// колонка — черновик в памяти, иначе изменения пишутся на диск. Пустое имя —
-// имя по умолчанию.
-func put(rep *repository.Repository, entityId, id uuid.UUID, values models.AttributeValues) error {
-	service, err := rep.AttributeService(entityId, id)
-	if err != nil {
-		return err
-	}
-	err = rep.ChangeTables(service, func() error {
-		_, err := rep.PutAttribute(entityId, id, values)
-		return err
+func fieldErrors(errs models.FieldErrors) []response.AttributeFieldError {
+	return models.MapFieldErrors(errs, func(e models.FieldError) response.AttributeFieldError {
+		return response.AttributeFieldError{Name: e.Name, Message: e.Message}
 	})
-	if err != nil {
-		return err
-	}
-
-	rep.SetDefaultName(id, values.NameDb == "")
-
-	return nil
 }

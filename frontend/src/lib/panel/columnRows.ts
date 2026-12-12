@@ -1,7 +1,6 @@
 import type { AttributeCreate } from '../../api/request/attribute'
 import type { TreeAttribute } from '../../api/response/tree'
 import { typeDefault } from './columnDefault'
-import { hasNameEdit, nameInput } from '../names'
 
 export interface ColumnRow {
   attribute: TreeAttribute
@@ -39,19 +38,6 @@ export function rowInactive(row: ColumnRow): boolean {
 
 export function uniqueByKey(row: ColumnRow): boolean {
   return row.isPk && row.attribute.primary_key
-}
-
-function fkDefaultName(a: TreeAttribute): string | null {
-  const name = `${a.fk_table}_${a.fk_column}`
-  return a.default_name && a.type === 'fk' && a.fk_table !== '' && a.fk_column !== '' && a.name_db === name ? name : null
-}
-
-export function columnNameInput(a: TreeAttribute): string {
-  return fkDefaultName(a) ?? nameInput(a.default_name, a.name_db)
-}
-
-export function columnNameEdit(a: TreeAttribute, value: string): boolean {
-  return value !== fkDefaultName(a) && hasNameEdit(a.default_name, value)
 }
 
 export function typeLabel(type: string): string {
@@ -104,4 +90,12 @@ export function createColumnBody(entityId: string, id: string, type: string): At
     entity_id: entityId, id, name_db: '', type, length: 0, default: '', fk_table: '',
     nullable: false, primary_key: false, unique: false,
   }
+}
+
+export function fkNameFollows(name: string, prevTable: string, prevPk: string): boolean {
+  return name === '' || (prevTable !== '' && name === `${prevTable}_${prevPk}`)
+}
+
+export function isFkDefaultName(a: TreeAttribute): boolean {
+  return a.type === 'fk' && a.fk_table !== '' && a.name_db === `${a.fk_table}_${a.fk_column}`
 }

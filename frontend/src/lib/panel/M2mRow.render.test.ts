@@ -5,15 +5,14 @@ import M2mRow from './M2mRow.svelte'
 import { m2mPkHint } from './m2mRow'
 
 function attr(name: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
-  return { default_name: false,
-    id: name, name_db: name, type: 'int', length: 0, error: '', default: '', fk_table: '', fk_column: '', fk_type: '',
-    nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, missing: [],
+  return { id: name, name_db: name, type: 'int', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+    nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
     ...extra,
   }
 }
 
 function entity(attributes: TreeAttribute[], m2m: boolean): TreeEntity {
-  return { id: 'ent', name: 'item', attributes, m2m, relations: [] }
+  return { draft: false, errors: [], id: 'ent', name: 'item', attributes, m2m, relations: [] }
 }
 
 const plain = entity([attr('id', { pk_row: true, primary_key: true }), attr('title')], false)

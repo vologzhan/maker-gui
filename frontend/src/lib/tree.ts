@@ -3,6 +3,7 @@ import type {
   TreeController,
   TreeEndpoint,
   TreeEntity,
+  TreeFieldError,
   TreeGet,
   TreeService,
 } from '../api/response/tree'
@@ -33,7 +34,7 @@ export interface TreeNode {
   path: string[]
   menu: MenuKind
   draft: boolean
-  missing: string[]
+  errors: TreeFieldError[]
   parent: TreeNode | null
   children: TreeNode[]
   data: NodeData
@@ -45,7 +46,23 @@ export function isVirtual(kind: NodeKind): boolean {
   return VIRTUAL.has(kind)
 }
 
-type Extra = { draft?: boolean; missing?: string[] }
+type Extra = { draft: boolean; errors: TreeFieldError[] }
+
+const NO_EXTRA: Extra = { draft: false, errors: [] }
+
+export function hasError(errors: TreeFieldError[], name: string): boolean {
+  return errors.some((e) => e.name === name)
+}
+
+export function errorMessage(errors: TreeFieldError[], name: string): string {
+  return errors.find((e) => e.name === name)?.message ?? ''
+}
+
+function segmentOf(kind: NodeKind, id: string, name: string, parent: TreeNode | null): string {
+  if (isVirtual(kind)) return kind
+  const taken = parent?.children.some((c) => !isVirtual(c.kind) && c.name === name) ?? false
+  return name === '' || taken ? id : name
+}
 
 function makeNode(
   kind: NodeKind,
@@ -54,9 +71,9 @@ function makeNode(
   parent: TreeNode | null,
   menu: MenuKind,
   data: NodeData,
-  extra: Extra = {},
+  extra: Extra = NO_EXTRA,
 ): TreeNode {
-  const segment = isVirtual(kind) ? kind : name
+  const segment = segmentOf(kind, id, name, parent)
   const path = kind === 'services' ? [] : parent ? [...parent.path, segment] : [segment]
   const node: TreeNode = {
     key: `${kind}:${id}`,
@@ -65,8 +82,8 @@ function makeNode(
     name,
     path,
     menu,
-    draft: extra.draft ?? false,
-    missing: extra.missing ?? [],
+    draft: extra.draft,
+    errors: extra.errors,
     parent,
     children: [],
     data,
@@ -82,7 +99,7 @@ export function buildTree(data: TreeGet): TreeNode[] {
 }
 
 function buildService(s: TreeService, parent: TreeNode): void {
-  const root = makeNode('service', s.id, s.name, parent, s.fixed ? 'none' : 'service', s)
+  const root = makeNode('service', s.id, s.name, parent, s.fixed ? 'none' : 'service', s, s)
   if (s.has_controllers) {
     const section = makeNode('controllers', s.id, ENTITY.controller.many, root, 'section', null)
     for (const c of s.controllers) buildController(c, section)
@@ -94,16 +111,16 @@ function buildService(s: TreeService, parent: TreeNode): void {
 }
 
 function buildEntity(e: TreeEntity, parent: TreeNode): void {
-  makeNode('entity', e.id, e.name, parent, 'item', e)
+  makeNode('entity', e.id, e.name, parent, 'item', e, e)
 }
 
 function buildController(c: TreeController, parent: TreeNode): void {
-  const node = makeNode('controller', c.id, c.name, parent, 'item', c)
+  const node = makeNode('controller', c.id, c.name, parent, 'item', c, c)
   for (const ep of c.endpoints) buildEndpoint(ep, node)
 }
 
 function buildEndpoint(ep: TreeEndpoint, parent: TreeNode): void {
-  makeNode('endpoint', ep.id, ep.name, parent, 'item', ep, { draft: ep.draft, missing: ep.missing })
+  makeNode('endpoint', ep.id, ep.name, parent, 'item', ep, ep)
 }
 
 export function flatten(roots: TreeNode[]): TreeNode[] {

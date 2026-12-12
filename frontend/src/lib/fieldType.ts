@@ -8,6 +8,10 @@ export function defaultSource(method: string): string {
 
 export type FieldPart = 'request' | 'response' | 'dto'
 
+export function refName(name: string, id: string): string {
+  return name === '' ? id : name
+}
+
 export function typeOptions(scalars: string[], dtoNames: string[]): string[] {
   return [...scalars, ...dtoNames]
 }

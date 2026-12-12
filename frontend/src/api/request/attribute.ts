@@ -25,7 +25,18 @@ export type AttributeUpdate = {
   unique: boolean
 }
 
+export type AttributeName = {
+  entity_id: Uuid
+  id: Uuid
+  fk_table: string
+}
+
 export type AttributeDelete = {
   id: Uuid
+}
+
+export type AttributeFieldError = {
+  name: string
+  message: string
 }
 

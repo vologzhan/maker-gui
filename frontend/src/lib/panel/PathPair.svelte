@@ -5,12 +5,17 @@
   import ControlRow from '../ui/ControlRow.svelte'
   import ControlSlot from '../ui/ControlSlot.svelte'
 
-  let { prefix, value, onsave }: { prefix: string; value: string; onsave: (value: string) => Promise<unknown> } = $props()
+  let {
+    prefix,
+    value,
+    message = '',
+    onsave,
+  }: { prefix: string; value: string; message?: string; onsave: (value: string) => Promise<unknown> } = $props()
 </script>
 
 <ControlRow>
   <ControlSlot><TextInput disabled value={prefix} label={FIELD.groupPath} width={`calc(${prefix.length}ch + var(--input-chrome))`} /></ControlSlot>
   <div class="suffix">
-    <Field hideLabel label={FIELD.path} {value} onsave={(v) => onsave(v as string)} />
+    <Field hideLabel label={FIELD.path} {value} {message} onsave={(v) => onsave(v as string)} />
   </div>
 </ControlRow>

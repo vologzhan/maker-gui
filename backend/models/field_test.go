@@ -108,7 +108,7 @@ func TestPathFieldsCannotBeEditedDirectly(t *testing.T) {
 	assertStatus(t, body.Update("title", scalar("string"), "path"), http.StatusBadRequest)
 
 	_, err = models.NewEndpointField(ep, models.PartRequest, uuid.New(), "title", scalar("int"), "query")
-	assertStatus(t, err, http.StatusConflict)
+	assertStatus(t, err, http.StatusBadRequest)
 }
 
 func TestDtoRenameUpdatesReferences(t *testing.T) {
@@ -164,7 +164,7 @@ func TestDtoRenameUpdatesReferences(t *testing.T) {
 	assert.Equal(t, dtos[0].Id(), props[0].ParentId())
 
 	// переименовать DTO-тип в имя endpoint или в скаляр нельзя
-	assertStatus(t, tag.Update("list"), http.StatusConflict)
+	assertStatus(t, tag.Update("list"), http.StatusBadRequest)
 	assertStatus(t, tag.Update("int"), http.StatusBadRequest)
 
 	// удалить DTO-тип, на который ссылаются, нельзя
@@ -180,11 +180,11 @@ func TestDtoNameUnique(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = models.NewDto(ctl, uuid.New(), "list")
-	assertStatus(t, err, http.StatusConflict)
+	assertStatus(t, err, http.StatusBadRequest)
 	_, err = models.NewDto(ctl, uuid.New(), "tag")
-	assertStatus(t, err, http.StatusConflict)
+	assertStatus(t, err, http.StatusBadRequest)
 	_, err = models.NewEndpoint(ctl, uuid.New(), "tag", "GET", "/tag")
-	assertStatus(t, err, http.StatusConflict)
+	assertStatus(t, err, http.StatusBadRequest)
 	_, err = models.NewDto(ctl, uuid.New(), "uuid")
 	assertStatus(t, err, http.StatusBadRequest)
 }

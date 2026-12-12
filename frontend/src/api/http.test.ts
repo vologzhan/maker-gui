@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { call } from './http'
+import { call, HttpError } from './http'
 
 function mockFetch(status = 200, body: unknown = {}) {
   const fn = vi.fn(async (_url: string, _init?: RequestInit) => {
@@ -59,5 +59,34 @@ describe('call', () => {
     expect(err).toBeInstanceOf(Error)
     expect((err as Error).message).toBe('имя занято')
     expect((err as Error & { status: number }).status).toBe(409)
+  })
+})
+
+describe('call с ошибками полей', () => {
+  it('400 с errors отдаёт список в HttpError.errors, message — первое сообщение', async () => {
+    mockFetch(400, {
+      errors: [
+        { name: 'name', message: 'required' },
+        { name: 'items[0].description', message: 'minimum length 3' },
+      ],
+    })
+
+    const err = await call('Post', '/api/service', { name: '' }).catch((e: unknown) => e)
+
+    expect(err).toBeInstanceOf(HttpError)
+    expect((err as HttpError).status).toBe(400)
+    expect((err as HttpError).message).toBe('required')
+    expect((err as HttpError).errors).toEqual([
+      { name: 'name', message: 'required' },
+      { name: 'items[0].description', message: 'minimum length 3' },
+    ])
+  })
+
+  it('ответ без errors даёт пустой список', async () => {
+    mockFetch(409, { message: 'имя занято' })
+
+    const err = await call('Post', '/api/service', { name: 'x' }).catch((e: unknown) => e)
+
+    expect((err as HttpError).errors).toEqual([])
   })
 })

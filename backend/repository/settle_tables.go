@@ -1,0 +1,214 @@
+package repository
+
+import (
+	"slices"
+
+	"github.com/google/uuid"
+	"github.com/vologzhan/maker-gui/backend/models"
+)
+
+// Таблицы и колонки через put/settle (FAQ 6, 7, 15): писатели выполняются внутри ChangeTables
+// (миграция, FK, связи); модельные проверки — до мутации, их ошибки — ошибки полей (WriteErrors).
+
+func (r *Repository) entityKind() draftKind[models.EntityValues] {
+	return draftKind[models.EntityValues]{
+		store:    &r.entityDrafts,
+		errorsOf: r.EntityErrors,
+		ready:    func(d *Draft[models.EntityValues]) bool { return r.isService(d.ParentId) },
+		write:    r.writeEntity,
+	}
+}
+
+func (r *Repository) entityExists(id uuid.UUID) bool {
+	_, ok := r.entities[id]
+	return ok || r.entityDrafts.has(id)
+}
+
+// PutEntity сохраняет таблицу id; при создании родитель — сервис или черновик сервиса serviceId.
+// Цели связки (LinkTables) задаются только при создании; у незаписанной таблицы m2m — по ним.
+func (r *Repository) PutEntity(serviceId, id uuid.UUID, v models.EntityValues, how Put) (models.FieldErrors, error) {
+	written := func(id uuid.UUID) (uuid.UUID, bool) {
+		e, ok := r.entities[id]
+		if !ok {
+			return uuid.Nil, false
+		}
+		return e.Service().Id(), true
+	}
+	serviceId, err := nodeParent(how, id, serviceId, written, &r.entityDrafts, r.serviceExists, "entity")
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := written(id); ok {
+		v.LinkTables = nil
+	} else {
+		if d := r.entityDrafts.find(id); d != nil {
+			v.LinkTables = d.Values.LinkTables
+		}
+		v.M2m, v.LinkColumns = len(v.LinkTables) > 0, nil
+	}
+
+	return put(r, r.entityKind(), serviceId, id, v, how)
+}
+
+// writeEntity создаёт таблицу с id черновика (со строкой PK и связующими колонками) или изменяет
+// записанную: сначала связка (её проверки до мутации), затем имя. Ссылки черновиков на
+// созданную таблицу по id переводятся в её имя.
+func (r *Repository) writeEntity(d *Draft[models.EntityValues]) error {
+	s, err := r.Service(d.ParentId)
+	if err != nil {
+		return err
+	}
+	v := d.Values
+	if e, ok := r.entities[d.Id]; ok {
+		// смена связующей пары сбрасывает ручные имена m2m-сторон связки
+		changed := false
+		return r.ChangeTablesNames(s, func() error {
+			if changed, err = e.SetLinks(v.M2m, v.LinkColumns); err != nil {
+				return err
+			}
+			return e.Update(v.Name)
+		}, func(names models.RelationNames) error {
+			if changed {
+				e.ResetM2mNames(names)
+			}
+			return nil
+		})
+	}
+
+	var created *models.Entity
+	err = r.ChangeTables(s, func() error {
+		created, err = models.NewEntity(s, d.Id, v.Name, v.LinkTables)
+		if err != nil {
+			return err
+		}
+		r.CreateEntity(created)
+		for _, attr := range created.MustAttributes() {
+			r.CreateAttribute(attr)
+		}
+		return nil
+	})
+	if err == nil {
+		r.refsToName(d.Id, created.NameDb())
+	}
+
+	return err
+}
+
+// refsToName переводит ссылки черновиков на записанную таблицу id (fk_table, цели связки) в её имя:
+// после перечитывания id таблицы сменится, имя — нет.
+func (r *Repository) refsToName(id uuid.UUID, name string) {
+	ref := id.String()
+	for _, d := range r.attrDrafts.items {
+		if d.Values.FkTable == ref {
+			d.Values.FkTable = name
+		}
+	}
+	for _, d := range r.entityDrafts.items {
+		for i, target := range d.Values.LinkTables {
+			if target == ref {
+				d.Values.LinkTables = slices.Clone(d.Values.LinkTables)
+				d.Values.LinkTables[i] = name
+			}
+		}
+	}
+}
+
+func (r *Repository) attributeKind() draftKind[models.AttributeValues] {
+	return draftKind[models.AttributeValues]{
+		store:    &r.attrDrafts,
+		errorsOf: r.AttributeErrors,
+		ready:    r.attributeReady,
+		write:    r.writeAttribute,
+	}
+}
+
+// attributeReady — таблица записана; выключенная строка PK связки (черновик без колонки на диске)
+// не пишется, пока PK не включат.
+func (r *Repository) attributeReady(d *Draft[models.AttributeValues]) bool {
+	if _, ok := r.entities[d.ParentId]; !ok {
+		return false
+	}
+	_, written := r.attributes[d.Id]
+
+	return written || !d.Values.PkRow || d.Values.PrimaryKey
+}
+
+// PutAttribute сохраняет колонку id; при создании родитель — таблица или черновик таблицы entityId.
+// Роли связующей колонки и строки PK задаёт сервер (FAQ 40, 57).
+func (r *Repository) PutAttribute(entityId, id uuid.UUID, v models.AttributeValues, how Put) (models.FieldErrors, error) {
+	parentId, err := r.attributeParent(entityId, id, how)
+	if err != nil {
+		return nil, err
+	}
+	if v.Link, v.PkRow, err = r.attributeRole(id); err != nil {
+		return nil, err
+	}
+
+	return put(r, r.attributeKind(), parentId, id, v, how)
+}
+
+// attributeParent — таблица записанной колонки, черновика или виртуальной строки PK связки id;
+// при создании — entityId.
+func (r *Repository) attributeParent(entityId, id uuid.UUID, how Put) (uuid.UUID, error) {
+	if r.attrDrafts.find(id) == nil {
+		if e, err := r.pkRowEntity(id); e != nil || err != nil {
+			if err != nil {
+				return uuid.Nil, err
+			}
+			return e.Id(), nil
+		}
+	}
+	written := func(id uuid.UUID) (uuid.UUID, bool) {
+		a, ok := r.attributes[id]
+		if !ok {
+			return uuid.Nil, false
+		}
+		return a.Entity().Id(), true
+	}
+
+	return nodeParent(how, id, entityId, written, &r.attrDrafts, r.entityExists, "attribute")
+}
+
+// writeAttribute пишет колонку: выключение PK связки (строка остаётся черновиком), включение
+// (строка PK встаёт первой), изменение записанной или создание новой с id черновика.
+func (r *Repository) writeAttribute(d *Draft[models.AttributeValues]) error {
+	e, err := r.Entity(d.ParentId)
+	if err != nil {
+		return err
+	}
+	v := d.Values
+	attr, written := r.attributes[d.Id]
+	switch {
+	case written && v.PkRow && !v.PrimaryKey:
+		if err := r.ChangeTables(e.Service(), func() error { return e.DisablePk(attr) }); err != nil {
+			return err
+		}
+		delete(r.attributes, d.Id)
+		r.attrDrafts.remove(d.Id)
+		r.attrDrafts.save(d.Id, e.Id(), v)
+		return nil
+	case written:
+		return r.ChangeTables(e.Service(), func() error {
+			if err := e.ResolveFk(&v); err != nil {
+				return err
+			}
+			return attr.Update(v)
+		})
+	}
+
+	return r.ChangeTables(e.Service(), func() error {
+		create := func() (*models.Attribute, error) { return models.NewAttribute(e, d.Id, v) }
+		if v.PkRow {
+			create = func() (*models.Attribute, error) { return e.EnablePk(d.Id, v) }
+		}
+		if err := e.ResolveFk(&v); err != nil {
+			return err
+		}
+		a, err := create()
+		if err != nil {
+			return err
+		}
+		r.CreateAttribute(a)
+		return nil
+	})
+}

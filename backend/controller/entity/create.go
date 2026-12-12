@@ -14,27 +14,17 @@ type Create struct {
 }
 
 func (c *Create) Handle(ctx context.Context, req request.EntityCreate) (*response.EntityCreate, error) {
-	service, err := c.rep.Service(req.ServiceId)
+	v := models.EntityValues{Name: req.Name, LinkTables: req.LinkTables}
+	errs, err := c.rep.PutEntity(req.ServiceId, req.Id, v, repository.Creation(req.Draft))
 	if err != nil {
 		return nil, err
 	}
 
-	err = c.rep.ChangeTables(service, func() error {
-		entity, err := models.NewEntity(service, req.Id, req.Name, req.LinkTables)
-		if err != nil {
-			return err
-		}
+	return &response.EntityCreate{Errors: fieldErrors(errs)}, nil
+}
 
-		c.rep.CreateEntity(entity)
-		for _, attr := range entity.MustAttributes() {
-			c.rep.CreateAttribute(attr)
-		}
-
-		return nil
+func fieldErrors(errs models.FieldErrors) []response.EntityFieldError {
+	return models.MapFieldErrors(errs, func(e models.FieldError) response.EntityFieldError {
+		return response.EntityFieldError{Name: e.Name, Message: e.Message}
 	})
-	if err != nil {
-		return nil, err
-	}
-
-	return &response.EntityCreate{}, nil
 }

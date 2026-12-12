@@ -3,7 +3,7 @@ import { tableTarget } from './goTo'
 import type { TreeNode } from '../tree'
 
 function node(kind: TreeNode['kind'], name: string, children: TreeNode[] = []): TreeNode {
-  return { key: `${kind}:${name}`, kind, id: name, name, path: [], menu: 'item', draft: false, missing: [], parent: null, children, data: null } as TreeNode
+  return { key: `${kind}:${name}`, kind, id: name, name, path: [], menu: 'item', draft: false, errors: [], parent: null, children, data: null } as TreeNode
 }
 
 describe('tableTarget: кнопка «Перейти к таблице» (TASK 1, №15)', () => {

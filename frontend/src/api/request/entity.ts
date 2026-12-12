@@ -5,6 +5,7 @@ export type EntityCreate = {
   id: Uuid
   name: string
   link_tables: string[]
+  draft: boolean
 }
 
 export type EntityUpdate = {
@@ -16,5 +17,10 @@ export type EntityUpdate = {
 
 export type EntityDelete = {
   id: Uuid
+}
+
+export type EntityFieldError = {
+  name: string
+  message: string
 }
 

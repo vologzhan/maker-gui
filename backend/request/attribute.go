@@ -27,6 +27,18 @@ type AttributeUpdate struct {
 	Unique     bool      `json:"unique"`
 }
 
+type AttributeName struct {
+	EntityId uuid.UUID `json:"entity_id"`
+	Id       uuid.UUID `json:"id"`
+	FkTable  string    `json:"fk_table"`
+}
+
 type AttributeDelete struct {
 	Id uuid.UUID `param:"id"`
+}
+
+// dto
+type AttributeFieldError struct {
+	Name    string `json:"name"`
+	Message string `json:"message"`
 }

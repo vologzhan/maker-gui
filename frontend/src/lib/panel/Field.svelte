@@ -8,6 +8,7 @@
   import TextInput from '../ui/TextInput.svelte'
   import Message from '../ui/Message.svelte'
   import { issueNode, liveErrors, newFieldId } from '../issues.svelte'
+  import { messageText } from '../ui/fieldErrors'
 
   type Value = string | boolean
 
@@ -18,8 +19,7 @@
     options = [],
     optionLabel = (option: string) => option,
     placeholder = '',
-    missing = false,
-    required = false,
+    message = '',
     warning = '',
     disabled = false,
     hideLabel = false,
@@ -32,8 +32,7 @@
     options?: string[]
     optionLabel?: (option: string) => string
     placeholder?: string
-    missing?: boolean
-    required?: boolean
+    message?: string
     warning?: string
     disabled?: boolean
     hideLabel?: boolean
@@ -54,8 +53,7 @@
     }
   })
 
-  const emptyRequired = $derived(required && (local as unknown) === '')
-  const needsValue = $derived(missing || emptyRequired)
+  const needsValue = $derived(message !== '')
 
   const issueKey = issueNode()
   const fieldId = newFieldId()
@@ -75,7 +73,7 @@
   async function commit(next: Value, event: 'blur' | 'change') {
     if (commitPolicy(kind) !== event) return
     local = next
-    const outcome = await autosave(saved, next, onsave, reportSaveError, required)
+    const outcome = await autosave(saved, next, onsave, reportSaveError)
     saved = outcome.saved
     error = outcome.error
   }
@@ -107,7 +105,7 @@
       }}
     />
   {/if}
-  {#if needsValue}<Message text={TEXT.notFilled} />{/if}
+  {#if needsValue}<Message text={messageText(message)} />{/if}
   {#if error}<Message text={error} />{/if}
   {#if warning}<Message warning text={warning} />{/if}
 </div>

@@ -15,9 +15,9 @@ func newServiceWithEndpoint(t *testing.T, a *api) string {
 	epId := uuid.New().String()
 	a.ok("POST", "/api/service", map[string]any{"id": sid, "name": "shop"})
 	a.ok("POST", "/api/controller/service/"+sid, map[string]any{"id": ctlId, "name": "item"})
-	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": epId, "name": "archive", "method": "POST", "path": "/archive"})
-	a.ok("POST", "/api/field/parent/"+epId, map[string]any{"id": uuid.New().String(), "part": "request", "name": "query", "type": "string"})
-	a.ok("POST", "/api/dto/controller/"+ctlId, map[string]any{"id": uuid.New().String(), "name": "tag"})
+	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"draft": true, "id": epId, "name": "archive", "method": "POST", "path": "/archive"})
+	a.ok("POST", "/api/field/parent/"+epId, map[string]any{"draft": true, "id": uuid.New().String(), "part": "request", "name": "query", "type": "string"})
+	a.ok("POST", "/api/dto/controller/"+ctlId, map[string]any{"draft": true, "id": uuid.New().String(), "name": "tag"})
 	a.ok("POST", "/api/entity/service/"+sid, map[string]any{"id": uuid.New().String(), "name": "product"})
 	return sid
 }

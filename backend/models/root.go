@@ -90,6 +90,14 @@ func NewRoot(set TemplateSet) *Root {
 // Fixed — набор с одним фиксированным сервисом (Only): его нельзя создать, удалить, переименовать.
 func (r *Root) Fixed() bool { return r.set.Only != "" }
 
+// CheckNotFixed — в фиксированном наборе сервис нельзя создать или изменить (403).
+func (r *Root) CheckNotFixed() error {
+	if r.Fixed() {
+		return forbidden("template set '%s' has a fixed service", r.Name())
+	}
+	return nil
+}
+
 // checkServiceNameFree — имя сервиса не занято другим сервисом набора (сравнение в kebab).
 func (r *Root) checkServiceNameFree(name string, self *Service) error {
 	services, err := r.Services()
@@ -99,7 +107,7 @@ func (r *Root) checkServiceNameFree(name string, self *Service) error {
 
 	for _, s := range services {
 		if s != self && strcase.ToKebab(s.Name()) == strcase.ToKebab(name) {
-			return conflict("service '%s' already exists", name)
+			return NameTaken("name", "service '%s' already exists", name)
 		}
 	}
 

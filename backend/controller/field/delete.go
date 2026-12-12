@@ -13,12 +13,11 @@ type Delete struct {
 }
 
 func (c *Delete) Handle(ctx context.Context, req request.FieldDelete) (*response.FieldDelete, error) {
-	if c.rep.DeleteDraft(req.Id) {
-		return &response.FieldDelete{}, nil
-	}
-
 	field, err := c.rep.Field(req.Id)
 	if err != nil {
+		if c.rep.DeleteDraft(req.Id) {
+			return &response.FieldDelete{}, nil
+		}
 		return nil, err
 	}
 
@@ -27,6 +26,7 @@ func (c *Delete) Handle(ctx context.Context, req request.FieldDelete) (*response
 	}
 
 	c.rep.DeleteField(field)
+	c.rep.DeleteDraft(req.Id)
 
 	if err := field.Controller().Service().Flush(); err != nil {
 		return nil, err

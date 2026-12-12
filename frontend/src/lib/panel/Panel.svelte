@@ -7,6 +7,7 @@
   import EndpointForm from './EndpointForm.svelte'
   import { backLink } from './backLink'
   import HomePanel from './HomePanel.svelte'
+  import Message from '../ui/Message.svelte'
 </script>
 
 <div class="panel">
@@ -17,6 +18,7 @@
       <button class="link back" onclick={() => treeStore.select(back.node)}>← {back.label}</button>
     </div>
     <div class="page">
+      {#each node.errors.filter((e) => e.name === '') as error}<Message text={error.message} />{/each}
       {#key node.key}
         {#if node.kind === 'service'}
           <ServicePanel {node} />

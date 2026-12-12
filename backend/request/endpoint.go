@@ -8,6 +8,7 @@ type EndpointCreate struct {
 	Name         string    `json:"name"`
 	Method       string    `json:"method"`
 	Path         string    `json:"path"`
+	Draft        bool      `json:"draft"`
 }
 
 type EndpointUpdate struct {
@@ -19,4 +20,10 @@ type EndpointUpdate struct {
 
 type EndpointDelete struct {
 	Id uuid.UUID `param:"id"`
+}
+
+// dto
+type EndpointFieldError struct {
+	Name    string `json:"name"`
+	Message string `json:"message"`
 }

@@ -20,6 +20,8 @@ export type TreeService = {
   migration: TreeMigration | null
   has_migrations: boolean
   has_docker: boolean
+  draft: boolean
+  errors: TreeFieldError[]
 }
 
 export type TreeEntity = {
@@ -28,6 +30,8 @@ export type TreeEntity = {
   attributes: TreeAttribute[]
   m2m: boolean
   relations: TreeRelation[]
+  draft: boolean
+  errors: TreeFieldError[]
 }
 
 export type TreeAttribute = {
@@ -40,14 +44,12 @@ export type TreeAttribute = {
   nullable: boolean
   primary_key: boolean
   draft: boolean
-  missing: string[]
   type: string
   length: number
-  error: string
-  default_name: boolean
   unique: boolean
   link: boolean
   pk_row: boolean
+  errors: TreeFieldError[]
 }
 
 export type TreeController = {
@@ -56,6 +58,8 @@ export type TreeController = {
   path: string
   endpoints: TreeEndpoint[]
   dtos: TreeDto[]
+  draft: boolean
+  errors: TreeFieldError[]
 }
 
 export type TreeEndpoint = {
@@ -65,16 +69,17 @@ export type TreeEndpoint = {
   path: string
   full_path: string
   draft: boolean
-  missing: string[]
   request: TreeField[]
   response: TreeField[]
+  errors: TreeFieldError[]
 }
 
 export type TreeDto = {
   id: Uuid
   name: string
   fields: TreeField[]
-  default_name: boolean
+  draft: boolean
+  errors: TreeFieldError[]
 }
 
 export type TreeField = {
@@ -85,9 +90,7 @@ export type TreeField = {
   optional: boolean
   source: string
   draft: boolean
-  missing: string[]
-  error: string
-  default_name: boolean
+  errors: TreeFieldError[]
 }
 
 export type TreeMigration = {
@@ -105,6 +108,11 @@ export type TreeRelation = {
   join_to: string
   placeholder: string
   warn: string
-  missing: string[]
+  errors: TreeFieldError[]
+}
+
+export type TreeFieldError = {
+  name: string
+  message: string
 }
 

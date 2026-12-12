@@ -2,11 +2,11 @@ package controller_test
 
 import (
 	"net/http"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func names(nodes []map[string]any, key string) []any {
@@ -39,7 +39,7 @@ func TestTreeNamesAreSnakeAfterReload(t *testing.T) {
 	assert.Equal(t, []any{"my_ctl"}, names(controllersOf(b, sid), "name"))
 }
 
-// Занятое имя таблицы — 409 при создании и переименовании; после отказа сервис работает.
+// Занятое имя таблицы — 400 при строгом создании, черновик при переименовании; после этого сервис работает.
 func TestEntityNameTaken(t *testing.T) {
 	dir := t.TempDir()
 	a := newAPI(t, dir)
@@ -51,16 +51,17 @@ func TestEntityNameTaken(t *testing.T) {
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": otherId, "name": "table_1"})
 
 	code, out := a.do("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "table"})
-	assert.Equal(t, http.StatusConflict, code, "%v", out)
-	code, out = a.do("PUT", "/api/entity/"+otherId, map[string]any{"name": "table"})
-	assert.Equal(t, http.StatusConflict, code, "%v", out)
+	assert.Equal(t, http.StatusBadRequest, code, "%v", out)
+	out = a.ok("PUT", "/api/entity/"+otherId, map[string]any{"name": "table"})
+	assert.Equal(t, []string{"name: table 'table' already exists"}, errorsOf(out), "переименование в занятое — черновик")
 
 	a.ok("PUT", "/api/entity/"+otherId, map[string]any{"name": "table_1"})
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "table_2"})
 	assert.Equal(t, []any{"table", "table_1", "table_2"}, names(entitiesOf(a, serviceId), "name"))
 }
 
-// Занятое имя колонки (среди колонок и черновиков таблицы) — 409.
+// Занятое имя колонки (среди колонок и черновиков таблицы) — ошибка поля, колонка остаётся
+// черновиком; свободное имя записывает её.
 func TestAttributeNameTaken(t *testing.T) {
 	dir := t.TempDir()
 	a := newAPI(t, dir)
@@ -70,25 +71,22 @@ func TestAttributeNameTaken(t *testing.T) {
 	entityId := uuid.New().String()
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "product"})
 	attrPath := "/api/attribute/entity/" + entityId
+	file := filepath.Join(dir, "shop/entity/product.go")
 
 	a.ok("POST", attrPath, map[string]any{"id": uuid.New().String(), "name_db": "aaa", "type": "text"})
-	code, _ := a.do("POST", attrPath, map[string]any{"id": uuid.New().String(), "name_db": "aaa", "type": "text"})
-	assert.Equal(t, http.StatusConflict, code, "колонка с таким именем есть")
+	before := readFile(t, file)
+	dupId := uuid.New().String()
+	out := a.ok("POST", attrPath, map[string]any{"id": dupId, "name_db": "aaa", "type": "text"})
+	assert.Equal(t, []string{"name_db: column 'aaa' already exists"}, errorsOf(out), "колонка с таким именем есть")
+	assert.Equal(t, before, readFile(t, file))
 
 	draftId := uuid.New().String()
 	a.ok("POST", attrPath, map[string]any{"id": draftId, "name_db": "bbb"})
-	code, _ = a.do("POST", attrPath, map[string]any{"id": uuid.New().String(), "name_db": "bbb", "type": "text"})
-	assert.Equal(t, http.StatusConflict, code, "черновик с таким именем есть")
-	code, _ = a.do("PUT", "/api/attribute/"+draftId, map[string]any{"name_db": "aaa", "type": "text"})
-	assert.Equal(t, http.StatusConflict, code, "черновик не становится колонкой с занятым именем")
+	out = a.ok("PUT", "/api/attribute/"+dupId, map[string]any{"name_db": "bbb", "type": "text"})
+	assert.Equal(t, []string{"name_db: column 'bbb' already exists"}, errorsOf(out), "черновик с таким именем есть")
 
-	a.ok("PUT", "/api/attribute/"+draftId, map[string]any{"name_db": "bbb", "type": "text"})
-	attrs := list(entitiesOf(a, serviceId)[0]["attributes"])
-	require.Len(t, attrs, 3)
-	code, _ = a.do("PUT", "/api/attribute/"+attrs[2]["id"].(string), map[string]any{"name_db": "aaa", "type": "text"})
-	assert.Equal(t, http.StatusConflict, code, "переименование в занятое имя")
-	a.ok("POST", attrPath, map[string]any{"id": uuid.New().String(), "name_db": "ccc"})
-	code, _ = a.do("PUT", "/api/attribute/"+attrs[2]["id"].(string), map[string]any{"name_db": "ccc", "type": "text"})
-	assert.Equal(t, http.StatusConflict, code, "переименование в имя черновика")
-	assert.Equal(t, []any{"id", "aaa", "bbb", "ccc"}, names(list(entitiesOf(a, serviceId)[0]["attributes"]), "name_db"))
+	out = a.ok("PUT", "/api/attribute/"+dupId, map[string]any{"name_db": "ccc", "type": "text"})
+	assert.Equal(t, []string{}, errorsOf(out))
+	assert.Contains(t, readFile(t, file), "Ccc")
+	assert.Equal(t, []any{"id", "aaa", "ccc", "bbb"}, names(list(entitiesOf(a, serviceId)[0]["attributes"]), "name_db"))
 }

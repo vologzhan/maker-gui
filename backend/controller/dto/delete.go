@@ -15,6 +15,9 @@ type Delete struct {
 func (c *Delete) Handle(ctx context.Context, req request.DtoDelete) (*response.DtoDelete, error) {
 	dto, err := c.rep.Dto(req.Id)
 	if err != nil {
+		if c.rep.DeleteDraft(req.Id) {
+			return &response.DtoDelete{}, nil
+		}
 		return nil, err
 	}
 
@@ -23,6 +26,7 @@ func (c *Delete) Handle(ctx context.Context, req request.DtoDelete) (*response.D
 	}
 
 	c.rep.DeleteDto(dto)
+	c.rep.DeleteDraft(req.Id)
 
 	if err := dto.Controller().Service().Flush(); err != nil {
 		return nil, err

@@ -15,6 +15,9 @@ type Delete struct {
 func (c *Delete) Handle(ctx context.Context, req request.EntityDelete) (*response.EntityDelete, error) {
 	entity, err := c.rep.Entity(req.Id)
 	if err != nil {
+		if c.rep.DeleteDraft(req.Id) {
+			return &response.EntityDelete{}, nil
+		}
 		return nil, err
 	}
 
@@ -24,6 +27,7 @@ func (c *Delete) Handle(ctx context.Context, req request.EntityDelete) (*respons
 		}
 
 		c.rep.DeleteEntity(entity)
+		c.rep.DeleteDraft(req.Id)
 
 		return nil
 	})

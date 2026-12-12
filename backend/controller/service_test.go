@@ -11,7 +11,7 @@ import (
 )
 
 // Переименование сервиса go меняет папку и вставки имени: module в go.mod и импорты.
-// Занятое имя — 409. Удаление — папка целиком.
+// Занятое имя — черновик (FAQ 2). Удаление — папка целиком.
 func TestRenameAndDeleteService(t *testing.T) {
 	dir := t.TempDir()
 	a := newAPI(t, dir)
@@ -24,13 +24,16 @@ func TestRenameAndDeleteService(t *testing.T) {
 	otherId := uuid.New().String()
 	a.ok("POST", "/api/service", map[string]any{"id": otherId, "name": "other"})
 
-	code, out := a.do("PUT", "/api/service/"+otherId, map[string]any{"name": "shop"})
-	assert.Equal(t, http.StatusConflict, code, "%v", out)
+	out := a.ok("PUT", "/api/service/"+otherId, map[string]any{"name": "shop"})
+	assert.Equal(t, []any{map[string]any{"name": "name", "message": "service 'shop' already exists"}}, out["errors"])
+	assert.DirExists(t, filepath.Join(dir, "other"))
 
+	// имя освободилось — черновик other записывается каскадом (FAQ 7)
 	a.ok("PUT", "/api/service/"+shopId, map[string]any{"name": "store"})
 
 	assert.DirExists(t, filepath.Join(dir, "store"))
-	assert.NoDirExists(t, filepath.Join(dir, "shop"))
+	assert.DirExists(t, filepath.Join(dir, "shop"))
+	assert.NoDirExists(t, filepath.Join(dir, "other"))
 	assert.Contains(t, readFile(t, filepath.Join(dir, "store/go.mod")), "module store\n")
 	assert.FileExists(t, filepath.Join(dir, "store/entity/product.go"))
 
@@ -41,7 +44,7 @@ func TestRenameAndDeleteService(t *testing.T) {
 	assert.NoDirExists(t, filepath.Join(dir, "store"))
 	svcs = services(a)
 	require.Len(t, svcs, 1)
-	assert.Equal(t, "other", svcs[0]["name"])
+	assert.Equal(t, "shop", svcs[0]["name"])
 }
 
 // Сервис набора maker (Only) нельзя создать, переименовать и удалить (FAQ 18).

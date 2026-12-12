@@ -37,21 +37,28 @@ func mapSlice[T, R any](items []T, f func(T) R) []R {
 }
 
 func newService(n *repository.ServiceNode) response.TreeService {
-	s := n.Service
 	return response.TreeService{
-		Id:             s.Id(),
-		Name:           n.Name,
-		Template:       n.Template,
-		HasEntities:    s.HasEntities(),
-		HasControllers: s.HasControllers(),
-		HasFields:      s.HasFields(),
-		HasMigrations:  s.HasMigrations(),
-		HasDocker:      models.HasCompose(s.Dir()),
+		Id:             n.Id,
+		Name:           n.Values.Name,
+		Template:       n.Values.Template,
+		HasEntities:    n.Caps.Entities,
+		HasControllers: n.Caps.Controllers,
+		HasFields:      n.Caps.Fields,
+		HasMigrations:  n.Caps.Migrations,
+		HasDocker:      n.HasDocker,
 		Fixed:          n.Fixed,
 		Entities:       mapSlice(n.Entities, newEntity),
 		Controllers:    mapSlice(n.Controllers, newController),
 		Migration:      newMigration(n.Migration),
+		Draft:          n.Draft,
+		Errors:         newErrors(n.Errors),
 	}
+}
+
+func newErrors(errs models.FieldErrors) []response.TreeFieldError {
+	return mapSlice(errs, func(e models.FieldError) response.TreeFieldError {
+		return response.TreeFieldError{Name: e.Name, Message: e.Message}
+	})
 }
 
 func newMigration(m *models.Migration) *response.TreeMigration {
@@ -64,11 +71,13 @@ func newMigration(m *models.Migration) *response.TreeMigration {
 
 func newEntity(n *repository.EntityNode) response.TreeEntity {
 	return response.TreeEntity{
-		Id:         n.Entity.Id(),
-		Name:       n.Entity.Name(),
-		M2m:        n.Entity.M2m(),
+		Id:         n.Id,
+		Name:       n.Values.Name,
+		M2m:        n.Values.M2m,
 		Attributes: mapSlice(n.Attributes, newAttribute),
 		Relations:  mapSlice(n.Relations, newRelation),
+		Draft:      n.Draft,
+		Errors:     newErrors(n.Errors),
 	}
 }
 
@@ -90,40 +99,40 @@ func newRelation(n *repository.RelationNode) response.TreeRelation {
 		JoinTo:      rel.JoinTo,
 		Placeholder: placeholder,
 		Warn:        warn,
-		Missing:     n.Missing,
+		Errors:      newErrors(n.Errors),
 	}
 }
 
 func newAttribute(n *repository.AttributeNode) response.TreeAttribute {
 	v := n.Values
 	return response.TreeAttribute{
-		Id:          n.Id,
-		NameDb:      v.NameDb,
-		Type:        v.Type.Name,
-		Length:      v.Type.Length,
-		Default:     v.Default,
-		FkTable:     v.FkTable,
-		FkColumn:    v.FkColumn,
-		FkType:      v.FkType,
-		Nullable:    v.Nullable,
-		PrimaryKey:  v.PrimaryKey,
-		Unique:      v.Unique,
-		Link:        v.Link,
-		PkRow:       v.PkRow,
-		Draft:       n.Draft,
-		Missing:     n.Missing,
-		Error:       n.Error,
-		DefaultName: n.DefaultName,
+		Id:         n.Id,
+		NameDb:     v.NameDb,
+		Type:       v.Type.Name,
+		Length:     v.Type.Length,
+		Default:    v.Default,
+		FkTable:    v.FkTable,
+		FkColumn:   v.FkColumn,
+		FkType:     v.FkType,
+		Nullable:   v.Nullable,
+		PrimaryKey: v.PrimaryKey,
+		Unique:     v.Unique,
+		Link:       v.Link,
+		PkRow:      v.PkRow,
+		Draft:      n.Draft,
+		Errors:     newErrors(n.Errors),
 	}
 }
 
 func newController(n *repository.ControllerNode) response.TreeController {
 	return response.TreeController{
-		Id:        n.Controller.Id(),
-		Name:      n.Controller.Name(),
-		Path:      n.Controller.Path(),
+		Id:        n.Id,
+		Name:      n.Values.Name,
+		Path:      n.Values.Path,
 		Endpoints: mapSlice(n.Endpoints, newEndpoint),
 		Dtos:      mapSlice(n.Dtos, newDto),
+		Draft:     n.Draft,
+		Errors:    newErrors(n.Errors),
 	}
 }
 
@@ -135,33 +144,32 @@ func newEndpoint(n *repository.EndpointNode) response.TreeEndpoint {
 		Path:     n.Values.Path,
 		FullPath: n.FullPath,
 		Draft:    n.Draft,
-		Missing:  n.Missing,
 		Request:  mapSlice(n.Request, newField),
 		Response: mapSlice(n.Response, newField),
+		Errors:   newErrors(n.Errors),
 	}
 }
 
 func newDto(n *repository.DtoNode) response.TreeDto {
 	return response.TreeDto{
-		Id:          n.Dto.Id(),
-		Name:        n.Dto.Name(),
-		DefaultName: n.DefaultName,
-		Fields:      mapSlice(n.Fields, newField),
+		Id:     n.Id,
+		Name:   n.Values.Name,
+		Fields: mapSlice(n.Fields, newField),
+		Draft:  n.Draft,
+		Errors: newErrors(n.Errors),
 	}
 }
 
 func newField(n *repository.FieldNode) response.TreeField {
 	v := n.Values
 	return response.TreeField{
-		Id:          n.Id,
-		Name:        v.Name,
-		Type:        v.Type.Name,
-		Array:       v.Type.Array,
-		Optional:    v.Type.Optional,
-		Source:      v.Source,
-		Draft:       n.Draft,
-		Missing:     n.Missing,
-		Error:       n.Error,
-		DefaultName: n.DefaultName,
+		Id:       n.Id,
+		Name:     v.Name,
+		Type:     v.Type.Name,
+		Array:    v.Type.Array,
+		Optional: v.Type.Optional,
+		Source:   v.Source,
+		Draft:    n.Draft,
+		Errors:   newErrors(n.Errors),
 	}
 }

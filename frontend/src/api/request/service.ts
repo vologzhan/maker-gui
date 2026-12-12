@@ -4,11 +4,13 @@ export type ServiceCreate = {
   id: Uuid
   name: string
   template: string
+  draft: boolean
 }
 
 export type ServiceUpdate = {
   id: Uuid
   name: string
+  template: string
 }
 
 export type ServiceDelete = {
@@ -38,5 +40,10 @@ export type ServiceContainer = {
   name: string
   status: string
   ports: string
+}
+
+export type ServiceFieldError = {
+  name: string
+  message: string
 }
 

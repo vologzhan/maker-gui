@@ -244,7 +244,7 @@ func resolveNames(rels []Relation, s RelSchema, names map[RelationKey]string) {
 		r := &rels[i]
 		r.AutoName = r.raw
 		if k := [2]string{r.Table, r.raw}; columns[k] || count[k] > 1 {
-			r.AutoName = takeNumbered(used, r.Table, r.raw, "")
+			r.AutoName = takeNumbered(used, r.Table, r.raw, "", firstNumber(r.Key))
 			r.Warn = cmp.Or(r.Warn, WarnCollision)
 		}
 	}
@@ -260,16 +260,25 @@ func resolveNames(rels []Relation, s RelSchema, names map[RelationKey]string) {
 	for i := range rels {
 		r := &rels[i]
 		if key, ok := manual[[2]string{r.Table, r.AutoName}]; ok && key != r.Key {
-			r.AutoName = takeNumbered(used, r.Table, r.raw, names[r.Key])
+			r.AutoName = takeNumbered(used, r.Table, r.raw, names[r.Key], firstNumber(r.Key))
 			r.Warn = cmp.Or(r.Warn, WarnCollision)
 		}
 		r.Name = cmp.Or(names[r.Key], r.AutoName)
 	}
 }
 
-// takeNumbered — первое свободное в таблице имя base1, base2…; own (имя самой связи) свободно.
-func takeNumbered(used map[[2]string]bool, table, base, own string) string {
-	for n := 1; ; n++ {
+// firstNumber — с какого номера нумеруется коллизия автоимени: обратная сторона FK — с 1
+// (Articles1, Articles2), остальные связи — с 2 (Author2, FAQ 23).
+func firstNumber(key RelationKey) int {
+	if key.Side == SideReverse {
+		return 1
+	}
+	return 2
+}
+
+// takeNumbered — первое свободное в таблице имя base<first>, base<first+1>…; own (имя самой связи) свободно.
+func takeNumbered(used map[[2]string]bool, table, base, own string, first int) string {
+	for n := first; ; n++ {
 		name := base + strconv.Itoa(n)
 		if k := [2]string{table, name}; !used[k] || name == own {
 			used[k] = true

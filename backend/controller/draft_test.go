@@ -36,18 +36,18 @@ func TestEndpointDraft(t *testing.T) {
 	a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "item"})
 
 	epId := uuid.New().String()
-	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": epId, "name": "archive", "path": "/archive"})
+	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"draft": true, "id": epId, "name": "archive", "path": "/archive"})
 	file := filepath.Join(dir, "shop/backend/controller/item/archive.go")
 
 	eps := list(controllerNode(a, ctlId)["endpoints"])
 	require.Len(t, eps, 1)
 	assert.Equal(t, epId, eps[0]["id"])
 	assert.Equal(t, true, eps[0]["draft"])
-	assert.Equal(t, []any{"method"}, eps[0]["missing"])
+	assert.Equal(t, []any{"method"}, errorNames(eps[0]))
 	assert.NoFileExists(t, file)
 
-	code, _ := a.do("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": uuid.New().String(), "name": "archive"})
-	assert.Equal(t, http.StatusConflict, code, "имя занято черновиком")
+	code, _ := a.do("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": uuid.New().String(), "name": "archive", "method": "GET"})
+	assert.Equal(t, http.StatusBadRequest, code, "имя занято черновиком: строгое создание отказывает")
 
 	a.ok("PUT", "/api/endpoint/"+epId, map[string]any{"name": "archive", "method": "POST", "path": "/archive"})
 	eps = list(controllerNode(a, ctlId)["endpoints"])
@@ -57,12 +57,14 @@ func TestEndpointDraft(t *testing.T) {
 	assert.Equal(t, "POST", eps[0]["method"])
 	assert.FileExists(t, file)
 
-	code, _ = a.do("PUT", "/api/endpoint/"+epId, map[string]any{"name": "archive", "method": "", "path": "/archive"})
-	assert.Equal(t, http.StatusBadRequest, code, "у настоящего endpoint метод не очистить")
+	out := a.ok("PUT", "/api/endpoint/"+epId, map[string]any{"name": "archive", "method": "", "path": "/archive"})
+	assert.Equal(t, []string{"method: required"}, errorsOf(out), "очищенный метод — черновик поверх endpoint")
+	assert.FileExists(t, file)
+	a.ok("PUT", "/api/endpoint/"+epId, map[string]any{"name": "archive", "method": "POST", "path": "/archive"})
 
 	// путь черновика, выведенный из имени, следует за именем (FAQ 15): фронт шлёт текущий путь
 	renamedId := uuid.New().String()
-	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": renamedId, "name": "copy", "path": "/copy"})
+	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"draft": true, "id": renamedId, "name": "copy", "path": "/copy"})
 	a.ok("PUT", "/api/endpoint/"+renamedId, map[string]any{"name": "clone", "path": "/copy"})
 	eps = list(controllerNode(a, ctlId)["endpoints"])
 	require.Len(t, eps, 2)
@@ -74,7 +76,7 @@ func TestEndpointDraft(t *testing.T) {
 
 	// черновик удаляется по id
 	draftId := uuid.New().String()
-	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": draftId, "name": "restore"})
+	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"draft": true, "id": draftId, "name": "restore"})
 	a.ok("DELETE", "/api/endpoint/"+draftId, nil)
 	assert.Len(t, list(controllerNode(a, ctlId)["endpoints"]), 1)
 }
@@ -89,12 +91,12 @@ func TestFieldUnderEndpointDraftApi(t *testing.T) {
 	ctlId := uuid.New().String()
 	a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "item"})
 	epId := uuid.New().String()
-	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"id": epId, "name": "get", "path": "/:id"})
+	a.ok("POST", "/api/endpoint/controller/"+ctlId, map[string]any{"draft": true, "id": epId, "name": "get", "path": "/:id"})
 
 	fieldId := uuid.New().String()
-	a.ok("POST", "/api/field/parent/"+epId, map[string]any{"id": fieldId, "part": "request", "name": "title", "type": "string", "source": "body"})
+	a.ok("POST", "/api/field/parent/"+epId, map[string]any{"draft": true, "id": fieldId, "part": "request", "name": "title", "type": "string", "source": "body"})
 	code, _ := a.do("POST", "/api/field/parent/"+epId, map[string]any{"id": uuid.New().String(), "part": "request", "name": "id", "type": "string", "source": "query"})
-	assert.Equal(t, http.StatusConflict, code, "имя занято параметром path")
+	assert.Equal(t, http.StatusBadRequest, code, "имя занято параметром path")
 
 	ep := list(controllerNode(a, ctlId)["endpoints"])[0]
 	request := list(ep["request"])
@@ -128,7 +130,7 @@ func TestAttributeDraftApi(t *testing.T) {
 	attrs := list(list(services(a)[0]["entities"])[0]["attributes"])
 	require.Len(t, attrs, 2)
 	assert.Equal(t, true, attrs[1]["draft"])
-	assert.Equal(t, []any{"type"}, attrs[1]["missing"])
+	assert.Equal(t, []any{"type"}, errorNames(attrs[1]))
 	modelFile := findFileWith(t, dir, "type Product struct")
 	assert.NotContains(t, readFile(t, modelFile), "Title")
 
@@ -168,7 +170,7 @@ func TestFkWithoutTableIsDraftOverWrittenColumn(t *testing.T) {
 	attr := attributeNamed(a, "review", "rating")
 	assert.Equal(t, "fk", attr["type"])
 	assert.Equal(t, true, attr["draft"])
-	assert.Equal(t, []any{"fk_table"}, attr["missing"])
+	assert.Equal(t, []any{"fk_table"}, errorNames(attr))
 
 	a.ok("PUT", "/api/attribute/"+attrId, map[string]any{"name_db": "rating", "type": "fk", "fk_table": "product"})
 	assert.Contains(t, readFile(t, file), "maker:type_db=integer,fk=product|id")

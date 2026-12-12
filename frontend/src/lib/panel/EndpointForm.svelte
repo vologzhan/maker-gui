@@ -1,11 +1,12 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { fieldMessage } from '../ui/fieldErrors'
   import { setIssueNode } from '../issues.svelte'
   import ListAdd from './ListAdd.svelte'
   import type { TreeEndpoint } from '../../api/response/tree'
   import { endpoint } from '../../api/controller/endpoint'
   import { saveForm } from '../actions'
-  import type { TreeNode } from '../tree'
+  import { type TreeNode } from '../tree'
   import Field from './Field.svelte'
   import FieldTable from './FieldTable.svelte'
   import PathPair from './PathPair.svelte'
@@ -37,8 +38,7 @@
   <Field
     label={FIELD.name}
     value={d.name}
-    required
-    missing={node.missing.includes('name')}
+    message={fieldMessage(node.errors, 'name')}
     oninput={path.input}
     onsave={(name) => saveForm(() => endpoint.update(endpointUpdate(d, { name: name as string })))}
   />
@@ -48,12 +48,12 @@
       kind="select"
       options={HTTP_METHODS}
       value={httpMethod(d.method)}
-      missing={node.missing.includes('method')}
+      message={fieldMessage(node.errors, 'method')}
       onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { method: v as string })))}
     />
     <div class="path-pair">
       <span class="title">{FIELD.path}</span>
-      <PathPair prefix={groupPath} value={path.target} onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v })))} />
+      <PathPair prefix={groupPath} value={path.target} message={fieldMessage(node.errors, 'path')} onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v })))} />
     </div>
   </ControlRow>
   {#if withFields}

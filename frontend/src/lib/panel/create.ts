@@ -1,4 +1,8 @@
 import { attribute } from '../../api/controller/attribute'
+import { controller } from '../../api/controller/controller'
+import { endpoint } from '../../api/controller/endpoint'
+import { entity } from '../../api/controller/entity'
+import { service } from '../../api/controller/service'
 import { dto } from '../../api/controller/dto'
 import { field } from '../../api/controller/field'
 import { saveOrReport } from '../actions'
@@ -21,5 +25,21 @@ export function addField(parentId: string, part: TablePart, method: string, dtoN
 }
 
 export function addDto(controllerId: string) {
-  return saveOrReport(() => dto.create({ controller_id: controllerId, id: crypto.randomUUID(), name: '' }))
+  return saveOrReport(() => dto.create({ controller_id: controllerId, id: crypto.randomUUID(), name: '', draft: true }))
+}
+
+export function addDraftService() {
+  return saveOrReport(() => service.create({ id: crypto.randomUUID(), name: '', template: treeStore.templates[0] ?? '', draft: true }))
+}
+
+export function addDraftController(serviceId: string) {
+  return saveOrReport(() => controller.create({ service_id: serviceId, id: crypto.randomUUID(), name: '', path: '', draft: true }))
+}
+
+export function addDraftEntity(serviceId: string) {
+  return saveOrReport(() => entity.create({ service_id: serviceId, id: crypto.randomUUID(), name: '', link_tables: [], draft: true }))
+}
+
+export function addDraftEndpoint(controllerId: string) {
+  return saveOrReport(() => endpoint.create({ controller_id: controllerId, id: crypto.randomUUID(), name: '', method: '', path: '', draft: true }))
 }

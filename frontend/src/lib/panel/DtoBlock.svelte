@@ -1,5 +1,6 @@
 <script lang="ts">
   import NameField from './NameField.svelte'
+  import { fieldMessage } from '../ui/fieldErrors'
   import ListAdd from './ListAdd.svelte'
   import type { TreeDto } from '../../api/response/tree'
   import { dto } from '../../api/controller/dto'
@@ -27,7 +28,7 @@
 <div class="dto">
   <div class="head">
     <ControlRow gap="large">
-      <NameField name={d.name} defaultName={d.default_name} onsave={(name) => saveForm(() => dto.update({ id: d.id, name }))} />
+      <NameField name={d.name} message={fieldMessage(d.errors, 'name')} onsave={(name) => saveForm(() => dto.update({ id: d.id, name }))} />
       <ControlSlot labeled>
         <RemoveConfirm label={removeLabel('dto')} dialog={dtoRemoveDialog(d.name, d.fields.length)} onremove={() => saveOrReport(() => dto.delete({ id: d.id }))} />
       </ControlSlot>

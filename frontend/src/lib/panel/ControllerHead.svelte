@@ -1,9 +1,10 @@
 <script lang="ts">
   import { FIELD } from '../dictionary'
+  import { fieldMessage } from '../ui/fieldErrors'
   import type { TreeController } from '../../api/response/tree'
   import { controller } from '../../api/controller/controller'
   import { saveForm } from '../actions'
-  import type { TreeNode } from '../tree'
+  import { type TreeNode } from '../tree'
   import Field from './Field.svelte'
   import { controllerUpdate } from './requests'
   import { CONTROLLER_PATH } from '../follow'
@@ -20,13 +21,12 @@
     hideLabel
     label={FIELD.name}
     value={d.name}
-    required
-    missing={node.missing.includes('name')}
+    message={fieldMessage(node.errors, 'name')}
     oninput={path.input}
     onsave={(name) => saveForm(() => controller.update(controllerUpdate(d, { name: name as string })))}
   />
 </span>
-<Field hideLabel label={FIELD.path} value={path.target} required onsave={(v) => saveForm(() => controller.update(controllerUpdate(d, { path: v as string })))} />
+<Field hideLabel label={FIELD.path} value={path.target} message={fieldMessage(node.errors, 'path')} onsave={(v) => saveForm(() => controller.update(controllerUpdate(d, { path: v as string })))} />
 
 <style>
   .name :global(input[type='text']) {

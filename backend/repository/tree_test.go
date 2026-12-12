@@ -55,42 +55,41 @@ func TestAttributeDraft(t *testing.T) {
 	mustTree(t, rep) // регистрирует модели
 
 	id := uuid.New()
-	attr, err := rep.PutAttribute(entity.Id(), id, models.AttributeValues{NameDb: "title"})
+	errs, err := rep.PutAttribute(entity.Id(), id, models.AttributeValues{NameDb: "title"}, PutDraft)
 	require.NoError(t, err)
-	assert.Nil(t, attr, "без type_db — черновик")
+	assert.Equal(t, models.FieldErrors{{Name: "type", Message: "required"}}, errs, "без type_db — черновик")
 
 	attrs := mustTree(t, rep).Services[0].Entities[0].Attributes
 	require.Len(t, attrs, 2, "колонка id создаётся с таблицей")
-	assert.Equal(t, &AttributeNode{Id: id, Values: models.AttributeValues{NameDb: "title"}, Draft: true, Missing: []string{"type"}}, attrs[1])
+	assert.Equal(t, &AttributeNode{Id: id, Values: models.AttributeValues{NameDb: "title"}, Draft: true, Errors: models.FieldErrors{{Name: "type", Message: "required"}}}, attrs[1])
 	assert.NotContains(t, readText(t, modelPath), "Title")
 
 	// изменение черновика без type_db: последние значения запомнены
-	attr, err = rep.PutAttribute(uuid.Nil, id, models.AttributeValues{NameDb: "title", Nullable: true})
+	_, err = rep.PutAttribute(uuid.Nil, id, models.AttributeValues{NameDb: "title", Nullable: true}, PutUpdate)
 	require.NoError(t, err)
-	assert.Nil(t, attr)
 	assert.Equal(t, models.AttributeValues{NameDb: "title", Nullable: true}, rep.AttributeDraft(id).Values)
 	assert.Equal(t, entity.Id(), rep.AttributeDraft(id).ParentId)
 
-	attr, err = rep.PutAttribute(uuid.Nil, id, models.AttributeValues{NameDb: "title", Type: typeconv.ColumnType{Name: "text"}})
+	errs, err = rep.PutAttribute(uuid.Nil, id, models.AttributeValues{NameDb: "title", Type: typeconv.ColumnType{Name: "text"}}, PutUpdate)
 	require.NoError(t, err)
-	require.NotNil(t, attr)
-	require.NoError(t, svc.Flush())
+	assert.Empty(t, errs)
 
 	assert.Contains(t, readText(t, modelPath), "Title")
 	attrs = mustTree(t, rep).Services[0].Entities[0].Attributes
 	require.Len(t, attrs, 2)
 	assert.Equal(t, id, attrs[1].Id, "тот же id")
 	assert.False(t, attrs[1].Draft)
-	assert.Empty(t, attrs[1].Missing)
+	assert.Empty(t, attrs[1].Errors)
 	assert.Equal(t, "text", attrs[1].Values.Type.Name)
 	assert.Nil(t, rep.AttributeDraft(id), "черновик снят")
 
-	// настоящая колонка меняется на месте, очистить type_db нельзя
-	_, err = rep.PutAttribute(uuid.Nil, id, models.AttributeValues{NameDb: "title"})
-	assertHTTPStatus(t, err, http.StatusBadRequest)
-	attr, err = rep.PutAttribute(uuid.Nil, id, models.AttributeValues{NameDb: "name", Type: typeconv.ColumnType{Name: "text"}})
+	// очищенный type_db у записанной колонки — черновик поверх неё, файл не меняется (FAQ 2)
+	errs, err = rep.PutAttribute(uuid.Nil, id, models.AttributeValues{NameDb: "title"}, PutUpdate)
 	require.NoError(t, err)
-	require.NoError(t, svc.Flush())
+	assert.Equal(t, models.FieldErrors{{Name: "type", Message: "required"}}, errs)
+	assert.Contains(t, readText(t, modelPath), "Title")
+	_, err = rep.PutAttribute(uuid.Nil, id, models.AttributeValues{NameDb: "name", Type: typeconv.ColumnType{Name: "text"}}, PutUpdate)
+	require.NoError(t, err)
 	assert.Contains(t, readText(t, modelPath), "Name ")
 	assert.NotContains(t, readText(t, modelPath), "Title")
 }
@@ -124,22 +123,23 @@ func makerShop(t *testing.T) (string, *Repository, *models.Service, *models.Cont
 }
 
 func TestEndpointAndFieldDrafts(t *testing.T) {
-	dir, rep, svc, ctl := makerShop(t)
+	dir, rep, _, ctl := makerShop(t)
 
 	epId := uuid.New()
-	e, err := rep.PutEndpoint(ctl.Id(), epId, models.EndpointValues{Name: "get", Path: "/:id"})
+	errs, err := rep.PutEndpoint(ctl.Id(), epId, models.EndpointValues{Name: "get", Path: "/:id"}, PutDraft)
 	require.NoError(t, err)
-	assert.Nil(t, e)
+	assert.Equal(t, []string{"method"}, errorNames(errs))
 
 	eps := mustTree(t, rep).Services[0].Controllers[0].Endpoints
 	require.Len(t, eps, 1)
-	assert.Equal(t, &EndpointNode{epId, models.EndpointValues{Name: "get", Path: "/:id"}, "/api/item/:id", true, []string{"method"}, []*FieldNode{}, []*FieldNode{}}, eps[0])
+	assert.Equal(t, &EndpointNode{Node[models.EndpointValues]{epId, models.EndpointValues{Name: "get", Path: "/:id"}, true, models.FieldErrors{{Name: "method", Message: "required"}}}, "/api/item/:id", []*FieldNode{}, []*FieldNode{}}, eps[0])
 
-	e, err = rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get", Method: "GET", Path: "/:id"})
+	errs, err = rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get", Method: "GET", Path: "/:id"}, PutUpdate)
 	require.NoError(t, err)
-	require.NotNil(t, e)
-	require.NoError(t, svc.Flush())
+	assert.Empty(t, errs)
 	assert.Nil(t, rep.EndpointDraft(epId))
+	e, err := rep.Endpoint(epId)
+	require.NoError(t, err)
 
 	// path-поле зарегистрировано
 	req, err := e.Request()
@@ -149,66 +149,56 @@ func TestEndpointAndFieldDrafts(t *testing.T) {
 	assert.Same(t, req[0], got)
 
 	fieldId := uuid.New()
-	f, err := rep.PutField(epId, fieldId, models.FieldValues{Part: models.PartRequest, Name: "title", Type: scalarType("string")})
+	errs, err = rep.PutField(epId, fieldId, models.FieldValues{Part: models.PartRequest, Name: "title", Type: scalarType("string")}, PutDraft)
 	require.NoError(t, err)
-	assert.Nil(t, f, "без source — черновик")
+	assert.Equal(t, []string{"source"}, errorNames(errs), "без source — черновик")
 	assert.Equal(t, models.PartRequest, rep.FieldDraft(fieldId).Values.Part)
-	dto, err := models.NewDto(ctl, uuid.New(), "tag")
-	require.NoError(t, err)
-	require.NoError(t, svc.Flush())
+
 	propId := uuid.New()
-	_, err = rep.PutField(uuid.Nil, propId, models.FieldValues{})
+	_, err = rep.PutField(uuid.Nil, propId, models.FieldValues{}, PutUpdate)
 	assertHTTPStatus(t, err, http.StatusNotFound)
 
-	mustTree(t, rep) // регистрирует DTO-тип
-	_, err = rep.PutField(dto.Id(), propId, models.FieldValues{Part: models.PartDto, Name: "label"})
-	require.NoError(t, err)
-	tree := mustTree(t, rep)
-	ctlNode := tree.Services[0].Controllers[0]
-	request := ctlNode.Endpoints[0].Request
-	require.Len(t, request, 2)
-	assert.Equal(t, "id", request[0].Values.Name)
-	assert.False(t, request[0].Draft)
-	assert.Equal(t, &FieldNode{fieldId, models.FieldValues{Part: models.PartRequest, Name: "title", Type: scalarType("string")}, true, []string{"source"}, "", false}, request[1])
-	require.Len(t, ctlNode.Dtos, 1)
-	assert.Equal(t, []string{"type"}, ctlNode.Dtos[0].Fields[0].Missing)
-
 	// изменение: часть берётся из черновика
-	f, err = rep.PutField(uuid.Nil, fieldId, models.FieldValues{Name: "title", Type: scalarType("string"), Source: "body"})
+	errs, err = rep.PutField(uuid.Nil, fieldId, models.FieldValues{Name: "title", Type: scalarType("string"), Source: "body"}, PutUpdate)
 	require.NoError(t, err)
-	require.NotNil(t, f)
-	require.NoError(t, svc.Flush())
-	assert.Regexp(t, "Title +string +`json:\"title\"`", readText(t, filepath.Join(dir, "shop/backend/request/item.go")))
+	assert.Empty(t, errs)
+	requestFile := filepath.Join(dir, "shop/backend/request/item.go")
+	assert.Regexp(t, "Title +string +`json:\"title\"`", readText(t, requestFile))
 
-	// у настоящего узла обязательное поле не очищается
-	_, err = rep.PutField(uuid.Nil, fieldId, models.FieldValues{Name: "title", Source: "body"})
-	assertHTTPStatus(t, err, http.StatusBadRequest)
-	_, err = rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get"})
-	assertHTTPStatus(t, err, http.StatusBadRequest)
+	// очищенное обязательное поле записанного узла — черновик поверх него, файл не меняется
+	errs, err = rep.PutField(uuid.Nil, fieldId, models.FieldValues{Name: "title", Source: "body"}, PutUpdate)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"type"}, errorNames(errs))
+	assert.Regexp(t, "Title +string", readText(t, requestFile))
 
 	// смена path: path-поле id удалено, item_id зарегистрировано
-	_, err = rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get", Method: "GET", Path: "/:item_id"})
+	_, err = rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get", Method: "GET", Path: "/:item_id"}, PutUpdate)
 	require.NoError(t, err)
 	_, err = rep.Field(req[0].Id())
 	assert.Error(t, err, "удалённое path-поле забыто")
 
-	assert.True(t, rep.DeleteDraft(propId))
-	assert.False(t, rep.DeleteDraft(propId))
+	assert.True(t, rep.DeleteDraft(fieldId))
+	assert.False(t, rep.DeleteDraft(fieldId))
 }
 
 func TestOrphanDraftsDropped(t *testing.T) {
 	_, rep, _, ctl := makerShop(t)
 
 	draftId := uuid.New()
-	_, err := rep.PutEndpoint(ctl.Id(), draftId, models.EndpointValues{Name: "get"})
+	_, err := rep.PutEndpoint(ctl.Id(), draftId, models.EndpointValues{Name: "get"}, PutDraft)
 	require.NoError(t, err)
 
 	require.NoError(t, rep.Reload())
-	assert.NotNil(t, rep.EndpointDraft(draftId), "Reload сам черновики не удаляет")
-
 	ctls := mustTree(t, rep).Services[0].Controllers
 	require.Len(t, ctls, 1)
-	assert.Empty(t, ctls[0].Endpoints, "у перечитанного контроллера новый id")
+	require.Len(t, ctls[0].Endpoints, 1, "черновик переезжает на новый id контроллера (FAQ 8)")
+	assert.Equal(t, draftId, ctls[0].Endpoints[0].Id)
+
+	written, err := rep.Controller(ctls[0].Id)
+	require.NoError(t, err)
+	require.NoError(t, written.Delete())
+	rep.DeleteController(written)
+	mustTree(t, rep)
 	assert.Nil(t, rep.EndpointDraft(draftId), "сирота отброшен")
 }
 
@@ -237,19 +227,18 @@ func TestTreeOrderAndTemplates(t *testing.T) {
 
 	var names []string
 	for _, s := range tree.Services {
-		names = append(names, s.Name+"/"+s.Template)
+		names = append(names, s.Values.Name+"/"+s.Values.Template)
 	}
 	assert.Equal(t, []string{"alpha-shop/go", "self/maker", "zoo/go"}, names)
 	assert.True(t, tree.Services[1].Fixed)
-	assert.Equal(t, "order", tree.Services[0].Entities[0].Entity.Name())
-	assert.Equal(t, "user", tree.Services[0].Entities[1].Entity.Name())
+	assert.Equal(t, "order", tree.Services[0].Entities[0].Values.Name)
+	assert.Equal(t, "user", tree.Services[0].Entities[1].Values.Name)
 }
 
 func TestFieldWithUnknownType(t *testing.T) {
-	dir, rep, svc, ctl := makerShop(t)
-	_, err := rep.PutEndpoint(ctl.Id(), uuid.New(), models.EndpointValues{Name: "list", Method: "GET"})
+	dir, rep, _, ctl := makerShop(t)
+	_, err := rep.PutEndpoint(ctl.Id(), uuid.New(), models.EndpointValues{Name: "list", Method: "GET"}, PutStrict)
 	require.NoError(t, err)
-	require.NoError(t, svc.Flush())
 
 	reqPath := filepath.Join(dir, "shop/backend/request/item.go")
 	require.NoError(t, os.WriteFile(reqPath, []byte("package request\n\ntype ItemList struct {\n\tItems []Other `json:\"items\"`\n}\n"), 0o644))
@@ -258,101 +247,103 @@ func TestFieldWithUnknownType(t *testing.T) {
 	fields := mustTree(t, rep).Services[0].Controllers[0].Endpoints[0].Request
 	require.Len(t, fields, 1)
 	assert.Equal(t, "items", fields[0].Values.Name)
-	assert.Equal(t, "field 'items': unknown type 'Other'", fields[0].Error)
+	assert.Equal(t, models.FieldErrors{{Name: "type", Message: "field 'items': unknown type 'Other'"}}, fields[0].Errors)
 }
 
 func scalarType(name string) typeconv.FieldType { return typeconv.FieldType{Name: name} }
 
-// Поле под черновиком endpoint — черновик, пока endpoint не станет настоящим (FAQ 8);
-// затем записывается вместе с ним.
+// Поле под черновиком endpoint — черновик, даже готовое (FAQ 7); проверки — те же, что у поля
+// записанного endpoint; запись endpoint каскадом пишет готовые поля.
 func TestFieldUnderEndpointDraft(t *testing.T) {
-	dir, rep, svc, ctl := makerShop(t)
+	dir, rep, _, ctl := makerShop(t)
 
 	epId := uuid.New()
-	_, err := rep.PutEndpoint(ctl.Id(), epId, models.EndpointValues{Name: "get", Path: "/:id"})
+	_, err := rep.PutEndpoint(ctl.Id(), epId, models.EndpointValues{Name: "get", Path: "/:id"}, PutDraft)
 	require.NoError(t, err)
 
 	fieldId := uuid.New()
 	title := models.FieldValues{Part: models.PartRequest, Name: "title", Type: scalarType("string"), Source: "body"}
-	f, err := rep.PutField(epId, fieldId, title)
+	errs, err := rep.PutField(epId, fieldId, title, PutDraft)
 	require.NoError(t, err)
-	assert.Nil(t, f, "под черновиком endpoint поле — черновик, даже готовое")
-	f, err = rep.PutField(epId, fieldId, title)
-	require.NoError(t, err, "повтор даёт то же состояние")
-	assert.Nil(t, f)
+	assert.Empty(t, errs)
+	assert.NotNil(t, rep.FieldDraft(fieldId), "под черновиком endpoint поле — черновик, даже готовое")
 
 	respId := uuid.New()
-	_, err = rep.PutField(epId, respId, models.FieldValues{Part: models.PartResponse, Name: "items"})
+	_, err = rep.PutField(epId, respId, models.FieldValues{Part: models.PartResponse, Name: "items"}, PutDraft)
 	require.NoError(t, err, "без типа — тоже черновик")
 
 	ep := mustTree(t, rep).Services[0].Controllers[0].Endpoints[0]
 	assert.True(t, ep.Draft)
-	assert.Equal(t, []*FieldNode{{fieldId, title, true, []string{}, "", false}}, ep.Request)
-	assert.Equal(t, []*FieldNode{{respId, models.FieldValues{Part: models.PartResponse, Name: "items"}, true, []string{"type"}, "", false}}, ep.Response)
-	assert.NotNil(t, rep.FieldDraft(fieldId), "черновик пережил сборку дерева")
+	assert.Equal(t, []*FieldNode{{fieldId, title, true, models.FieldErrors{}}}, ep.Request)
+	assert.Equal(t, []*FieldNode{{respId, models.FieldValues{Part: models.PartResponse, Name: "items"}, true, models.FieldErrors{{Name: "type", Message: "required"}}}}, ep.Response)
 
-	// проверки на входе — как у настоящего endpoint
-	_, err = rep.PutField(epId, uuid.New(), models.FieldValues{Part: models.PartRequest, Name: "id", Type: scalarType("string"), Source: "query"})
-	assertHTTPStatus(t, err, http.StatusConflict)
-	_, err = rep.PutField(epId, uuid.New(), models.FieldValues{Part: models.PartRequest, Name: "title", Source: "query"})
-	assertHTTPStatus(t, err, http.StatusConflict)
-	_, err = rep.PutField(epId, uuid.New(), models.FieldValues{Part: models.PartResponse, Name: "title"})
-	require.NoError(t, err, "имя занято только в своей части")
-	_, err = rep.PutField(epId, uuid.New(), models.FieldValues{Part: models.PartRequest, Name: "x", Source: "path"})
-	assertHTTPStatus(t, err, http.StatusBadRequest)
-	_, err = rep.PutField(epId, uuid.New(), models.FieldValues{Part: models.PartRequest, Name: "x", Source: "cookie"})
-	assertHTTPStatus(t, err, http.StatusBadRequest)
-	_, err = rep.PutField(epId, uuid.New(), models.FieldValues{Part: models.PartRequest, Name: "x", Type: scalarType("other")})
-	assertHTTPStatus(t, err, http.StatusBadRequest)
-	_, err = rep.PutField(epId, uuid.New(), models.FieldValues{Part: models.PartDto, Name: "x"})
-	assertHTTPStatus(t, err, http.StatusBadRequest)
-
-	e, err := rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get", Method: "GET", Path: "/:id"})
+	// проверки — ошибки полей; часть не того родителя — 400
+	for _, tc := range []struct {
+		v    models.FieldValues
+		name string
+	}{
+		{models.FieldValues{Part: models.PartRequest, Name: "id", Type: scalarType("string"), Source: "query"}, "name"},
+		{models.FieldValues{Part: models.PartRequest, Name: "title", Type: scalarType("string"), Source: "query"}, "name"},
+		{models.FieldValues{Part: models.PartRequest, Name: "x", Type: scalarType("string"), Source: "cookie"}, "source"},
+		{models.FieldValues{Part: models.PartRequest, Name: "x", Type: scalarType("other"), Source: "query"}, "type"},
+	} {
+		id := uuid.New()
+		errs, err := rep.PutField(epId, id, tc.v, PutDraft)
+		require.NoError(t, err)
+		assert.Contains(t, errorNames(errs), tc.name, "%v", tc.v)
+		rep.DeleteDraft(id)
+	}
+	otherId := uuid.New()
+	errs, err = rep.PutField(epId, otherId, models.FieldValues{Part: models.PartResponse, Name: "title", Type: scalarType("string")}, PutDraft)
 	require.NoError(t, err)
-	require.NotNil(t, e)
-	require.NoError(t, svc.Flush())
+	assert.Empty(t, errs, "имя занято только в своей части")
+	rep.DeleteDraft(otherId)
+	_, err = rep.PutField(epId, uuid.New(), models.FieldValues{Part: models.PartDto, Name: "x"}, PutDraft)
+	assertHTTPStatus(t, err, http.StatusBadRequest)
+
+	_, err = rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get", Method: "GET", Path: "/:id"}, PutUpdate)
+	require.NoError(t, err)
 
 	got, err := rep.Field(fieldId)
-	require.NoError(t, err, "готовое поле стало настоящим")
+	require.NoError(t, err, "готовое поле записано каскадом")
 	assert.Equal(t, "title", got.Name())
 	assert.Nil(t, rep.FieldDraft(fieldId))
 	assert.Regexp(t, "Title +string +`json:\"title\"`", readText(t, filepath.Join(dir, "shop/backend/request/item.go")))
 	assert.NotNil(t, rep.FieldDraft(respId), "неготовое осталось черновиком")
 
+	// повтор того же PutEndpoint ничего не меняет
+	_, err = rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get", Method: "GET", Path: "/:id"}, PutUpdate)
+	require.NoError(t, err)
 	ep = mustTree(t, rep).Services[0].Controllers[0].Endpoints[0]
 	assert.False(t, ep.Draft)
-	require.Len(t, ep.Request, 2)
 	assert.Equal(t, "id", ep.Request[0].Values.Name)
 	assert.Equal(t, fieldId, ep.Request[1].Id)
 	assert.False(t, ep.Request[1].Draft)
-
-	// повтор того же PutEndpoint ничего не меняет
-	_, err = rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get", Method: "GET", Path: "/:id"})
-	require.NoError(t, err)
-	assert.Len(t, mustTree(t, rep).Services[0].Controllers[0].Endpoints[0].Request, 2)
 }
 
-// Поле, конфликтующее с новым endpoint, остаётся черновиком (решение планировщика 2).
+// Поле, конфликтующее с путём нового endpoint, остаётся черновиком с ошибкой имени, endpoint
+// записывается (решение планировщика 2); исправленное имя записывает поле.
 func TestConflictingFieldStaysDraft(t *testing.T) {
-	_, rep, svc, ctl := makerShop(t)
+	_, rep, _, ctl := makerShop(t)
 
 	epId := uuid.New()
-	_, err := rep.PutEndpoint(ctl.Id(), epId, models.EndpointValues{Name: "get"})
+	_, err := rep.PutEndpoint(ctl.Id(), epId, models.EndpointValues{Name: "get"}, PutDraft)
 	require.NoError(t, err)
 	fieldId := uuid.New()
-	_, err = rep.PutField(epId, fieldId, models.FieldValues{Part: models.PartRequest, Name: "id", Type: scalarType("string"), Source: "query"})
+	_, err = rep.PutField(epId, fieldId, models.FieldValues{Part: models.PartRequest, Name: "id", Type: scalarType("string"), Source: "query"}, PutDraft)
 	require.NoError(t, err)
 
-	// path изменился так, что имя поля стало параметром
-	e, err := rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get", Method: "GET", Path: "/:id"})
-	require.NoError(t, err, "endpoint создаётся несмотря на поле")
-	require.NotNil(t, e)
-	require.NoError(t, svc.Flush())
+	errs, err := rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get", Method: "GET", Path: "/:id"}, PutUpdate)
+	require.NoError(t, err)
+	assert.Empty(t, errs, "endpoint записан несмотря на поле")
 	assert.NotNil(t, rep.FieldDraft(fieldId))
 
-	_, err = rep.PutField(uuid.Nil, fieldId, models.FieldValues{Name: "id", Type: scalarType("string"), Source: "query"})
-	assertHTTPStatus(t, err, http.StatusConflict)
-	f, err := rep.PutField(uuid.Nil, fieldId, models.FieldValues{Name: "query_id", Type: scalarType("string"), Source: "query"})
+	errs, err = rep.PutField(uuid.Nil, fieldId, models.FieldValues{Name: "id", Type: scalarType("string"), Source: "query"}, PutUpdate)
 	require.NoError(t, err)
-	assert.NotNil(t, f, "исправленное поле создаётся у настоящего endpoint")
+	assert.Equal(t, []string{"name"}, errorNames(errs))
+	errs, err = rep.PutField(uuid.Nil, fieldId, models.FieldValues{Name: "query_id", Type: scalarType("string"), Source: "query"}, PutUpdate)
+	require.NoError(t, err)
+	assert.Empty(t, errs)
+	_, err = rep.Field(fieldId)
+	assert.NoError(t, err, "исправленное поле записано у endpoint")
 }

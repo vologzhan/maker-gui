@@ -3,12 +3,12 @@ import type { TreeGet, TreeService } from '../api/response/tree'
 import { columnRemoveDialog, dtoRemoveDialog, fieldRemoveDialog, removeDialog } from './removeDialog'
 import { buildTree, flatten, type TreeNode } from './tree'
 
-const svc: TreeService = { has_migrations: false, has_docker: false, migration: null,
+const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
   id: 'svc', name: 'maker-gui', template: 'maker', has_entities: true, has_controllers: true,
   has_fields: true, fixed: false,
-  entities: [{ id: 'ent', name: 'user', attributes: [], m2m: false, relations: [] }],
-  controllers: [{ id: 'ctl', name: 'item', path: '/api/item', dtos: [],
-    endpoints: [{ id: 'ep', name: 'list', method: 'GET', path: '', full_path: '/api/item', draft: false, missing: [], request: [], response: [] }],
+  entities: [{ draft: false, errors: [], id: 'ent', name: 'user', attributes: [], m2m: false, relations: [] }],
+  controllers: [{ draft: false, errors: [], id: 'ctl', name: 'item', path: '/api/item', dtos: [],
+    endpoints: [{ id: 'ep', name: 'list', method: 'GET', path: '', full_path: '/api/item', draft: false, errors: [], request: [], response: [] }],
   }],
 }
 const data: TreeGet = { templates: [], field_types: [], column_types: [], services: [svc] }

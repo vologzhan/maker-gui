@@ -10,11 +10,11 @@ import {
   type RunAction,
 } from './actions'
 import { composeStore } from './compose.svelte'
-import { ENTITY, FIELD, TEXT, addProps } from './dictionary'
+import { ENTITY, FIELD, TEXT, addProps, type ItemKind } from './dictionary'
 import { applyMigration, migrationError, migrationOf } from './migration'
 import { migrationBusy } from './migrationErrors.svelte'
 import { hasColumn, timestampColumns } from './panel/columnRows'
-import { addColumn, addDto, addField, addTimestampColumn } from './panel/create'
+import { addColumn, addDraftController, addDraftEndpoint, addDraftEntity, addDraftService, addDto, addField, addTimestampColumn } from './panel/create'
 import { endpointDtoNames, hasFieldsOf } from './panel/fieldRows'
 import type { TablePart } from './panel/fieldRows'
 import { httpMethod } from './panel/requests'
@@ -28,6 +28,24 @@ function plain(text: string, page: TreeNode | null, run: () => unknown, disabled
 
 function add(props: { text: string; label: string }, page: TreeNode, run: () => unknown): RunAction {
   return { op: 'run', style: 'add', ...props, page, run }
+}
+
+function draftAdd(kind: ItemKind, run: () => unknown): RunAction {
+  return { op: 'run', style: 'add', ...addProps(kind), page: null, run }
+}
+
+export function serviceDraftAction(): RunAction {
+  return draftAdd('service', () => addDraftService())
+}
+
+export function sectionDraftCreates(node: TreeNode): RunAction[] {
+  if (node.kind === 'controllers') return [draftAdd('controller', () => addDraftController(node.id))]
+  if (node.kind === 'entities') return [draftAdd('entity', () => addDraftEntity(node.id))]
+  return []
+}
+
+export function endpointDraftAction(node: TreeNode): RunAction {
+  return draftAdd('endpoint', () => addDraftEndpoint(node.id))
 }
 
 export function reloadAction(): RunAction {
@@ -52,6 +70,10 @@ export function endpointCreate(node: TreeNode): CreateAction {
   return createItem('endpoint', node)
 }
 
+export function dtoCreateAction(node: TreeNode): CreateAction | null {
+  return hasFieldsOf(node) ? createItem('dto', node) : null
+}
+
 export function dtoAction(node: TreeNode): RunAction | null {
   return hasFieldsOf(node) ? add(addProps('dto'), node, () => addDto(node.id)) : null
 }
@@ -64,6 +86,12 @@ export function columnActions(node: TreeNode): RunAction[] {
       .filter((c) => !hasColumn(attributes, c.name))
       .map((c) => add(addProps('column', c.name), node, () => addTimestampColumn(node.id, c))),
   ]
+}
+
+export function fieldCreateAction(node: TreeNode, part: TablePart): CreateAction | null {
+  if (!hasFieldsOf(node)) return null
+  const d = node.data as TreeEndpoint
+  return { ...addProps('field'), op: 'create', request: { kind: 'field', anchor: node, part, method: httpMethod(d.method), dtoNames: endpointDtoNames(node) } }
 }
 
 export function fieldAction(node: TreeNode, part: TablePart): RunAction | null {
@@ -105,15 +133,15 @@ function groupsOf(node: TreeNode): MenuGroup[] {
       return serviceGroups(node)
     case 'controller':
       return [
-        { title: null, items: [endpointCreate(node), dtoAction(node)].filter((a) => a !== null) },
+        { title: null, items: [endpointCreate(node), dtoCreateAction(node)].filter((a) => a !== null) },
         { title: null, items: editItems(node) },
       ]
     case 'entity':
       return [{ title: null, items: editItems(node) }]
     case 'endpoint':
       return [
-        { title: FIELD.request, items: [fieldAction(node, 'request')].filter((a) => a !== null) },
-        { title: FIELD.response, items: [fieldAction(node, 'response')].filter((a) => a !== null) },
+        { title: FIELD.request, items: [fieldCreateAction(node, 'request')].filter((a) => a !== null) },
+        { title: FIELD.response, items: [fieldCreateAction(node, 'response')].filter((a) => a !== null) },
         { title: null, items: editItems(node) },
       ]
   }

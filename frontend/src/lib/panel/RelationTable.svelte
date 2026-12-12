@@ -1,5 +1,6 @@
 <script lang="ts">
   import { FIELD, TEXT, noneLabel } from '../dictionary'
+  import { fieldMessage } from '../ui/fieldErrors'
   import EditTable from './EditTable.svelte'
   import type { TreeRelation } from '../../api/response/tree'
   import { relation } from '../../api/controller/relation'
@@ -9,7 +10,7 @@
   import { relationUpdate } from './requests'
   import GoToField from '../ui/GoToField.svelte'
   import { tableTarget } from './goTo'
-  import type { TreeNode } from '../tree'
+  import { type TreeNode } from '../tree'
 
   let { relations, section = null }: { relations: TreeRelation[]; section?: TreeNode | null } = $props()
 
@@ -27,7 +28,7 @@
             label={FIELD.name}
             value={r.name}
             placeholder={r.placeholder}
-            missing={r.missing.includes('name')}
+            message={fieldMessage(r.errors, 'name')}
             warning={r.warn ? TEXT.changeMe : ''}
             onsave={(v) => save(r, v as string)}
           />

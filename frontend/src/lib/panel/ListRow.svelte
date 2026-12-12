@@ -6,10 +6,12 @@
 
   let {
     node,
+    name,
     cells,
     actions,
   }: {
     node: TreeNode
+    name?: Snippet
     cells?: Snippet
     actions?: Snippet
   } = $props()
@@ -27,7 +29,11 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <li class="list-row" onclick={onrowclick}>
-  <a class="link cell name" href={hashFromPath(node.path)} draggable="false">{node.name}</a>
+  {#if name}
+    <div class="cell name">{@render name()}</div>
+  {:else}
+    <a class="link cell name" href={hashFromPath(node.path)} draggable="false">{node.name}</a>
+  {/if}
   {@render cells?.()}
   <div class="cell actions" bind:this={actionsCell}>
     {@render actions?.()}

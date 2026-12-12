@@ -35,8 +35,7 @@ func (d *Dto) Fields() ([]*Field, error) {
 
 // Update переименовывает DTO-тип и поля, которые на него ссылаются.
 func (d *Dto) Update(name string) error {
-	name, err := OrDefaultName(name, DefaultDtoName, func(n string) error { return d.controller.checkDtoNameFree(n, d) })
-	if err != nil {
+	if err := d.controller.checkDtoNameFree(name, d); err != nil {
 		return err
 	}
 
@@ -81,15 +80,17 @@ func (d *Dto) Delete() error {
 	return nil
 }
 
+// HasDtos — в шаблоне контроллера есть DTO-типы.
+func (c *Controller) HasDtos() bool { return c.node.HasNamespace("dto") }
+
 func NewDto(c *Controller, id uuid.UUID, name string) (*Dto, error) {
-	if !c.node.HasNamespace("dto") {
+	if !c.HasDtos() {
 		return nil, badRequest("template of controller '%s' has no DTO types", c.Name())
 	}
 	if _, err := c.Dtos(); err != nil {
 		return nil, err
 	}
-	name, err := OrDefaultName(name, DefaultDtoName, func(n string) error { return c.checkDtoNameFree(n, nil) })
-	if err != nil {
+	if err := c.checkDtoNameFree(name, nil); err != nil {
 		return nil, err
 	}
 
@@ -113,7 +114,7 @@ func newDto(node *maker.Node, c *Controller, fields []*Field) *Dto {
 func (c *Controller) checkDtoNameFree(name string, self *Dto) error {
 	snake := strcase.ToSnake(name)
 	if typeconv.IsScalar(snake) {
-		return badRequest("name: '%s' is a scalar type name", snake)
+		return FieldErr("name", "'%s' is a scalar type name", snake)
 	}
 
 	endpoints, err := c.Endpoints()
@@ -122,7 +123,7 @@ func (c *Controller) checkDtoNameFree(name string, self *Dto) error {
 	}
 	for _, e := range endpoints {
 		if strcase.ToSnake(e.Name()) == snake {
-			return conflict("endpoint '%s' already exists in controller '%s'", snake, c.Name())
+			return NameTaken("name", "endpoint '%s' already exists in controller '%s'", snake, c.Name())
 		}
 	}
 
@@ -131,7 +132,7 @@ func (c *Controller) checkDtoNameFree(name string, self *Dto) error {
 		return err
 	}
 	if dto != nil && dto != self {
-		return conflict("DTO type '%s' already exists in controller '%s'", snake, c.Name())
+		return NameTaken("name", "DTO type '%s' already exists in controller '%s'", snake, c.Name())
 	}
 
 	return nil

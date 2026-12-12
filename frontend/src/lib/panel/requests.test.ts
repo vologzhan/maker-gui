@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeRelation } from '../../api/response/tree'
-import { attributeUpdate, controllerUpdate, endpointUpdate, entityUpdate, fieldUpdate, httpMethod, relationUpdate } from './requests'
+import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeRelation, TreeService } from '../../api/response/tree'
+import { attributeUpdate, controllerUpdate, endpointUpdate, entityUpdate, fieldUpdate, httpMethod, relationUpdate, serviceUpdate } from './requests'
 
-const column: TreeAttribute = { default_name: false,
-  id: 'col', name_db: 'title', type: 'text', length: 0, error: '', default: '', fk_table: '', fk_column: '', fk_type: '',
-  nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, missing: [],
+const column: TreeAttribute = { id: 'col', name_db: 'title', type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+  nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
 }
 
 describe('attributeUpdate', () => {
@@ -26,12 +25,10 @@ describe('attributeUpdate', () => {
     expect(attributeUpdate(fk, { nullable: true }).fk_table).toBe('user')
   })
 
-  it('смена fk с таблицей на другой тип сохраняет имя по цели (user_id), остальное — как раньше', () => {
-    const fk: TreeAttribute = { ...column, default_name: true, name_db: 'user_id', type: 'fk', fk_table: 'user', fk_column: 'id', fk_type: 'int' }
+  it('смена fk с таблицей на другой тип и смена FK-таблицы сохраняют имя колонки', () => {
+    const fk: TreeAttribute = { ...column, name_db: 'user_id', type: 'fk', fk_table: 'user', fk_column: 'id', fk_type: 'int' }
     expect(attributeUpdate(fk, { type: 'int' }).name_db).toBe('user_id')
-    expect(attributeUpdate(fk, { fk_table: 'tag' }).name_db).toBe('')
-    const draft: TreeAttribute = { ...column, default_name: true, name_db: 'new_column', type: 'fk' }
-    expect(attributeUpdate(draft, { type: 'int' }).name_db).toBe('')
+    expect(attributeUpdate(fk, { fk_table: 'tag' }).name_db).toBe('user_id')
   })
 
   it('смена типа PK очищает default: uuid → serial (иначе 400 «primary_key: default is not allowed»)', () => {
@@ -70,13 +67,13 @@ describe('attributeUpdate', () => {
 
 describe('entityUpdate', () => {
   it('переименование связки шлёт галочку m2m и пустую пару — связка и пара не меняются', () => {
-    const link: TreeEntity = { id: 'pt', name: 'post_tag', m2m: true, attributes: [], relations: [] }
+    const link: TreeEntity = { draft: false, errors: [], id: 'pt', name: 'post_tag', m2m: true, attributes: [], relations: [] }
     expect(entityUpdate(link, { name: 'tag_post' })).toEqual({ id: 'pt', name: 'tag_post', m2m: true, link_columns: [] })
     expect(entityUpdate({ ...link, m2m: false }, { name: 'x' })).toEqual({ id: 'pt', name: 'x', m2m: false, link_columns: [] })
   })
 })
 
-const controller: TreeController = { id: 'ctl', name: 'field', path: '/api/field', endpoints: [], dtos: [] }
+const controller: TreeController = { draft: false, errors: [], id: 'ctl', name: 'field', path: '/api/field', endpoints: [], dtos: [] }
 
 describe('controllerUpdate', () => {
   it('переименование шлёт текущий путь: следует ли он за именем, решает бэкенд (FAQ 15)', () => {
@@ -92,7 +89,7 @@ describe('controllerUpdate', () => {
 
 const endpoint: TreeEndpoint = { 
   id: 'ep', name: 'create', method: 'Post', path: '/create', full_path: '/api/field/create',
-  draft: false, missing: [], request: [], response: [],
+  draft: false, errors: [], request: [], response: [],
 }
 
 describe('endpointUpdate', () => {
@@ -105,7 +102,7 @@ describe('endpointUpdate', () => {
   })
 })
 
-const bodyField: TreeField = { default_name: false, id: 'f', name: 'title', type: 'string', array: false, optional: false, source: 'body', draft: false, missing: [], error: '' }
+const bodyField: TreeField = { id: 'f', name: 'title', type: 'string', array: false, optional: false, source: 'body', draft: false, errors: [] }
 
 describe('fieldUpdate', () => {
   it('меняет тип, остальное берётся из текущих данных', () => {
@@ -121,10 +118,10 @@ describe('helpers', () => {
   })
 })
 
-describe('узел с именем по умолчанию (FAQ 4, 6)', () => {
-  it('правка другого поля шлёт пустое имя: отметка не снимается', () => {
-    expect(attributeUpdate({ ...column, name_db: 'new_column', default_name: true }, { type: 'int' }).name_db).toBe('')
-    expect(fieldUpdate({ ...bodyField, name: 'new_field', default_name: true }, { type: 'int' }).name).toBe('')
+describe('имя узла в запросе правки (FAQ 9)', () => {
+  it('правка другого поля шлёт текущее имя колонки и поля', () => {
+    expect(attributeUpdate({ ...column, name_db: 'title' }, { type: 'int' }).name_db).toBe('title')
+    expect(fieldUpdate({ ...bodyField, name: 'title' }, { type: 'int' }).name).toBe('title')
   })
 
   it('контроллер и endpoint без отметки (№19): правка другого поля шлёт текущее имя', () => {
@@ -133,15 +130,27 @@ describe('узел с именем по умолчанию (FAQ 4, 6)', () => {
   })
 
   it('заданное имя уходит как есть', () => {
-    expect(attributeUpdate({ ...column, default_name: true }, { name_db: 'title' }).name_db).toBe('title')
-    expect(fieldUpdate({ ...bodyField, default_name: true }, { name: 'x' }).name).toBe('x')
+    expect(attributeUpdate(column, { name_db: 'title' }).name_db).toBe('title')
+    expect(fieldUpdate(bodyField, { name: 'x' }).name).toBe('x')
   })
 })
 
 describe('relationUpdate (FAQ 36, 45, 53)', () => {
   it('шлёт id связи и новое имя; пустое имя — автоимя на бэкенде', () => {
-    const rel: TreeRelation = { id: 'rel', name: 'Parent', kind: 'belongs-to', table: 'category', join_from: 'parent_id', join_to: 'id', placeholder: '', warn: '', missing: [] }
+    const rel: TreeRelation = { id: 'rel', name: 'Parent', kind: 'belongs-to', table: 'category', join_from: 'parent_id', join_to: 'id', placeholder: '', warn: '', errors: [] }
     expect(relationUpdate(rel, 'Up')).toEqual({ id: 'rel', name: 'Up' })
     expect(relationUpdate(rel, '')).toEqual({ id: 'rel', name: '' })
+  })
+})
+
+describe('serviceUpdate', () => {
+  it('переименование сохраняет набор: запрос несёт текущий template', () => {
+    const d = { id: 'svc', name: 'shop', template: 'go' } as TreeService
+    expect(serviceUpdate(d, { name: 'store' })).toEqual({ id: 'svc', name: 'store', template: 'go' })
+  })
+
+  it('смена набора черновика сохраняет имя', () => {
+    const d = { id: 'svc', name: '', template: 'go' } as TreeService
+    expect(serviceUpdate(d, { template: 'maker' })).toEqual({ id: 'svc', name: '', template: 'maker' })
   })
 })

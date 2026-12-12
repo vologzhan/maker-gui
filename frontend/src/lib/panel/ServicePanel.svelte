@@ -1,11 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { fieldMessage } from '../ui/fieldErrors'
   import { setIssueNode } from '../issues.svelte'
   import { FIELD } from '../dictionary'
   import Field from './Field.svelte'
   import type { TreeService } from '../../api/response/tree'
   import { service } from '../../api/controller/service'
   import { saveForm } from '../actions'
+  import { serviceUpdate } from './requests'
   import type { TreeNode } from '../tree'
   import ComposeBlock from './ComposeBlock.svelte'
   import ListRow from './ListRow.svelte'
@@ -29,9 +31,9 @@
   <Field
     label={FIELD.name}
     value={data.name}
-    required
     disabled={fixed}
-    onsave={(name) => saveForm(() => service.update({ id: node.id, name: name as string }))}
+    message={fieldMessage(node.errors, 'name')}
+    onsave={(name) => saveForm(() => service.update(serviceUpdate(data, { name: name as string })))}
   />
   <RowGrid columns={3}>
     {#each sections as section (section.key)}

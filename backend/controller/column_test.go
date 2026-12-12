@@ -73,8 +73,7 @@ func TestColumnLengthAndUnknownType(t *testing.T) {
 	entityId := uuid.New().String()
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "product"})
 
-	code, _ := a.do("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "count", "type": "int", "length": 10})
-	assert.Equal(t, http.StatusBadRequest, code, "длина только у string")
+	assert.NotEmpty(t, errorsOf(a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "count", "type": "int", "length": 10})), "длина только у string")
 
 	titleId := uuid.New().String()
 	a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": titleId, "name_db": "title", "type": "string", "length": 64})
@@ -86,13 +85,22 @@ func TestColumnLengthAndUnknownType(t *testing.T) {
 
 	src := strings.Replace(readFile(t, file), "maker:type_db=varchar(64)", "maker:type_db=bigint", 1)
 	require.NoError(t, os.WriteFile(file, []byte(src), 0o644))
-	// правка на диске: первый запрос получает 409 и перечитывает файлы
-	code, _ = a.do("PUT", "/api/attribute/"+titleId, map[string]any{"name_db": "title", "type": "string", "length": 64})
-	assert.Equal(t, http.StatusConflict, code)
-
+	// правка на диске: запись падает с ошибкой без поля, файлы перечитаны, значения — в черновике
+	out := a.ok("PUT", "/api/attribute/"+titleId, map[string]any{"name_db": "title", "type": "string", "length": 64})
+	require.Len(t, list(out["errors"]), 1)
+	assert.Equal(t, "", list(out["errors"])[0]["name"])
+	assert.Contains(t, readFile(t, file), "maker:type_db=bigint")
 	title := attributeNamed(a, "product", "title")
-	assert.Equal(t, "unknown type 'bigint'", title["error"])
-	assert.Equal(t, "", title["type"])
+	assert.Equal(t, true, title["draft"])
+	assert.Equal(t, "string", title["type"])
+
+	// без черновика неразобранный тип из файла — ошибка поля type (Р4)
+	src = strings.Replace(readFile(t, file), "maker:type_db=varchar(255)", "maker:type_db=bigint", 1)
+	require.NoError(t, os.WriteFile(file, []byte(src), 0o644))
+	a.ok("POST", "/api/service/reload", nil)
+	note := attributeNamed(a, "product", "note")
+	assert.Equal(t, []any{map[string]any{"name": "type", "message": "unknown type 'bigint'"}}, note["errors"])
+	assert.Equal(t, "", note["type"])
 }
 
 // Unique пишется в комментарий maker (`,unique`) между default и fk, Nullable — только
@@ -166,14 +174,12 @@ func TestForeignKeyDerivedFromTargetPrimaryKey(t *testing.T) {
 	assert.Contains(t, readFile(t, file), "maker:type_db=uuid,fk=user|uuid")
 	assert.Equal(t, "uuid", attributeNamed(a, "review", "user_id")["fk_type"])
 
-	code, _ := a.do("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "x", "type": "fk", "fk_table": "missing"})
-	assert.Equal(t, http.StatusBadRequest, code, "цель — не таблица сервиса")
-	code, _ = a.do("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "y", "type": "int", "fk_table": "product"})
-	assert.Equal(t, http.StatusBadRequest, code, "fk_table только у типа fk")
+	assert.NotEmpty(t, errorsOf(a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "x", "type": "fk", "fk_table": "missing"})), "цель — не таблица сервиса")
+	assert.NotEmpty(t, errorsOf(a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "y", "type": "int", "fk_table": "product"})), "fk_table только у типа fk")
 }
 
-// Строка PK (FAQ 2, 8): удалить нельзя (409), тип только int/uuid, NULL и Default не задаются (400),
-// флаг PK у обычной колонки не ставится и не снимается (400).
+// Строка PK (FAQ 2, 8): удалить нельзя (409), тип только int/uuid, NULL и Default не задаются,
+// флаг PK у обычной колонки не ставится и не снимается — ошибки полей, значения в черновике.
 func TestPrimaryKeyRow(t *testing.T) {
 	dir := t.TempDir()
 	a := newAPI(t, dir)
@@ -190,21 +196,19 @@ func TestPrimaryKeyRow(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, code, "PK нельзя удалить")
 	assert.Equal(t, before, readFile(t, file))
 
-	code, _ = a.do("PUT", "/api/attribute/"+idAttr, map[string]any{"name_db": "id", "type": "string", "primary_key": true})
-	assert.Equal(t, http.StatusBadRequest, code, "тип PK — int или uuid")
-	code, _ = a.do("PUT", "/api/attribute/"+idAttr, map[string]any{"name_db": "id", "type": "int", "primary_key": true, "nullable": true})
-	assert.Equal(t, http.StatusBadRequest, code, "у PK нет NULL")
-	code, _ = a.do("PUT", "/api/attribute/"+idAttr, map[string]any{"name_db": "id", "type": "int", "primary_key": true, "default": "5"})
-	assert.Equal(t, http.StatusBadRequest, code, "у PK нет Default")
+	assert.NotEmpty(t, errorsOf(a.ok("PUT", "/api/attribute/"+idAttr, map[string]any{"name_db": "id", "type": "string", "primary_key": true})), "тип PK — int или uuid")
+	assert.NotEmpty(t, errorsOf(a.ok("PUT", "/api/attribute/"+idAttr, map[string]any{"name_db": "id", "type": "int", "primary_key": true, "nullable": true})), "у PK нет NULL")
+	assert.NotEmpty(t, errorsOf(a.ok("PUT", "/api/attribute/"+idAttr, map[string]any{"name_db": "id", "type": "int", "primary_key": true, "default": "5"})), "у PK нет Default")
 	assert.Equal(t, before, readFile(t, file))
 
 	titleId := uuid.New().String()
 	a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": titleId, "name_db": "title", "type": "string"})
-	code, _ = a.do("PUT", "/api/attribute/"+titleId, map[string]any{"name_db": "title", "type": "string", "primary_key": true})
-	assert.Equal(t, http.StatusBadRequest, code, "флаг PK у обычной колонки не ставится")
-	code, _ = a.do("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "code", "type": "int", "primary_key": true})
-	assert.Equal(t, http.StatusBadRequest, code, "новая колонка не PK")
-	assert.False(t, attributeNamed(a, "product", "title")["primary_key"].(bool))
+	assert.NotEmpty(t, errorsOf(a.ok("PUT", "/api/attribute/"+titleId, map[string]any{"name_db": "title", "type": "string", "primary_key": true})), "флаг PK у обычной колонки не ставится")
+	assert.NotEmpty(t, errorsOf(a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "code", "type": "int", "primary_key": true})), "новая колонка не PK")
+	title := attributeNamed(a, "product", "title")
+	assert.Equal(t, true, title["draft"], "флаг — только в черновике")
+	assert.Contains(t, errorNames(title), "primary_key")
+	assert.NotContains(t, readFile(t, file), `bun:"title,pk"`)
 }
 
 // entityIdNamed — id таблицы по имени из GET /api/tree.
@@ -252,24 +256,21 @@ func TestForeignKeyFollowsTarget(t *testing.T) {
 
 	userPk := attributeNamed(a, "user", "id")["id"].(string)
 	a.ok("PUT", "/api/attribute/"+userPk, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
-	// PK получил имя по типу (uuid), колонка, названная по цели, — вслед за ним (user_uuid)
+	// PK получил имя по типу (uuid); имя FK-колонки сервер не меняет (FAQ 10)
 	assert.Contains(t, readFile(t, post), "maker:type_db=uuid,fk=user|uuid")
 	assert.Contains(t, readFile(t, post), "uuid.UUID")
-	assert.Equal(t, "uuid", attributeNamed(a, "post", "user_uuid")["fk_type"])
+	assert.Equal(t, "uuid", attributeNamed(a, "post", "user_id")["fk_type"])
 	up := currentMigrationUp(a)
 	assert.Contains(t, up, "ALTER TABLE post DROP CONSTRAINT post_user_id_fkey")
-	assert.Contains(t, up, "ALTER TABLE post DROP COLUMN user_id")
-	assert.Contains(t, up, "ALTER TABLE post ADD COLUMN user_uuid uuid")
-	assert.Contains(t, up, `ALTER TABLE post ADD CONSTRAINT post_user_uuid_fkey FOREIGN KEY (user_uuid) REFERENCES "user" (uuid)`)
+	assert.Contains(t, up, `ALTER TABLE post ADD CONSTRAINT post_user_id_fkey FOREIGN KEY (user_id) REFERENCES "user" (uuid)`)
 
 	a.ok("PUT", "/api/entity/"+entityIdNamed(a, "user"), map[string]any{"name": "account"})
 	a.ok("PUT", "/api/attribute/"+userPk, map[string]any{"name_db": "uid", "type": "uuid", "primary_key": true, "default": "gen_random_uuid()"})
 	assert.Contains(t, readFile(t, post), "maker:type_db=uuid,fk=account|uid")
-	attr := attributeNamed(a, "post", "account_uid")
+	attr := attributeNamed(a, "post", "user_id")
 	assert.Equal(t, "account", attr["fk_table"])
 	assert.Equal(t, "uid", attr["fk_column"])
-	// колонка названа по цели — переименована вслед за таблицей и PK (account_uid)
-	assert.Contains(t, currentMigrationUp(a), "ALTER TABLE post ADD CONSTRAINT post_account_uid_fkey FOREIGN KEY (account_uid) REFERENCES account (uid)")
+	assert.Contains(t, currentMigrationUp(a), "ALTER TABLE post ADD CONSTRAINT post_user_id_fkey FOREIGN KEY (user_id) REFERENCES account (uid)")
 
 	// самоссылка — та же логика
 	categoryPk := attributeNamed(a, "category", "id")["id"].(string)
@@ -278,8 +279,8 @@ func TestForeignKeyFollowsTarget(t *testing.T) {
 	assert.Contains(t, currentMigrationUp(a), "ALTER TABLE category ADD CONSTRAINT category_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES category (uuid)")
 
 	// новая цель в самой правке — по имени, а не по снимку
-	userId := attributeNamed(a, "post", "account_uid")["id"].(string)
-	a.ok("PUT", "/api/attribute/"+userId, map[string]any{"name_db": "account_uid", "type": "fk", "fk_table": "category"})
+	userId := attributeNamed(a, "post", "user_id")["id"].(string)
+	a.ok("PUT", "/api/attribute/"+userId, map[string]any{"name_db": "user_id", "type": "fk", "fk_table": "category"})
 	assert.Contains(t, readFile(t, post), "maker:type_db=uuid,fk=category|uuid")
 }
 
@@ -393,8 +394,7 @@ func TestM2mTable(t *testing.T) {
 		a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": name})
 	}
 	for _, tables := range [][]string{{"post"}, {"post", "tag", "user"}, {"post", "nope"}} {
-		code, _ := a.do("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "bad", "link_tables": tables})
-		assert.Equal(t, http.StatusBadRequest, code, tables)
+		assert.NotEmpty(t, strictErrors(a, "POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "bad", "link_tables": tables}), tables)
 	}
 	linkId := uuid.New().String()
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": linkId, "name": "post_tag", "link_tables": []string{"post", "tag"}})
@@ -426,8 +426,7 @@ func TestM2mTable(t *testing.T) {
 
 	code, _ := a.do("DELETE", "/api/attribute/"+links[0], nil)
 	assert.Equal(t, http.StatusConflict, code, "связующую не удалить")
-	code, _ = a.do("PUT", "/api/attribute/"+links[0], map[string]any{"name_db": "post_id", "type": "int"})
-	assert.Equal(t, http.StatusBadRequest, code, "тип связующей — только fk")
+	assert.NotEmpty(t, errorsOf(a.ok("PUT", "/api/attribute/"+links[0], map[string]any{"name_db": "post_id", "type": "int"})), "тип связующей — только fk")
 
 	// обычная FK после связующих — не связующая, и после перечитывания тоже
 	ownerId := uuid.New().String()
@@ -447,8 +446,7 @@ func TestM2mTable(t *testing.T) {
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "user_user", "link_tables": []string{"user", "user"}})
 	assert.Equal(t, true, attributeNamed(a, "user_user", "user_id")["link"])
 	assert.Equal(t, true, attributeNamed(a, "user_user", "user_id_2")["link"])
-	code, _ = a.do("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "post_tag", "link_tables": []string{"post", "tag"}})
-	assert.Equal(t, http.StatusConflict, code, "занятое имя таблицы")
+	assert.NotEmpty(t, strictErrors(a, "POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "post_tag", "link_tables": []string{"post", "tag"}}), "занятое имя таблицы")
 }
 
 // replaceInFile заменяет old на new в файле; old должен быть в файле.
@@ -533,26 +531,25 @@ func TestM2mPrimaryKeyToggle(t *testing.T) {
 	assert.Equal(t, true, attributeNamed(a, "post_tag", "post_id")["primary_key"])
 	assert.Equal(t, false, attributeNamed(a, "post_tag", "post_id")["pk_row"])
 
-	code, _ := a.do("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "nullable": true})
-	assert.Equal(t, http.StatusBadRequest, code, "у выключенной строки PK нет NULL")
-	code, _ = a.do("DELETE", "/api/attribute/"+pkId, nil)
+	assert.NotEmpty(t, errorsOf(a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "nullable": true})), "у выключенной строки PK нет NULL")
+	code, _ := a.do("DELETE", "/api/attribute/"+pkId, nil)
 	assert.Equal(t, http.StatusConflict, code, "строку PK не удалить")
 	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "key", "type": "uuid"})
 	assert.Equal(t, "uuid", attributeNamed(a, "post_tag", "key")["type"])
 	assert.Equal(t, src, readFile(t, file), "черновик строки PK файл не меняет")
 
 	xId := entityIdNamed(a, "x")
-	code, _ = a.do("POST", "/api/attribute/entity/"+xId, map[string]any{"id": uuid.New().String(), "name_db": "", "type": "fk", "fk_table": "post_tag"})
-	assert.Equal(t, http.StatusConflict, code, "цель без одиночного PK")
+	out := a.ok("POST", "/api/attribute/entity/"+xId, map[string]any{"id": uuid.New().String(), "name_db": "post_tag_id", "type": "fk", "fk_table": "post_tag"})
+	assert.Equal(t, []string{"fk_table: table 'post_tag' has no single primary key"}, errorsOf(out), "цель без одиночного PK")
 
-	// перечитывание: строка PK — виртуальная id/int, выключенная, с тем же id между GET
+	// перечитывание: черновик строки PK сохраняется (FAQ 8) — key/uuid, выключенная, с тем же id
 	a.ok("POST", "/api/service/reload", nil)
 	attrs = list(entityNamed(a, "post_tag")["attributes"])
-	assert.Equal(t, "id", attrs[0]["name_db"])
-	assert.Equal(t, "int", attrs[0]["type"])
+	assert.Equal(t, "key", attrs[0]["name_db"])
+	assert.Equal(t, "uuid", attrs[0]["type"])
 	assert.Equal(t, true, attrs[0]["pk_row"])
 	assert.Equal(t, false, attrs[0]["primary_key"])
-	pkId = attrs[0]["id"].(string)
+	assert.Equal(t, pkId, attrs[0]["id"])
 	assert.Equal(t, pkId, list(entityNamed(a, "post_tag")["attributes"])[0]["id"])
 
 	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
@@ -564,12 +561,13 @@ func TestM2mPrimaryKeyToggle(t *testing.T) {
 	assert.Equal(t, true, attrs[0]["primary_key"])
 	assert.Equal(t, false, attrs[0]["draft"])
 
-	// выключение PK связки, на которую ссылаются, — 409 со списком
-	a.ok("POST", "/api/attribute/entity/"+entityIdNamed(a, "x"), map[string]any{"id": uuid.New().String(), "name_db": "", "type": "fk", "fk_table": "post_tag"})
+	// выключение PK связки, на которую ссылаются, — ошибка поля primary_key со списком, файл не меняется
+	a.ok("POST", "/api/attribute/entity/"+entityIdNamed(a, "x"), map[string]any{"id": uuid.New().String(), "name_db": "post_tag_id", "type": "fk", "fk_table": "post_tag"})
 	src = readFile(t, file) // обратная связь Xes в связке
-	code, body := a.do("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "uuid", "primary_key": false})
-	assert.Equal(t, http.StatusConflict, code)
-	assert.Contains(t, body["message"], "x.post_tag_id")
+	errs := errorsOf(a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "uuid", "primary_key": false}))
+	require.Len(t, errs, 1)
+	assert.Contains(t, errs[0], "primary_key: ")
+	assert.Contains(t, errs[0], "x.post_tag_id")
 	assert.Equal(t, src, readFile(t, file))
 }
 
@@ -618,11 +616,10 @@ func TestRelationsWrittenToModels(t *testing.T) {
 	assert.Equal(t, "id", numbered["join_from"])
 	assert.Equal(t, "author_id", numbered["join_to"])
 	assert.Equal(t, "numbered", numbered["warn"])
-	assert.Equal(t, []any{}, numbered["missing"])
+	assert.Equal(t, []any{}, numbered["errors"])
 	assert.Contains(t, readFile(t, post), "\tEditor *User `bun:\"rel:belongs-to,join:editor_id=id\"`")
 
-	code, _ := a.do("POST", "/api/attribute/entity/"+articleId, map[string]any{"id": uuid.New().String(), "name_db": "writer", "type": "string"})
-	assert.Equal(t, http.StatusConflict, code, "Go-имя колонки занято ручным именем связи")
+	assert.NotEmpty(t, errorsOf(a.ok("POST", "/api/attribute/entity/"+articleId, map[string]any{"id": uuid.New().String(), "name_db": "writer", "type": "string"})), "Go-имя колонки занято ручным именем связи")
 
 	// синхронизация идемпотентна: правка без изменения схемы связей файлы не меняет
 	before := readFile(t, post)
@@ -662,7 +659,7 @@ func TestRelationRename(t *testing.T) {
 	file := filepath.Join(dir, "shop/entity/category.go")
 	children := relationOf(a, "category", "has-many")
 	// обратная связь самоссылки — автоимя по таблице: в файле есть, в UI серым с предупреждением
-	assert.Equal(t, []any{}, children["missing"])
+	assert.Equal(t, []any{}, children["errors"])
 	assert.Equal(t, "", children["name"])
 	assert.Equal(t, "Categories", children["placeholder"])
 	assert.Equal(t, "self", children["warn"])
@@ -676,7 +673,7 @@ func TestRelationRename(t *testing.T) {
 	children = relationOf(a, "category", "has-many")
 	assert.Equal(t, childrenId, children["id"], "id связи от имён не меняется")
 	assert.Equal(t, "Children", children["name"])
-	assert.Equal(t, []any{}, children["missing"])
+	assert.Equal(t, []any{}, children["errors"])
 
 	parentId := relationOf(a, "category", "belongs-to")["id"].(string)
 	src := regexp.MustCompile(`\tParent(\s+)\*Category`).ReplaceAllString(readFile(t, file), "\tUp$1*Category")

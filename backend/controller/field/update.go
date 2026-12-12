@@ -16,15 +16,15 @@ type Update struct {
 }
 
 func (c *Update) Handle(ctx context.Context, req request.FieldUpdate) (*response.FieldUpdate, error) {
-	values := models.FieldValues{
+	v := models.FieldValues{
 		Name:   req.Name,
 		Type:   typeconv.FieldType{Name: req.Type, Array: req.Array, Optional: req.Optional},
 		Source: req.Source,
 	}
-
-	if err := put(c.rep, uuid.Nil, req.Id, values); err != nil {
+	errs, err := c.rep.PutField(uuid.Nil, req.Id, v, repository.PutUpdate)
+	if err != nil {
 		return nil, err
 	}
 
-	return &response.FieldUpdate{}, nil
+	return &response.FieldUpdate{Errors: fieldErrors(errs)}, nil
 }

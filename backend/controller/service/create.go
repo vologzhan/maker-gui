@@ -14,21 +14,17 @@ type Create struct {
 }
 
 func (c *Create) Handle(ctx context.Context, req request.ServiceCreate) (*response.ServiceCreate, error) {
-	root, err := c.rep.Root(req.Template)
+	v := models.ServiceValues{Template: req.Template, Name: req.Name}
+	errs, err := c.rep.PutService(req.Id, v, repository.Creation(req.Draft))
 	if err != nil {
 		return nil, err
 	}
 
-	service, err := models.NewService(root, req.Id, req.Name)
-	if err != nil {
-		return nil, err
-	}
+	return &response.ServiceCreate{Errors: fieldErrors(errs)}, nil
+}
 
-	c.rep.CreateService(service)
-
-	if err := service.Flush(); err != nil {
-		return nil, err
-	}
-
-	return &response.ServiceCreate{}, nil
+func fieldErrors(errs models.FieldErrors) []response.ServiceFieldError {
+	return models.MapFieldErrors(errs, func(e models.FieldError) response.ServiceFieldError {
+		return response.ServiceFieldError{Name: e.Name, Message: e.Message}
+	})
 }

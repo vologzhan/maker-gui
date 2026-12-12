@@ -6,6 +6,7 @@ export type EndpointCreate = {
   name: string
   method: string
   path: string
+  draft: boolean
 }
 
 export type EndpointUpdate = {
@@ -17,5 +18,10 @@ export type EndpointUpdate = {
 
 export type EndpointDelete = {
   id: Uuid
+}
+
+export type EndpointFieldError = {
+  name: string
+  message: string
 }
 

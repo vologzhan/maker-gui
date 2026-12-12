@@ -1,11 +1,12 @@
 import { defaultFits } from './columnDefault'
 import type { AttributeUpdate } from '../../api/request/attribute'
 import type { ControllerUpdate } from '../../api/request/controller'
+import type { ServiceUpdate } from '../../api/request/service'
 import type { EndpointUpdate } from '../../api/request/endpoint'
 import type { EntityUpdate } from '../../api/request/entity'
 import type { FieldUpdate } from '../../api/request/field'
 import type { RelationUpdate } from '../../api/request/relation'
-import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeRelation } from '../../api/response/tree'
+import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeRelation, TreeService } from '../../api/response/tree'
 
 export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
@@ -13,20 +14,15 @@ export function httpMethod(method: string): string {
   return method.toUpperCase()
 }
 
-function keptName(d: { default_name: boolean }, current: string, changed: string | undefined): string {
-  return changed ?? (d.default_name ? '' : current)
-}
-
 export type AttributeChange = Partial<Omit<AttributeUpdate, 'id'>>
 
 export function attributeUpdate(d: TreeAttribute, change: AttributeChange): AttributeUpdate {
   const type = change.type ?? d.type
   const pkTypeChanged = d.pk_row && type !== d.type
-  const leavesFk = d.type === 'fk' && d.fk_table !== '' && type !== 'fk'
   const nullable = change.nullable ?? d.nullable
   return {
     id: d.id,
-    name_db: leavesFk ? (change.name_db ?? d.name_db) : keptName(d, d.name_db, change.name_db),
+    name_db: change.name_db ?? d.name_db,
     type,
     length: type === 'string' ? (change.length ?? d.length) : 0,
     default: pkTypeChanged ? '' : (change.default ?? keptDefault(d, type, nullable, change.fk_table)),
@@ -47,6 +43,10 @@ export function entityUpdate(d: TreeEntity, change: { name?: string }): EntityUp
   return { id: d.id, name: change.name ?? d.name, m2m: d.m2m, link_columns: [] }
 }
 
+export function serviceUpdate(d: TreeService, change: { name?: string; template?: string }): ServiceUpdate {
+  return { id: d.id, name: change.name ?? d.name, template: change.template ?? d.template }
+}
+
 export function controllerUpdate(d: TreeController, change: { name?: string; path?: string }): ControllerUpdate {
   return { id: d.id, name: change.name ?? d.name, path: change.path ?? d.path }
 }
@@ -60,7 +60,7 @@ export type FieldChange = Partial<Omit<FieldUpdate, 'id'>>
 export function fieldUpdate(d: TreeField, change: FieldChange): FieldUpdate {
   return {
     id: d.id,
-    name: keptName(d, d.name, change.name),
+    name: change.name ?? d.name,
     type: change.type ?? d.type,
     array: change.array ?? d.array,
     optional: change.optional ?? d.optional,

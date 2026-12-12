@@ -3,9 +3,8 @@ import type { TreeAttribute, TreeEntity } from '../../api/response/tree'
 import { m2mRowState, pickLinkColumn, toggleM2m } from './m2mRow'
 
 function attr(name: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
-  return { default_name: false,
-    id: name, name_db: name, type: 'int', length: 0, error: '', default: '', fk_table: '', fk_column: '', fk_type: '',
-    nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, missing: [],
+  return { id: name, name_db: name, type: 'int', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+    nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
     ...extra,
   }
 }
@@ -19,7 +18,7 @@ function link(name: string, table: string): TreeAttribute {
 }
 
 function entity(attributes: TreeAttribute[], m2m = true): TreeEntity {
-  return { id: 'link', name: 'post_tag', attributes, m2m, relations: [] }
+  return { draft: false, errors: [], id: 'link', name: 'post_tag', attributes, m2m, relations: [] }
 }
 
 beforeEach(() => {

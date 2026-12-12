@@ -142,7 +142,7 @@ func (e *Entity) checkRelationNameFree(nameDb string) error {
 	}
 	for _, r := range rels {
 		if r.Table == e.NameDb() && manual[r.Key] != "" && r.Name == goName(nameDb) {
-			return conflict("column '%s' conflicts with relation '%s' in table '%s'", nameDb, r.Name, e.Name())
+			return FieldErr("name_db", "column '%s' conflicts with relation '%s' in table '%s'", nameDb, r.Name, e.Name())
 		}
 	}
 

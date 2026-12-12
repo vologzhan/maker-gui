@@ -4,9 +4,7 @@ import { buildTree, flatten } from '../tree'
 import { createFieldBody, endpointDtoNames, fieldRows, hasFieldsOf } from './fieldRows'
 import { typeOptions } from '../fieldType'
 
-const plain: TreeField = { default_name: false,
-  id: 'f1', name: 'title', type: 'string', array: false, optional: false, source: 'body', draft: false, missing: [], error: '',
-}
+const plain: TreeField = { id: 'f1', name: 'title', type: 'string', array: false, optional: false, source: 'body', draft: false, errors: [], }
 const pathField: TreeField = { ...plain, id: 'p1', name: 'id', type: 'uuid', source: 'path' }
 
 describe('fieldRows', () => {
@@ -34,7 +32,7 @@ describe('fieldRows', () => {
 describe('createFieldBody', () => {
   it('новое поле request у GET-endpoint: источник query, тип — переданный (TASK 3, 12)', () => {
     expect(createFieldBody('ep', 'request', 'new', 'int', 'GET')).toEqual({
-      parent_id: 'ep', id: 'new', part: 'request', name: '', type: 'int', array: false, optional: false, source: 'query',
+      parent_id: 'ep', id: 'new', part: 'request', name: '', type: 'int', array: false, optional: false, source: 'query', draft: true,
     })
   })
 
@@ -50,13 +48,13 @@ describe('createFieldBody', () => {
 
 describe('endpointDtoNames', () => {
   const data: TreeGet = {
-    templates: [], field_types: [], column_types: [], services: [{ has_migrations: false, has_docker: false, migration: null,
+    templates: [], field_types: [], column_types: [], services: [{ draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
       id: 'svc', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
       has_fields: true, fixed: true, entities: [],
-      controllers: [{ 
+      controllers: [{ draft: false, errors: [], 
         id: 'ctl', name: 'item', path: '/api/item',
-        dtos: [{ default_name: false, id: 'd1', name: 'ItemDto', fields: [] }],
-        endpoints: [{ id: 'ep', name: 'list', method: 'Get', path: '', full_path: '', draft: false, missing: [], request: [], response: [] }],
+        dtos: [{ draft: false, errors: [], id: 'd1', name: 'ItemDto', fields: [] }],
+        endpoints: [{ id: 'ep', name: 'list', method: 'Get', path: '', full_path: '', draft: false, errors: [], request: [], response: [] }],
       }],
     }],
   }

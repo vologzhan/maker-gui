@@ -96,10 +96,15 @@ func (a *Attribute) fkType() string {
 // ResolveFk — у FK-колонки с целью выводит колонку (PK таблицы-цели) и тип FK (int/uuid по типу PK, FAQ 1, 5, 9).
 // Цель — не таблица сервиса — 400 (№2); у цели нет PK или тип PK не int/uuid — 409.
 func (e *Entity) ResolveFk(v *AttributeValues) error {
+	return e.service.resolveFk(v)
+}
+
+// resolveFk — ResolveFk в таблицах сервиса; ошибки — поля fk_table (до записи, FAQ 15).
+func (s *Service) resolveFk(v *AttributeValues) error {
 	if v.Type.Name != typeconv.ColumnFk || v.FkTable == "" {
 		return nil
 	}
-	entities, err := e.service.Entities()
+	entities, err := s.Entities()
 	if err != nil {
 		return err
 	}
@@ -109,7 +114,7 @@ func (e *Entity) ResolveFk(v *AttributeValues) error {
 		}
 	}
 
-	return badRequest("fk_table '%s' is not a table of this service", v.FkTable)
+	return FieldErr("fk_table", "table '%s' not found", v.FkTable)
 }
 
 func (e *Entity) fillFkFromPrimaryKey(v *AttributeValues) error {
@@ -118,10 +123,10 @@ func (e *Entity) fillFkFromPrimaryKey(v *AttributeValues) error {
 		return err
 	}
 	if pk == nil {
-		return conflict("table '%s' has no single primary key", e.NameDb())
+		return FieldErr("fk_table", "table '%s' has no single primary key", e.NameDb())
 	}
 	if typ != "int" && typ != "uuid" {
-		return conflict("primary key of table '%s' must be int or uuid", e.NameDb())
+		return FieldErr("fk_table", "primary key of table '%s' must be int or uuid", e.NameDb())
 	}
 	v.FkColumn = pk.NameDb()
 	v.FkType = typ
@@ -148,6 +153,16 @@ func (e *Entity) primaryKey() (*Attribute, string, error) {
 	}
 
 	return nil, "", nil
+}
+
+// PrimaryKeyName — имя колонки PK записанной таблицы; "" — PK нет.
+func (e *Entity) PrimaryKeyName() (string, error) {
+	pk, _, err := e.primaryKey()
+	if err != nil || pk == nil {
+		return "", err
+	}
+
+	return pk.NameDb(), nil
 }
 
 func (a *Attribute) Update(v AttributeValues) error {
@@ -256,12 +271,11 @@ func (e *Entity) CheckAttributeNameFree(nameDb string, self uuid.UUID) error {
 
 // AttributeNameTaken — ошибка 409 «колонка с таким именем уже есть».
 func AttributeNameTaken(nameDb, entity string) error {
-	return conflict("column '%s' already exists in table '%s'", nameDb, entity)
+	return NameTaken("name_db", "column '%s' already exists in table '%s'", nameDb, entity)
 }
 
 // followTarget — производные поля FK-колонки по PK таблицы-цели; PK нет или он не int/uuid — без изменений.
-// Колонка с именем по цели (<таблица>_<PK>, FAQ 43) переименовывается вслед за таблицей и PK,
-// если новое имя свободно; другое имя (заданное вручную) не меняется.
+// Имя колонки не меняется (FAQ 10).
 func (a *Attribute) followTarget(target *Entity) error {
 	pk, typ, err := target.primaryKey()
 	if err != nil || pk == nil || typ != "int" && typ != "uuid" {
@@ -274,11 +288,6 @@ func (a *Attribute) followTarget(target *Entity) error {
 		attrTypeDb:   ct.Db(a.pkRow()),
 		attrTypeGo:   ct.Go(),
 	}
-	if name, ok, err := a.targetName(target.NameDb(), pk.NameDb()); err != nil {
-		return err
-	} else if ok {
-		next[attrName], next[attrNameDb] = name, name
-	}
 	for key, value := range next {
 		if a.node.ValueString(key) != value {
 			return a.node.SetValues(next)
@@ -286,26 +295,6 @@ func (a *Attribute) followTarget(target *Entity) error {
 	}
 
 	return nil
-}
-
-// targetName — новое имя FK-колонки, названной по цели: <таблица>_<PK> от новой цели вместо
-// прежней. false — колонка названа иначе, имя не меняется или новое имя занято.
-func (a *Attribute) targetName(table, pk string) (string, bool, error) {
-	if a.NameDb() != a.FkTable()+"_"+a.FkColumn() {
-		return "", false, nil
-	}
-	name := table + "_" + pk
-	if name == a.NameDb() {
-		return "", false, nil
-	}
-	if err := a.entity.CheckAttributeNameFree(name, a.Id()); err != nil {
-		if nameTaken(err) {
-			return "", false, nil
-		}
-		return "", false, err
-	}
-
-	return name, true, nil
 }
 
 // LinkNotDeletable — ошибка 409 «связующую колонку связки не удалить» (FAQ 28).

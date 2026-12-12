@@ -3,6 +3,8 @@ package dto
 import (
 	"context"
 
+	"github.com/google/uuid"
+	"github.com/vologzhan/maker-gui/backend/models"
 	"github.com/vologzhan/maker-gui/backend/repository"
 	"github.com/vologzhan/maker-gui/backend/request"
 	"github.com/vologzhan/maker-gui/backend/response"
@@ -13,20 +15,10 @@ type Update struct {
 }
 
 func (c *Update) Handle(ctx context.Context, req request.DtoUpdate) (*response.DtoUpdate, error) {
-	dto, err := c.rep.Dto(req.Id)
+	errs, err := c.rep.PutDto(uuid.Nil, req.Id, models.DtoValues{Name: req.Name}, repository.PutUpdate)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := dto.Update(req.Name); err != nil {
-		return nil, err
-	}
-
-	if err := dto.Controller().Service().Flush(); err != nil {
-		return nil, err
-	}
-
-	c.rep.SetDefaultName(req.Id, req.Name == "")
-
-	return &response.DtoUpdate{}, nil
+	return &response.DtoUpdate{Errors: fieldErrors(errs)}, nil
 }

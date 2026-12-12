@@ -1,0 +1,125 @@
+package repository
+
+import (
+	"github.com/google/uuid"
+	"github.com/vologzhan/maker-common/strcase"
+	"github.com/vologzhan/maker-gui/backend/models"
+)
+
+// draftLink — ссылка черновика на узел (его id или id родителя) и отметка потери черновика.
+type draftLink struct {
+	id   *uuid.UUID
+	lost *bool
+}
+
+// Перечитывание исходников меняет id прочитанных узлов. Перед ним ссылки черновиков на
+// записанные узлы переводятся в пути имён (reloadLinks), при регистрации новых моделей —
+// обратно в id; ссылки, не нашедшие узла, теряют черновик (FAQ 8). Ссылки на черновики
+// не меняются: id черновиков перечитывание не трогает.
+
+// beforeReload переводит ссылки черновиков в пути имён.
+// Во время записи пути берутся из снимка до мутации (writeLinks): после неудачной записи
+// дерево движка уже несёт новые имена, а с диска прочитаются старые.
+func (r *Repository) beforeReload() {
+	links := r.writeLinks
+	r.writeLinks = nil
+	if links == nil {
+		links = r.draftPaths()
+	}
+	for path, list := range links {
+		r.reloadLinks[path] = append(r.reloadLinks[path], list...)
+	}
+}
+
+// draftPaths — ссылки черновиков на прочитанные модели по путям имён.
+func (r *Repository) draftPaths() map[string][]draftLink {
+	out := map[string][]draftLink{}
+	for _, store := range r.draftStores() {
+		store.links(func(l draftLink) {
+			if path, ok := r.namePath(*l.id); ok {
+				out[path] = append(out[path], l)
+			}
+		})
+	}
+	return out
+}
+
+// adoptDraftLinks переводит ссылки с пути модели, зарегистрированной после перечитывания, на её id.
+func (r *Repository) adoptDraftLinks(id uuid.UUID) {
+	if len(r.reloadLinks) == 0 {
+		return
+	}
+	path, ok := r.namePath(id)
+	if !ok {
+		return
+	}
+	for _, l := range r.reloadLinks[path] {
+		*l.id = id
+	}
+	delete(r.reloadLinks, path)
+}
+
+// loseUnresolvedLinks отмечает потерянными черновики, чьи ссылки не нашли узла после перечитывания.
+func (r *Repository) loseUnresolvedLinks() {
+	for _, links := range r.reloadLinks {
+		for _, l := range links {
+			*l.lost = true
+		}
+	}
+	clear(r.reloadLinks)
+}
+
+// namePath — путь узла: набор шаблонов и имена от сервиса с видами узлов.
+func (r *Repository) namePath(id uuid.UUID) (string, bool) {
+	if s, ok := r.services[id]; ok {
+		return servicePath(s), true
+	}
+	if e, ok := r.entities[id]; ok {
+		return entityPath(e), true
+	}
+	if a, ok := r.attributes[id]; ok {
+		return entityPath(a.Entity()) + step("attribute", a.NameDb()), true
+	}
+	if c, ok := r.controllers[id]; ok {
+		return controllerPath(c), true
+	}
+	if e, ok := r.endpoints[id]; ok {
+		return endpointPath(e), true
+	}
+	if d, ok := r.dtos[id]; ok {
+		return dtoPath(d), true
+	}
+	if f, ok := r.fields[id]; ok {
+		parent := ""
+		if f.Dto() != nil {
+			parent = dtoPath(f.Dto())
+		} else {
+			parent = endpointPath(f.Endpoint())
+		}
+		return parent + step(string(f.Part()), f.Name()), true
+	}
+
+	return "", false
+}
+
+func step(kind, name string) string { return "/" + kind + ":" + strcase.ToKebab(name) }
+
+func servicePath(s *models.Service) string {
+	return s.Root().Name() + step("service", s.Name())
+}
+
+func entityPath(e *models.Entity) string {
+	return servicePath(e.Service()) + step("entity", e.Name())
+}
+
+func controllerPath(c *models.Controller) string {
+	return servicePath(c.Service()) + step("controller", c.Name())
+}
+
+func endpointPath(e *models.Endpoint) string {
+	return controllerPath(e.Controller()) + step("endpoint", e.Name())
+}
+
+func dtoPath(d *models.Dto) string {
+	return controllerPath(d.Controller()) + step("dto", d.Name())
+}

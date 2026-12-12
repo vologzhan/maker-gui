@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { fieldMessage } from '../ui/fieldErrors'
   import { setIssueNode } from '../issues.svelte'
   import ListAdd from './ListAdd.svelte'
   import type { TreeController } from '../../api/response/tree'
@@ -9,7 +10,7 @@
   import { ENTITY, FIELD, noneLabel } from '../dictionary'
   import { dtoAction } from '../nodeActions'
   import SectionHeader from './SectionHeader.svelte'
-  import type { TreeNode } from '../tree'
+  import { type TreeNode } from '../tree'
   import EndpointTable from './EndpointTable.svelte'
   import DtoBlock from './DtoBlock.svelte'
   import Field from './Field.svelte'
@@ -34,15 +35,14 @@
   <Field
     label={FIELD.name}
     value={d.name}
-    required
-    missing={node.missing.includes('name')}
+    message={fieldMessage(node.errors, 'name')}
     oninput={path.input}
     onsave={(name) => saveForm(() => controller.update(controllerUpdate(d, { name: name as string })))}
   />
   <Field
     label={FIELD.path}
     value={path.target}
-    required
+    message={fieldMessage(node.errors, 'path')}
     onsave={(v) => saveForm(() => controller.update(controllerUpdate(d, { path: v as string })))}
   />
   <SectionHeader level="h3" heading={ENTITY.endpoint.many} />

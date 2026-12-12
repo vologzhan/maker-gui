@@ -1,10 +1,14 @@
 import { controller } from '../api/controller/controller'
 import { endpoint } from '../api/controller/endpoint'
+import { dto } from '../api/controller/dto'
 import { entity } from '../api/controller/entity'
+import { field } from '../api/controller/field'
 import { service } from '../api/controller/service'
-import { HttpError } from '../api/http'
-import type { TreeController, TreeEndpoint, TreeEntity } from '../api/response/tree'
-import { controllerUpdate, endpointUpdate, entityUpdate } from './panel/requests'
+import { HttpError, type FieldError } from '../api/http'
+import type { TreeController, TreeEndpoint, TreeEntity, TreeService } from '../api/response/tree'
+import { controllerUpdate, endpointUpdate, entityUpdate, serviceUpdate } from './panel/requests'
+import { ancestor, createFieldBody } from './panel/fieldRows'
+import { errorsOf } from './ui/fieldErrors'
 import { addProps } from './dictionary'
 import type { NodeCreateKind, CreateRequest, CreateValues } from './createDialog'
 import { createDialog } from './createDialog.svelte'
@@ -47,14 +51,22 @@ export function serviceCreateAction(): CreateAction {
   return { ...addProps('service'), op: 'create', request: { kind: 'service', templates: treeStore.templates } }
 }
 
+function bodyErrors(body: unknown): FieldError[] {
+  const errors = (body as { errors?: unknown } | null)?.errors
+  return Array.isArray(errors) ? (errors as FieldError[]) : []
+}
+
 async function mutate(op: () => Promise<unknown>, followKey?: string): Promise<void> {
-  let ok = true
+  let threw = false
+  let failed: FieldError[] = []
   try {
-    await op()
+    failed = bodyErrors(await op())
+    if (failed.length > 0) notifyError(new Error(failed[0].message))
   } catch (error) {
-    ok = false
+    threw = true
+    failed = errorsOf(error)
     notifyError(error)
-    if (!(error instanceof HttpError && error.status === 409)) return
+    if (!reloadsAfter(error)) return
   }
   try {
     await treeStore.reload()
@@ -62,7 +74,7 @@ async function mutate(op: () => Promise<unknown>, followKey?: string): Promise<v
     notifyError(error)
     return
   }
-  if (ok && followKey) {
+  if ((!threw || failed.length > 0) && followKey) {
     const node = resolveSelection(treeStore.roots, { key: followKey, path: [] })
     if (node) treeStore.select(node)
   }
@@ -70,15 +82,32 @@ async function mutate(op: () => Promise<unknown>, followKey?: string): Promise<v
 
 function createCall(request: CreateRequest, values: CreateValues, id: string): Promise<unknown> {
   const { name, path, method } = values
-  if (request.kind === 'service') return service.create({ id, name, template: values.template })
+  if (request.kind === 'service') return service.create({ id, name, template: values.template, draft: false })
   const { anchor } = request
   switch (request.kind) {
     case 'controller':
-      return controller.create({ service_id: anchor.id, id, name, path })
+      return controller.create({ service_id: anchor.id, id, name, path, draft: false })
     case 'entity':
-      return entity.create({ service_id: anchor.id, id, name, link_tables: values.m2m ? [...values.links] : [] })
+      return entity.create({ service_id: anchor.id, id, name, link_tables: values.m2m ? [...values.links] : [], draft: false })
     case 'endpoint':
-      return endpoint.create({ controller_id: anchor.id, id, name, method, path })
+      return endpoint.create({ controller_id: anchor.id, id, name, method, path, draft: false })
+    case 'dto':
+      return dto.create({ controller_id: anchor.id, id, name, draft: false })
+    case 'field':
+      return field.create({ ...createFieldBody(anchor.id, request.part, id, values.type, request.method), name, draft: false })
+  }
+}
+
+function openKey(request: CreateRequest, id: string): string {
+  switch (request.kind) {
+    case 'service':
+      return `service:${id}`
+    case 'dto':
+      return request.anchor.key
+    case 'field':
+      return request.part === 'dto' ? (ancestor(request.anchor, 'controller') ?? request.anchor).key : request.anchor.key
+    default:
+      return `${request.kind}:${id}`
   }
 }
 
@@ -92,20 +121,26 @@ export async function submitCreate(request: CreateRequest, values: CreateValues)
     notifyError(error)
     return
   }
-  const node = resolveSelection(treeStore.roots, { key: `${request.kind}:${id}`, path: [] })
+  const node = resolveSelection(treeStore.roots, { key: openKey(request, id), path: [] })
   if (node) treeStore.select(node)
+}
+
+function reloadsAfter(error: unknown): boolean {
+  return error instanceof HttpError && (error.errors.length > 0 || error.status === 409)
 }
 
 export function reportSaveError(error: unknown): void {
   notifyError(error)
-  if (error instanceof HttpError && error.status === 409) {
+  if (reloadsAfter(error)) {
     treeStore.reload().catch(notifyError)
   }
 }
 
 export async function saveForm(op: () => Promise<unknown>): Promise<void> {
-  await op()
+  const failed = bodyErrors(await op())
   await treeStore.reload()
+  const unnamed = failed.find((e) => e.name === '')
+  if (unnamed) notifyError(new Error(unnamed.message))
 }
 
 export async function saveOrReport(op: () => Promise<unknown>): Promise<void> {
@@ -117,10 +152,9 @@ export async function saveOrReport(op: () => Promise<unknown>): Promise<void> {
 }
 
 function renameCall(node: TreeNode, name: string): Promise<unknown> {
-  const { id } = node
   switch (node.kind) {
     case 'service':
-      return service.update({ id, name })
+      return service.update(serviceUpdate(node.data as TreeService, { name }))
     case 'entity':
       return entity.update(entityUpdate(node.data as TreeEntity, { name }))
     case 'controller':

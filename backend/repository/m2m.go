@@ -63,36 +63,7 @@ func (r *Repository) virtualPkRowNode(e *models.Entity) (*AttributeNode, error) 
 	}
 	v := models.AttributeValues{NameDb: "id", Type: typeconv.ColumnType{Name: "int"}, PkRow: true}
 
-	return &AttributeNode{Id: id, Values: v, Draft: true, Missing: v.Missing()}, nil
-}
-
-// putPkRow — правка строки PK связки (FAQ 29, 40): primary_key false у записанной строки
-// выключает PK (строка — черновик в памяти), true у черновика или виртуальной строки включает
-// его (колонка первой), иначе меняются значения черновика.
-func (r *Repository) putPkRow(e *models.Entity, id uuid.UUID, v models.AttributeValues) (*models.Attribute, error) {
-	if err := r.attributeName(e, id, &v); err != nil {
-		return nil, err
-	}
-	if attr, written := r.attributes[id]; written {
-		if err := e.DisablePk(attr); err != nil {
-			return nil, err
-		}
-		delete(r.attributes, id)
-		r.attrDrafts.save(id, e.Id(), v)
-		return nil, nil
-	}
-	if !v.PrimaryKey {
-		r.attrDrafts.save(id, e.Id(), v)
-		return nil, nil
-	}
-	attr, err := e.EnablePk(id, v)
-	if err != nil {
-		return nil, err
-	}
-	r.attrDrafts.remove(id)
-	r.CreateAttribute(attr)
-
-	return attr, nil
+	return &AttributeNode{Id: id, Values: v, Draft: true}, nil
 }
 
 // DeleteAttributeDraft удаляет черновик колонки; false — черновика нет. Черновик поверх
@@ -110,21 +81,4 @@ func (r *Repository) DeleteAttributeDraft(id uuid.UUID) (bool, error) {
 	}
 
 	return r.DeleteDraft(id), nil
-}
-
-// m2mPkRow — связка, если запрос — переключение или правка выключенной строки PK связки
-// (а не правка включённой строки); иначе nil.
-func (r *Repository) m2mPkRow(parentId, id uuid.UUID, v models.AttributeValues) (*models.Entity, error) {
-	if !v.PkRow {
-		return nil, nil
-	}
-	attr, written := r.attributes[id]
-	if written && (v.PrimaryKey || !attr.Entity().M2m()) {
-		return nil, nil
-	}
-	if written {
-		return attr.Entity(), nil
-	}
-
-	return r.attributeParent(parentId, id)
 }
