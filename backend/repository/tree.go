@@ -27,6 +27,8 @@ type Node[V models.DraftValues] struct {
 
 type ServiceNode struct {
 	Node[models.ServiceValues]
+	// SavedName — имя на диске, без учёта черновика; "" — сервис не записан
+	SavedName string
 	Fixed     bool
 	Caps      models.ServiceCaps
 	HasDocker bool
@@ -215,7 +217,7 @@ func (r *Repository) registerFields(lists ...func() ([]*models.Field, error)) er
 func (b *treeBuilder) service(root *models.Root, s *models.Service) (*ServiceNode, error) {
 	v := models.ServiceValues{Template: root.Name(), Name: strcase.ToKebab(s.Name())}
 	node := &ServiceNode{
-		Node: effective(&b.r.serviceDrafts, s.Id(), v), Fixed: root.Fixed(), Caps: root.ServiceCaps(),
+		Node: effective(&b.r.serviceDrafts, s.Id(), v), SavedName: v.Name, Fixed: root.Fixed(), Caps: root.ServiceCaps(),
 		HasDocker: models.HasCompose(s.Dir()), Migration: b.r.Migration(s.Id()),
 		Entities: []*EntityNode{}, Controllers: []*ControllerNode{},
 	}

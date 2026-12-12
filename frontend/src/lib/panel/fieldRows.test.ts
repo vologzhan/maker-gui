@@ -48,7 +48,7 @@ describe('createFieldBody', () => {
 
 describe('endpointDtoNames', () => {
   const data: TreeGet = {
-    templates: [], field_types: [], column_types: [], services: [{ draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
+    templates: [], field_types: [], column_types: [], services: [{ draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
       id: 'svc', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
       has_fields: true, fixed: true, entities: [],
       controllers: [{ draft: false, errors: [], 

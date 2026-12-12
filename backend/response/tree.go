@@ -13,6 +13,7 @@ type TreeGet struct {
 type TreeService struct {
 	Id             uuid.UUID        `json:"id"`
 	Name           string           `json:"name"`
+	SavedName      string           `json:"saved_name"`
 	Template       string           `json:"template"`
 	HasEntities    bool             `json:"has_entities"`
 	HasControllers bool             `json:"has_controllers"`

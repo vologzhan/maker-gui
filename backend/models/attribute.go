@@ -182,14 +182,34 @@ var pkNames = map[string]string{"int": "id", "uuid": "uuid"}
 // меняется, при смене типа получает имя по новому типу, если оно свободно; заданное
 // вручную имя остаётся.
 func (a *Attribute) pkNameByType(prev typeconv.ColumnType, v *AttributeValues) {
-	if !a.pkRow() || !v.PrimaryKey || v.Link || prev.Name == v.Type.Name || v.NameDb != a.NameDb() {
+	if !a.pkRow() || !v.PrimaryKey || v.Link || v.NameDb != a.NameDb() {
 		return
 	}
-	next, ok := pkNames[v.Type.Name]
-	if !ok || v.NameDb != pkNames[prev.Name] || a.entity.CheckAttributeNameFree(next, a.Id()) != nil {
-		return
+	next, ok := pkNameFor(prev, v.Type, v.NameDb)
+	if ok && a.entity.CheckAttributeNameFree(next, a.Id()) == nil {
+		v.NameDb = next
 	}
-	v.NameDb = next
+}
+
+// pkNameFor — имя PK по новому типу; false — тип не сменился или имя name задано вручную.
+func pkNameFor(prev, typ typeconv.ColumnType, name string) (string, bool) {
+	next, ok := pkNames[typ.Name]
+
+	return next, ok && prev.Name != typ.Name && name == pkNames[prev.Name]
+}
+
+// NewPkValues — строка PK новой таблицы: id serial primary key (FAQ 7).
+func NewPkValues() AttributeValues {
+	return AttributeValues{NameDb: "id", Type: typeconv.ColumnType{Name: "int"}, PrimaryKey: true, PkRow: true}
+}
+
+// FollowPkType — имя и default строки PK незаписанной таблицы после смены типа, как у записанной
+// (Attribute.Update); prev — значения до правки, nameFree — имя не занято другой колонкой.
+func (v *AttributeValues) FollowPkType(prev AttributeValues, nameFree func(string) bool) {
+	if next, ok := pkNameFor(prev.Type, v.Type, v.NameDb); ok && v.NameDb == prev.NameDb && nameFree(next) {
+		v.NameDb = next
+	}
+	v.Default = primaryKeyDefault(prev.Type, v.Type, true, v.Default)
 }
 
 func NewAttribute(entity *Entity, id uuid.UUID, v AttributeValues) (*Attribute, error) {

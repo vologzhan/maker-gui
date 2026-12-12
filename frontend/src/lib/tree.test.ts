@@ -25,7 +25,7 @@ function endpoint(id: string, name: string, request: TreeField[] = [], response:
   return { id, name, method: 'Post', path: '/x', full_path: '/api/x/x', draft: false, errors: [], request, response }
 }
 
-const goService: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, migration: null,
+const goService: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
   id: 'go-id',
   name: 'shop',
   template: 'go',
@@ -37,7 +37,7 @@ const goService: TreeService = { draft: false, errors: [], has_migrations: true,
   controllers: [],
 }
 
-const makerService: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
+const makerService: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
   id: 'maker-id',
   name: 'maker-gui',
   template: 'maker',
@@ -224,7 +224,7 @@ describe('hash', () => {
 describe('сегмент адреса — текущее имя, у пустого или дублирующего — id (№13)', () => {
   const svc = (entities: TreeGet['services'][number]['entities']): TreeGet => ({
     templates: ['go'], field_types: [], column_types: [],
-    services: [{ draft: false, errors: [], id: 'svc', name: 'shop', template: 'go', has_migrations: false, has_docker: false, migration: null,
+    services: [{ draft: false, errors: [], id: 'svc', name: 'shop', template: 'go', has_migrations: false, has_docker: false, saved_name: '', migration: null,
       has_entities: true, has_controllers: false, has_fields: false, fixed: false, entities, controllers: [] }],
   })
   const table = (id: string, name: string) => ({ draft: name === '', errors: [], id, name, attributes: [], m2m: false, relations: [] })

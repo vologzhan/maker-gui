@@ -47,7 +47,7 @@ func TestAttributeDraft(t *testing.T) {
 	require.NoError(t, err)
 	svc, err := models.NewService(root, uuid.New(), "shop")
 	require.NoError(t, err)
-	entity, err := models.NewEntity(svc, uuid.New(), "product", nil)
+	entity, err := models.NewEntity(svc, uuid.New(), "product", nil, uuid.New(), models.NewPkValues())
 	require.NoError(t, err)
 	require.NoError(t, svc.Flush())
 	modelPath := filepath.Join(dir, "shop/entity/product.go")
@@ -216,7 +216,7 @@ func TestTreeOrderAndTemplates(t *testing.T) {
 		svc, err := models.NewService(root, uuid.New(), name)
 		require.NoError(t, err)
 		for _, entity := range []string{"user", "order"} {
-			_, err := models.NewEntity(svc, uuid.New(), entity, nil)
+			_, err := models.NewEntity(svc, uuid.New(), entity, nil, uuid.New(), models.NewPkValues())
 			require.NoError(t, err)
 		}
 		require.NoError(t, svc.Flush())

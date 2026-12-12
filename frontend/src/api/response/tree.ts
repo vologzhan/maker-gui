@@ -10,6 +10,7 @@ export type TreeGet = {
 export type TreeService = {
   id: Uuid
   name: string
+  saved_name: string
   template: string
   has_entities: boolean
   has_controllers: boolean

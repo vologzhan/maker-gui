@@ -46,8 +46,12 @@ func TestColumnOfDraftTableWrittenWithTable(t *testing.T) {
 	out = a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": colId, "name_db": "title", "type": "text"})
 	assert.Equal(t, []string{}, errorsOf(out))
 	cols := list(entitiesOf(a, serviceId)[0]["attributes"])
-	require.Len(t, cols, 1, "до записи таблицы — только колонки-черновики (Р3)")
-	assert.Equal(t, true, cols[0]["draft"])
+	require.Len(t, cols, 2, "у черновика таблицы сразу есть строка PK")
+	assert.Equal(t, "id", cols[0]["name_db"])
+	assert.Equal(t, true, cols[0]["primary_key"])
+	assert.Equal(t, true, cols[0]["pk_row"])
+	assert.Equal(t, []any{}, cols[0]["errors"])
+	assert.Equal(t, true, cols[1]["draft"])
 
 	out = a.ok("PUT", "/api/entity/"+entityId, map[string]any{"name": "product"})
 	assert.Equal(t, []string{}, errorsOf(out))
@@ -58,6 +62,78 @@ func TestColumnOfDraftTableWrittenWithTable(t *testing.T) {
 	assert.Contains(t, up, "title")
 	assert.Equal(t, false, attributeNamed(a, "product", "title")["draft"])
 	assert.Equal(t, colId, attributeNamed(a, "product", "title")["id"])
+	assert.Equal(t, cols[0]["id"], attributeNamed(a, "product", "id")["id"])
+	assert.Equal(t, false, attributeNamed(a, "product", "id")["draft"])
+	assert.Len(t, list(entityNamed(a, "product")["attributes"]), 2)
+}
+
+// newDraftTable — черновик таблицы без имени; возвращает id таблицы и её строки PK.
+func newDraftTable(a *api, serviceId string) (string, string) {
+	entityId := uuid.New().String()
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "", "draft": true})
+	return entityId, list(entitiesOf(a, serviceId)[0]["attributes"])[0]["id"].(string)
+}
+
+// Правки строки PK черновика: смена типа меняет имя и default, как у записанной; таблица пишется с ними.
+func TestDraftTablePkEdit(t *testing.T) {
+	a := newAPI(t, t.TempDir())
+	serviceId := newShopService(t, a)
+	entityId, pkId := newDraftTable(a, serviceId)
+
+	out := a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
+	assert.Equal(t, []string{}, errorsOf(out))
+	pk := list(entitiesOf(a, serviceId)[0]["attributes"])[0]
+	assert.Equal(t, "uuid", pk["name_db"])
+	assert.Equal(t, "gen_random_uuid()", pk["default"])
+	code, _ := a.do("DELETE", "/api/attribute/"+pkId, nil)
+	assert.Equal(t, http.StatusConflict, code)
+	out = a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "uuid", "type": "uuid", "primary_key": false})
+	assert.Equal(t, []string{"primary_key: flag can not be changed"}, errorsOf(out))
+	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "uuid", "type": "uuid", "primary_key": true})
+
+	a.ok("PUT", "/api/entity/"+entityId, map[string]any{"name": "product"})
+	pk = attributeNamed(a, "product", "uuid")
+	assert.Equal(t, pkId, pk["id"])
+	assert.Equal(t, false, pk["draft"])
+	assert.Equal(t, "gen_random_uuid()", pk["default"])
+	assert.Len(t, list(entityNamed(a, "product")["attributes"]), 1)
+}
+
+// Ошибочная строка PK не мешает записи таблицы: она пишется с PK по умолчанию, правка остаётся черновиком.
+func TestDraftTableInvalidPk(t *testing.T) {
+	a := newAPI(t, t.TempDir())
+	entityId, pkId := newDraftTable(a, newShopService(t, a))
+	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "", "type": "int", "primary_key": true})
+	a.ok("PUT", "/api/entity/"+entityId, map[string]any{"name": "product"})
+
+	attrs := list(entityNamed(a, "product")["attributes"])
+	require.Len(t, attrs, 1)
+	assert.Equal(t, pkId, attrs[0]["id"])
+	assert.Equal(t, true, attrs[0]["draft"])
+	assert.Contains(t, currentMigrationUp(a), "id serial")
+
+	out := a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "code", "type": "int", "primary_key": true})
+	assert.Equal(t, []string{}, errorsOf(out))
+	assert.Equal(t, false, attributeNamed(a, "product", "code")["draft"])
+}
+
+// PK незаписанной связки выключен: после записи ключ — составной.
+func TestDraftLinkTablePkDisabled(t *testing.T) {
+	a := newAPI(t, t.TempDir())
+	serviceId := newShopService(t, a)
+	tagId, _ := newDraftTable(a, serviceId)
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "post"})
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "post_tag", "link_tables": []string{"post", tagId}})
+
+	pkId := attributeNamed(a, "post_tag", "id")["id"].(string)
+	out := a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "primary_key": false})
+	assert.Equal(t, []string{}, errorsOf(out))
+	a.ok("PUT", "/api/entity/"+tagId, map[string]any{"name": "tag"})
+
+	assert.Contains(t, currentMigrationUp(a), "PRIMARY KEY (post_id,tag_id)")
+	pk := attributeNamed(a, "post_tag", "id")
+	assert.Equal(t, pkId, pk["id"])
+	assert.Equal(t, false, pk["primary_key"])
 }
 
 // Колонка id в таблице-черновике — ошибка поля name_db, а не 500 (Р3); пустое имя — required (FAQ 9).
@@ -68,7 +144,7 @@ func TestDraftTableColumnErrors(t *testing.T) {
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "", "draft": true})
 
 	out := a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "id", "type": "int"})
-	assert.Equal(t, []string{"name_db: column 'id' is the primary key of the new table"}, errorsOf(out))
+	assert.Equal(t, []string{"name_db: column 'id' already exists"}, errorsOf(out))
 	out = a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{"id": uuid.New().String(), "name_db": "", "type": "int"})
 	assert.Equal(t, []string{"name_db: required"}, errorsOf(out))
 }

@@ -4,7 +4,7 @@ import { buildTree, flatten, type TreeNode } from './tree'
 import { navigate, visibleNodes } from './keys'
 
 function service(): TreeService {
-  return { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
+  return { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 's', name: 'svc', template: 'maker', has_entities: false, has_controllers: true,
     has_fields: false, fixed: true, entities: [],
     controllers: [

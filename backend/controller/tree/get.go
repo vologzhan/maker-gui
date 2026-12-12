@@ -40,6 +40,7 @@ func newService(n *repository.ServiceNode) response.TreeService {
 	return response.TreeService{
 		Id:             n.Id,
 		Name:           n.Values.Name,
+		SavedName:      n.SavedName,
 		Template:       n.Values.Template,
 		HasEntities:    n.Caps.Entities,
 		HasControllers: n.Caps.Controllers,

@@ -9,7 +9,7 @@ const ROW_RE = (heading: string, label: string) =>
   new RegExp(`<div class="section-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}(?:<!--[^>]*-->)*</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
 
 function endpointNode(service: Partial<TreeService>, ep: Partial<TreeEndpoint> = {}) {
-  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
+  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: false, has_controllers: true,
     has_fields: true, fixed: true, entities: [], controllers: [],
     ...service,

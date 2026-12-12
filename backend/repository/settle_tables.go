@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
+	"github.com/vologzhan/maker-common/strcase"
 	"github.com/vologzhan/maker-gui/backend/models"
 )
 
@@ -47,7 +48,48 @@ func (r *Repository) PutEntity(serviceId, id uuid.UUID, v models.EntityValues, h
 		v.M2m, v.LinkColumns = len(v.LinkTables) > 0, nil
 	}
 
-	return put(r, r.entityKind(), serviceId, id, v, how)
+	errs, err := put(r, r.entityKind(), serviceId, id, v, how)
+	if err == nil {
+		r.ensurePkDraft(id)
+	}
+
+	return errs, err
+}
+
+// ensurePkDraft — у незаписанной таблицы id сразу есть строка PK, как у записанной.
+func (r *Repository) ensurePkDraft(id uuid.UUID) {
+	if _, written := r.entities[id]; written || !r.entityDrafts.has(id) || r.pkDraft(id) != nil {
+		return
+	}
+	r.attrDrafts.save(uuid.New(), id, models.NewPkValues())
+}
+
+// pkDraft — черновик строки PK таблицы entityId; nil — его нет.
+func (r *Repository) pkDraft(entityId uuid.UUID) *Draft[models.AttributeValues] {
+	for _, d := range r.attrDrafts.children(entityId) {
+		if d.Values.PkRow {
+			return d
+		}
+	}
+	return nil
+}
+
+// newTablePk — id и значения строки PK создаваемой таблицы. Черновик PK с ошибками или выключенный
+// (PK связки) остаётся поверх строки PK по умолчанию: settled = false.
+func (r *Repository) newTablePk(entityId uuid.UUID) (id uuid.UUID, v models.AttributeValues, settled bool, err error) {
+	d := r.pkDraft(entityId)
+	if d == nil {
+		return uuid.New(), models.NewPkValues(), false, nil
+	}
+	errs, err := r.AttributeErrors(entityId, d.Id, d.Values)
+	if err != nil {
+		return uuid.Nil, models.AttributeValues{}, false, err
+	}
+	if len(errs) > 0 || !d.Values.PrimaryKey {
+		return d.Id, models.NewPkValues(), false, nil
+	}
+
+	return d.Id, d.Values, true, nil
 }
 
 // writeEntity создаёт таблицу с id черновика (со строкой PK и связующими колонками) или изменяет
@@ -75,9 +117,13 @@ func (r *Repository) writeEntity(d *Draft[models.EntityValues]) error {
 		})
 	}
 
+	pkId, pk, pkSettled, err := r.newTablePk(d.Id)
+	if err != nil {
+		return err
+	}
 	var created *models.Entity
 	err = r.ChangeTables(s, func() error {
-		created, err = models.NewEntity(s, d.Id, v.Name, v.LinkTables)
+		created, err = models.NewEntity(s, d.Id, v.Name, v.LinkTables, pkId, pk)
 		if err != nil {
 			return err
 		}
@@ -88,6 +134,9 @@ func (r *Repository) writeEntity(d *Draft[models.EntityValues]) error {
 		return nil
 	})
 	if err == nil {
+		if pkSettled {
+			r.attrDrafts.remove(pkId)
+		}
 		r.refsToName(d.Id, created.NameDb())
 	}
 
@@ -142,6 +191,13 @@ func (r *Repository) PutAttribute(entityId, id uuid.UUID, v models.AttributeValu
 	}
 	if v.Link, v.PkRow, err = r.attributeRole(id); err != nil {
 		return nil, err
+	}
+	if _, written := r.entities[parentId]; !written && v.PkRow && v.PrimaryKey {
+		v.FollowPkType(r.attrDrafts.find(id).Values, func(name string) bool {
+			return !slices.ContainsFunc(r.attrDrafts.children(parentId), func(d *Draft[models.AttributeValues]) bool {
+				return d.Id != id && strcase.ToSnake(d.Values.NameDb) == name
+			})
+		})
 	}
 
 	return put(r, r.attributeKind(), parentId, id, v, how)

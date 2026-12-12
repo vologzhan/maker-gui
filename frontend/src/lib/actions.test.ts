@@ -39,7 +39,7 @@ import { HttpError } from '../api/http'
 import { toasts } from './toasts.svelte'
 import { treeStore } from './state.svelte'
 
-const goService: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, migration: null,
+const goService: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
   id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false,
   has_fields: false, fixed: false,
   entities: [{ draft: false, errors: [], 
@@ -51,7 +51,7 @@ const goService: TreeService = { draft: false, errors: [], has_migrations: true,
   controllers: [],
 }
 
-const makerService: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
+const makerService: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
   id: 'mk', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
   has_fields: true, fixed: true, entities: [],
   controllers: [{ draft: false, errors: [], 
@@ -317,7 +317,7 @@ describe('подписи меню сервиса и раздела таблиц 
 
 describe('создание связки (FAQ 28)', () => {
   it('в разделе таблиц нет отдельного пункта связки', () => {
-    const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [{ draft: false, errors: [], has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [], entities: [] } as unknown as TreeService] }))
+    const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [{ draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [], entities: [] } as unknown as TreeService] }))
       .find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
     expect(sectionCreates(section)).toEqual([expect.objectContaining({ request: { kind: 'entity', anchor: section } })])

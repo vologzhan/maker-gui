@@ -17,7 +17,7 @@ const endpoint = (over: Partial<TreeEndpoint> = {}): TreeEndpoint => ({
 const controller = (over: Partial<TreeController> = {}): TreeController => ({ draft: false, errors: [], id: 'c', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint()], ...over })
 
 function tree(entities: TreeEntity[], controllers: TreeController[], over: Partial<TreeService> = {}): TreeNode[] {
-  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null, id: 's', name: 'shop', template: 'go',
+  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 's', name: 'shop', template: 'go',
     has_entities: true, has_controllers: true, has_fields: false, fixed: false, entities, controllers, ...over }
   return flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] }))
 }

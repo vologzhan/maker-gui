@@ -65,3 +65,15 @@ func serviceId(t *testing.T, a *api, name string) string {
 	t.Fatalf("нет сервиса %s", name)
 	return ""
 }
+
+// Пустое имя остаётся черновиком: saved_name — имя на диске, удаляется записанный сервис.
+func TestDeleteServiceWithEmptyNameDraft(t *testing.T) {
+	dir := t.TempDir()
+	a := newAPI(t, dir)
+	sid := newServiceWithEndpoint(t, a)
+	a.ok("PUT", "/api/service/"+sid, map[string]any{"name": ""})
+	assert.Equal(t, "", services(a)[0]["name"])
+	assert.Equal(t, "shop", services(a)[0]["saved_name"])
+	a.ok("DELETE", "/api/service/"+sid, nil)
+	assertServiceDeleted(t, a, dir)
+}

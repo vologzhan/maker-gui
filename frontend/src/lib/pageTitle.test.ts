@@ -11,7 +11,7 @@ const endpoint: TreeEndpoint = {
 const controller: TreeController = { draft: false, errors: [], id: 'ctl', name: 'user', path: '/api/user', endpoints: [endpoint], dtos: [], }
 const service: TreeService = { draft: false, errors: [],
   id: 'svc', name: 'catalog', template: 'go', has_entities: true, has_controllers: true, has_fields: false,
-  fixed: false, entities: [entity], controllers: [controller], migration: null, has_migrations: false, has_docker: false,
+  fixed: false, entities: [entity], controllers: [controller], migration: null, has_migrations: false, has_docker: false, saved_name: '',
 }
 const data: TreeGet = { templates: ['go'], field_types: [], column_types: [], services: [service] }
 

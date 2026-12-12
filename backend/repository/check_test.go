@@ -58,7 +58,7 @@ func goShop(t *testing.T) (*Repository, *models.Service, *models.Entity) {
 	require.NoError(t, err)
 	svc, err := models.NewService(root, uuid.New(), "shop")
 	require.NoError(t, err)
-	product, err := models.NewEntity(svc, uuid.New(), "product", nil)
+	product, err := models.NewEntity(svc, uuid.New(), "product", nil, uuid.New(), models.NewPkValues())
 	require.NoError(t, err)
 	require.NoError(t, svc.Flush())
 	mustTree(t, rep)

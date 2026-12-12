@@ -10,7 +10,7 @@ const ROW_RE = (heading: string, label: string) =>
   new RegExp(`<div class="section-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
 
 function serviceNode(fixed: boolean, over: Partial<TreeService> = {}): TreeNode {
-  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
+  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
     has_fields: true, fixed, entities: [], controllers: [], ...over,
   }

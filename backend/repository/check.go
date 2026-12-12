@@ -166,7 +166,7 @@ func (r *Repository) AttributeErrors(parentId, id uuid.UUID, v models.AttributeV
 }
 
 // primaryKeyErrors — флаг PK у записанной колонки не меняется (кроме строки PK связки), новая
-// колонка — не PK; в незаписанной таблице имя id занято будущей строкой PK (Р3).
+// колонка — не PK; в незаписанной таблице PK выключается только у связки.
 func (r *Repository) primaryKeyErrors(entityId, id uuid.UUID, v models.AttributeValues) models.FieldErrors {
 	if attr, ok := r.attributes[id]; ok {
 		if attr.PrimaryKey() != v.PrimaryKey && !(v.PkRow && attr.Entity().M2m()) {
@@ -178,8 +178,10 @@ func (r *Repository) primaryKeyErrors(entityId, id uuid.UUID, v models.Attribute
 	if v.PrimaryKey && !v.PkRow {
 		errs = append(errs, models.FieldError{Name: "primary_key", Message: "new column can not be primary key"})
 	}
-	if _, written := r.entities[entityId]; !written && strcase.ToSnake(v.NameDb) == "id" {
-		errs = append(errs, models.FieldError{Name: "name_db", Message: "column 'id' is the primary key of the new table"})
+	if _, written := r.entities[entityId]; !written && v.PkRow && !v.PrimaryKey {
+		if d := r.entityDrafts.find(entityId); d == nil || !d.Values.M2m {
+			errs = append(errs, models.FieldError{Name: "primary_key", Message: "flag can not be changed"})
+		}
 	}
 
 	return errs

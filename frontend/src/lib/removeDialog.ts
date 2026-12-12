@@ -1,4 +1,5 @@
 import { noun, TEXT, type ItemKind } from './dictionary'
+import type { TreeService } from '../api/response/tree'
 import type { TreeNode } from './tree'
 import type { RemoveDialog } from './ui/RemoveConfirm.svelte'
 
@@ -13,8 +14,10 @@ function withCount(base: string, count: number): string {
 export function removeDialog(node: TreeNode, count: number): RemoveDialog {
   const name = node.name
   switch (node.kind) {
-    case 'service':
-      return dialog('service', name, withCount(TEXT.removeService, count), name)
+    case 'service': {
+      const realName = (node.data as TreeService).saved_name || name
+      return dialog('service', realName, withCount(TEXT.removeService, count), realName || null)
+    }
     case 'controller':
       return dialog('controller', name, withCount(TEXT.removeController, count))
     case 'entity':

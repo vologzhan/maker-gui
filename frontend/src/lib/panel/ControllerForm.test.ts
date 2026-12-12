@@ -16,7 +16,7 @@ function controllerNode(has_fields: boolean, template = 'maker', endpoints: Tree
     endpoints,
     dtos: [{ draft: false, errors: [], id: 'dto', name: 'ItemDto', fields: [f('a', 'title'), f('b', 'count')] }],
   }
-  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
+  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'svc', template, has_entities: false, has_controllers: true,
     has_fields, fixed: true, entities: [], controllers: [ctl],
   }

@@ -125,8 +125,9 @@ func (e *Entity) Update(nameDb string) error {
 }
 
 // NewEntity создаёт таблицу. links — цели связующих колонок связки m2m (FAQ 57): ровно две,
-// связка сразу получает FK-колонки <цель>_id; пусто — обычная таблица.
-func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string) (*Entity, error) {
+// связка сразу получает FK-колонки <цель>_id; пусто — обычная таблица. pkId, pk — строка PK
+// (NewPkValues или правки черновика).
+func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string, pkId uuid.UUID, pk AttributeValues) (*Entity, error) {
 	m2m := len(links) > 0
 	if m2m && len(links) != LinkSlots {
 		return nil, FieldErr("link_tables", "many-to-many table needs exactly %d tables", LinkSlots)
@@ -150,8 +151,7 @@ func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string) (*
 	}
 
 	entity := newEntity(node, service, []*Attribute{})
-	// новая таблица сразу получает колонку id serial primary key (FAQ 7)
-	if _, err := NewAttribute(entity, uuid.New(), AttributeValues{NameDb: "id", Type: typeconv.ColumnType{Name: "int"}, PrimaryKey: true}); err != nil {
+	if _, err := NewAttribute(entity, pkId, pk); err != nil {
 		return nil, err
 	}
 	for _, target := range links {

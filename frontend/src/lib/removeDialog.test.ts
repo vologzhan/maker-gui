@@ -3,7 +3,7 @@ import type { TreeGet, TreeService } from '../api/response/tree'
 import { columnRemoveDialog, dtoRemoveDialog, fieldRemoveDialog, removeDialog } from './removeDialog'
 import { buildTree, flatten, type TreeNode } from './tree'
 
-const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
+const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
   id: 'svc', name: 'maker-gui', template: 'maker', has_entities: true, has_controllers: true,
   has_fields: true, fixed: false,
   entities: [{ draft: false, errors: [], id: 'ent', name: 'user', attributes: [], m2m: false, relations: [] }],
@@ -25,6 +25,20 @@ describe('removeDialog', () => {
     expect(dlg.requireName).toBe('maker-gui')
     expect(dlg.title).toContain('Delete service')
     expect(dlg.text).toContain('3')
+  })
+
+  it('сервис с незаписанным именем: подтверждение по имени на диске', () => {
+    for (const name of ['', 'Bad name']) {
+      const tree = buildTree({ ...data, services: [{ ...svc, name, saved_name: 'maker-gui', draft: true }] })
+      const dlg = removeDialog(tree[0].children[0], 0)
+      expect(dlg.requireName).toBe('maker-gui')
+      expect(dlg.title).toBe('Delete service "maker-gui"?')
+    }
+  })
+
+  it('незаписанный сервис без имени: ввод имени не нужен', () => {
+    const tree = buildTree({ ...data, services: [{ ...svc, name: '', draft: true }] })
+    expect(removeDialog(tree[0].children[0], 0).requireName).toBeNull()
   })
 
   it('контроллер: подписи и текст (FAQ 14)', () => {

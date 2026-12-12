@@ -7,7 +7,7 @@ const ep: TreeEndpoint = { id: 'ep', name: 'list', method: 'GET', path: '/items'
   errors: [], request: [], response: [], }
 
 function tree(): TreeNode[] {
-  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null,
+  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'shop', template: 'go', has_entities: true, has_controllers: true,
     has_fields: false, fixed: false,
     entities: [{ draft: false, errors: [], id: 'ent', name: 'product', attributes: [], m2m: false, relations: [] }],

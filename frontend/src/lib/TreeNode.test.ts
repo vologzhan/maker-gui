@@ -5,7 +5,7 @@ import TreeNodeRow from './TreeNode.svelte'
 import { icons } from './icons'
 
 function controllerNode(): TreeNode {
-  const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go',
+  const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go',
     has_entities: false, has_controllers: true, has_fields: false, fixed: false,
     entities: [], controllers: [{ draft: false, errors: [], id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [] }] }
   const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controller')
@@ -39,7 +39,7 @@ describe('TreeNode: строка меню (FAQ 3)', () => {
 
 describe('TreeNode: метка связки (FAQ 28)', () => {
   function entityRow(m2m: boolean) {
-    const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go',
+    const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go',
       has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [],
       entities: [{ draft: false, errors: [], id: 'pt', name: 'post_tag', attributes: [], m2m, relations: [] }] }
     const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'entity')
@@ -58,7 +58,7 @@ describe('TreeNode: метка связки (FAQ 28)', () => {
 
 describe('TreeNode: значок по типу узла', () => {
   function rowOf(kind: TreeNode['kind']): string {
-    const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, migration: null, id: 'go', name: 'shop', template: 'go',
+    const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go',
       has_entities: true, has_controllers: true, has_fields: false, fixed: false,
       entities: [{ draft: false, errors: [], id: 'e', name: 'product', attributes: [], m2m: false, relations: [] }],
       controllers: [{ draft: false, errors: [], id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [
