@@ -2,8 +2,7 @@
   import { TEXT } from '../dictionary'
   import { fieldMessage } from '../ui/fieldErrors'
   import type { TreeEntity } from '../../api/response/tree'
-  import { entity } from '../../api/controller/entity'
-  import { saveForm } from '../actions'
+  import { renameEntity, saveForm } from '../actions'
   import type { TreeNode } from '../tree'
   import RowActions from '../ui/RowActions.svelte'
   import CollapseBlock from './CollapseBlock.svelte'
@@ -12,7 +11,6 @@
   import HeadName from './HeadName.svelte'
   import RemoveNodeButton from './RemoveNodeButton.svelte'
   import { nodeTarget } from './goTo'
-  import { entityUpdate } from './requests'
 
   let { node }: { node: TreeNode } = $props()
 </script>
@@ -21,7 +19,7 @@
   {@const data = child.data as TreeEntity}
   <CollapseBlock issueKey={child.key}>
     {#snippet head()}
-      <HeadName name={data.name} message={fieldMessage(data.errors, 'name')} onsave={(name) => saveForm(() => entity.update(entityUpdate(data, { name })))} />
+      <HeadName name={data.name} message={fieldMessage(data.errors, 'name')} onsave={(name) => saveForm(() => renameEntity(data, name))} />
     {/snippet}
     {#snippet actions()}
       <RowActions goTo={nodeTarget(child, TEXT.goToTable)}><RemoveNodeButton node={child} /></RowActions>

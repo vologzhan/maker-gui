@@ -1,9 +1,11 @@
 <script lang="ts">
-  let { text, warning = false, pre = false }: { text: string; warning?: boolean; pre?: boolean } = $props()
+  let { text, warning = false, pre = false, hint = false }: { text: string; warning?: boolean; pre?: boolean; hint?: boolean } = $props()
 </script>
 
 {#if pre}
   <pre class="message" class:warning role={warning ? undefined : 'alert'}>{text}</pre>
+{:else if hint}
+  <span class="message hint">{text}</span>
 {:else}
   <span class="message" class:warning role={warning ? undefined : 'alert'}>{text}</span>
 {/if}
@@ -20,5 +22,8 @@
   }
   .warning {
     color: var(--warn);
+  }
+  .hint {
+    color: var(--muted);
   }
 </style>

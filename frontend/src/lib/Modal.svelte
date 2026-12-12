@@ -2,12 +2,17 @@
   import Message from './ui/Message.svelte'
   import { TEXT } from './dictionary'
   import type { Snippet } from 'svelte'
+  import { onMount } from 'svelte'
   import { confirmKey } from './confirmKey'
+  import { focusOrigin, focusWhenEnabled, trapTab } from './focusTrap'
 
   let {
     title,
     error = '',
     ready = true,
+    busy = false,
+    wide = false,
+    start = focusFirstInput,
     confirmLabel,
     confirmVariant = 'primary',
     onconfirm,
@@ -17,6 +22,9 @@
     title: string
     error?: string
     ready?: boolean
+    busy?: boolean
+    wide?: boolean
+    start?: (dialog: HTMLElement) => void
     confirmLabel: string
     confirmVariant?: 'primary' | 'danger'
     onconfirm: () => void
@@ -26,14 +34,25 @@
 
   let dialog: HTMLDivElement
 
-  function focusFirstField(node: HTMLElement) {
-    node.querySelector('input')?.focus()
+  function focusFirstInput(root: HTMLElement) {
+    root.querySelector('input')?.focus()
   }
 
+  onMount(() => {
+    const returnTo = focusOrigin()
+    start(dialog)
+
+    return () => focusWhenEnabled(returnTo)
+  })
+
   function onkeydown(event: KeyboardEvent) {
+    if (event.key === 'Tab') {
+      trapTab(dialog, event)
+      return
+    }
     const target = event.target
     const onButton = target instanceof HTMLButtonElement && dialog.contains(target)
-    const action = confirmKey(event.key, ready, onButton, event.isComposing)
+    const action = confirmKey(event.key, ready, onButton, event.isComposing, busy, event.repeat)
     if (event.key === 'Enter' && !onButton) event.preventDefault()
     if (action === 'confirm') onconfirm()
     else if (action === 'cancel') oncancel()
@@ -43,15 +62,15 @@
 <svelte:window onkeydown={onkeydown} />
 
 <div class="backdrop" role="presentation">
-  <div class="dialog" role="dialog" bind:this={dialog} use:focusFirstField aria-modal="true" aria-label={title}>
+  <div class="dialog" class:wide role="dialog" bind:this={dialog} aria-modal="true" aria-label={title}>
     <h3>{title}</h3>
     {@render children?.()}
     {#if error}
       <div class="error"><Message text={error} /></div>
     {/if}
     <div class="actions">
-      <button onclick={oncancel}>{TEXT.cancel}</button>
-      <button class={confirmVariant} disabled={!ready} onclick={onconfirm}>{confirmLabel}</button>
+      <button disabled={busy} onclick={oncancel}>{TEXT.cancel}</button>
+      <button class={confirmVariant} disabled={!ready || busy} onclick={onconfirm}>{confirmLabel}</button>
     </div>
   </div>
 </div>
@@ -73,6 +92,10 @@
     background: var(--surface);
     border-radius: 6px;
     box-shadow: var(--shadow-dialog);
+  }
+  .dialog.wide {
+    width: var(--dialog-width-wide);
+    max-width: calc(100vw - 32px);
   }
   h3 {
     margin: 0 0 8px;

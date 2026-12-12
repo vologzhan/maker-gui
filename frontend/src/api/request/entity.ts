@@ -13,10 +13,15 @@ export type EntityUpdate = {
   name: string
   m2m: boolean
   link_columns: Uuid[]
+  version: string
+  choices: EntityLinkChoice[]
 }
 
 export type EntityDelete = {
   id: Uuid
+  preview: boolean
+  version: string
+  choices: EntityLinkChoice[]
 }
 
 export type EntityFieldError = {
@@ -24,3 +29,25 @@ export type EntityFieldError = {
   message: string
 }
 
+export type EntityLinked = {
+  version: string
+  links: EntityLink[]
+}
+
+export type EntityLink = {
+  id: Uuid
+  text: string
+  new_name: string
+  m2m: boolean
+  draft: boolean
+  kind: string
+  actions: string[]
+  default: string
+  causes: Uuid[]
+  owner: Uuid | null
+}
+
+export type EntityLinkChoice = {
+  id: Uuid
+  action: string
+}

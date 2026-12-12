@@ -139,6 +139,25 @@ export function flatten(roots: TreeNode[]): TreeNode[] {
   return out
 }
 
+function recordIds(node: TreeNode): string[] {
+  switch (node.kind) {
+    case 'entity':
+      return (node.data as TreeEntity).attributes.map((a) => a.id)
+    case 'controller':
+      return (node.data as TreeController).dtos.flatMap((d) => [d.id, ...d.fields.map((f) => f.id)])
+    case 'endpoint': {
+      const { request, response } = node.data as TreeEndpoint
+      return [...request, ...response].map((f) => f.id)
+    }
+    default:
+      return []
+  }
+}
+
+export function hasRecord(roots: TreeNode[], id: string): boolean {
+  return flatten(roots).some((n) => n.id === id || recordIds(n).includes(id))
+}
+
 export function samePath(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((seg, i) => seg === b[i])
 }
@@ -155,10 +174,6 @@ export function resolveSelection(roots: TreeNode[], prev: { key: string | null; 
     if (found) return found
   }
   return null
-}
-
-export function countRemoved(node: TreeNode): number {
-  return node.children.reduce((sum, c) => sum + (isVirtual(c.kind) ? 0 : 1) + countRemoved(c), 0)
 }
 
 export function resolveLegacyPath(path: string[]): string[] {

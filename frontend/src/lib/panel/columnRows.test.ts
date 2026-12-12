@@ -93,6 +93,13 @@ describe('columnRows: связка (FAQ 28, 40, 41)', () => {
     expect(typeLocked(link)).toBe(true)
   })
 
+  it('колонка составного ключа без цели — без удаления, тип редактируется (№6)', () => {
+    const [keyPart] = columnRows([column('post_id', 'int', { primary_key: true })], true)
+    expect(keyPart.isPk).toBe(false)
+    expect(canRemove(keyPart)).toBe(false)
+    expect(typeLocked(keyPart)).toBe(false)
+  })
+
   it('обычная колонка — удаляется, тип редактируется', () => {
     const [plain] = columnRows([column('title', 'string')])
     expect(canRemove(plain)).toBe(true)

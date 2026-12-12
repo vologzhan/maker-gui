@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addLabel, addProps, noneLabel, removeLabel } from './dictionary'
+import { actionTitle, addLabel, addProps, noneLabel, plural, removeLabel } from './dictionary'
 
 describe('подписи + и корзины (FAQ 13)', () => {
   it('«Добавить <что>» для всех видов', () => {
@@ -39,5 +39,25 @@ describe('noneLabel: пустой список — «No» и множестве�
   it('выводится из many', () => {
     expect(noneLabel('column')).toBe('No columns')
     expect(noneLabel('dto')).toBe('No dto types')
+  })
+})
+
+describe('plural: число и вид в одном тексте', () => {
+  it('единственное и множественное число по ENTITY, строчными', () => {
+    expect(plural('controller', 2)).toBe('2 controllers')
+    expect(plural('endpoint', 1)).toBe('1 endpoint')
+    expect(plural('dto', 1)).toBe('1 dto type')
+    expect(plural('column', 0)).toBe('0 columns')
+  })
+})
+
+describe('actionTitle: полное название действия для строки', () => {
+  it('удаление называет объект строки, остальные действия — как есть', () => {
+    expect(actionTitle('delete', 'column')).toBe('Delete column')
+    expect(actionTitle('delete', 'table')).toBe('Delete table')
+    expect(actionTitle('delete')).toBe('Delete')
+    expect(actionTitle('unlink', 'table')).toBe('Unlink')
+    expect(actionTitle('rename', 'column')).toBe('Rename')
+    expect(actionTitle('keep', 'field')).toBe('Keep')
   })
 })

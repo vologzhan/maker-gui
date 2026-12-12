@@ -113,9 +113,12 @@ func (r *Repository) PutDto(controllerId, id uuid.UUID, v models.DtoValues, how 
 // полей на новый тип по id переводятся в его имя.
 func (r *Repository) writeDto(d *Draft[models.DtoValues]) error {
 	if dto, ok := r.dtos[d.Id]; ok {
+		old := dto.Name()
 		if err := dto.Update(d.Values.Name); err != nil {
 			return err
 		}
+		r.renameDtoDrafts(dto.Controller().Id(), old, dto.Name())
+
 		return dto.Controller().Service().Flush()
 	}
 	c, err := r.Controller(d.ParentId)
@@ -138,6 +141,16 @@ func (r *Repository) writeDto(d *Draft[models.DtoValues]) error {
 	}
 
 	return nil
+}
+
+// renameDtoDrafts — черновики полей контроллера controllerId с типом old получают новое имя типа
+// name (№18): окна нет, ссылка следует за именем.
+func (r *Repository) renameDtoDrafts(controllerId uuid.UUID, old, name string) {
+	for _, d := range r.fieldDrafts.items {
+		if d.Values.Type.Name == old && r.parentOf(d.ParentId) == controllerId {
+			d.Values.Type.Name = name
+		}
+	}
 }
 
 func (r *Repository) fieldKind() draftKind[models.FieldValues] {

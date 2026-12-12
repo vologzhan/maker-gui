@@ -30,6 +30,8 @@ export function attributeUpdate(d: TreeAttribute, change: AttributeChange): Attr
     nullable,
     primary_key: change.primary_key ?? d.primary_key,
     unique: change.unique ?? d.unique,
+    version: '',
+    choices: [],
   }
 }
 
@@ -40,7 +42,7 @@ function keptDefault(d: TreeAttribute, type: string, nullable: boolean, fkTable?
 }
 
 export function entityUpdate(d: TreeEntity, change: { name?: string }): EntityUpdate {
-  return { id: d.id, name: change.name ?? d.name, m2m: d.m2m, link_columns: [] }
+  return { id: d.id, name: change.name ?? d.name, m2m: d.m2m, link_columns: [], version: '', choices: [] }
 }
 
 export function serviceUpdate(d: TreeService, change: { name?: string; template?: string }): ServiceUpdate {

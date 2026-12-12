@@ -9,6 +9,7 @@ export type DtoUpdate = {
 }
 
 export type DtoDelete = {
+  linked: DtoLinked | null
 }
 
 export type DtoFieldError = {
@@ -16,3 +17,17 @@ export type DtoFieldError = {
   message: string
 }
 
+export type DtoLinked = {
+  version: string
+  links: DtoLink[]
+}
+
+export type DtoLink = {
+  id: Uuid
+  text: string
+  draft: boolean
+  kind: string
+  actions: string[]
+  default: string
+  causes: Uuid[]
+}

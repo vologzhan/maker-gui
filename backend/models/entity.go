@@ -3,8 +3,6 @@ package models
 import (
 	"fmt"
 	stdslices "slices"
-	"strconv"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker"
@@ -24,7 +22,8 @@ type Entity struct {
 	service    *Service
 	attributes []*Attribute
 	// pair — явная связующая пара (id колонок): прочитанная из файлов в Service.Entities или заданная
-	// правкой; nil — пары нет, действует правило №9 (Links).
+	// правкой; nil — пары нет, действует правило №9 (Links); пустая — пары нет и правило №9 не
+	// действует (разорванная пара, Р7). Колонка пары может остаться без цели (№6).
 	pair []uuid.UUID
 }
 
@@ -59,13 +58,9 @@ func (e *Entity) MustAttributes() []*Attribute {
 	return e.attributes
 }
 
-// Delete — таблица удаляется, если на неё не ссылаются FK-колонки других таблиц (409, FAQ 7);
-// ссылка таблицы на себя не мешает.
+// Delete удаляет таблицу. Ссылки на неё разбирает список связанных сущностей до удаления
+// (DeleteTableLinks, TASK п. 4).
 func (e *Entity) Delete() error {
-	if err := e.checkNotReferenced(); err != nil {
-		return err
-	}
-
 	err := e.node.Delete()
 	if err != nil {
 		return err
@@ -74,45 +69,6 @@ func (e *Entity) Delete() error {
 	e.service.entities = slices.Delete(e.service.entities, e)
 
 	return nil
-}
-
-// checkNotReferenced — 409 со списком «таблица.колонка», если на таблицу ссылаются FK других таблиц.
-func (e *Entity) checkNotReferenced() error {
-	refs, err := e.referencing()
-	if err != nil {
-		return err
-	}
-	if len(refs) > 0 {
-		return conflict("table '%s' is referenced by %s", e.NameDb(), strings.Join(refs, ", "))
-	}
-
-	return nil
-}
-
-// referencing — колонки других таблиц сервиса, ссылающиеся на e, в виде «таблица.колонка».
-func (e *Entity) referencing() ([]string, error) {
-	entities, err := e.service.Entities()
-	if err != nil {
-		return nil, err
-	}
-
-	var refs []string
-	for _, other := range entities {
-		if other == e {
-			continue
-		}
-		attrs, err := other.Attributes()
-		if err != nil {
-			return nil, err
-		}
-		for _, a := range attrs {
-			if a.FkTable() == e.NameDb() {
-				refs = append(refs, other.NameDb()+"."+a.NameDb())
-			}
-		}
-	}
-
-	return refs, nil
 }
 
 // Update переименовывает таблицу.
@@ -125,11 +81,12 @@ func (e *Entity) Update(nameDb string) error {
 }
 
 // NewEntity создаёт таблицу. links — цели связующих колонок связки m2m (FAQ 57): ровно две,
-// связка сразу получает FK-колонки <цель>_id; пусто — обычная таблица. pkId, pk — строка PK
-// (NewPkValues или правки черновика).
-func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string, pkId uuid.UUID, pk AttributeValues) (*Entity, error) {
-	m2m := len(links) > 0
-	if m2m && len(links) != LinkSlots {
+// связка сразу получает FK-колонки <цель>_id. Без целей pair — готовая связующая пара связки,
+// колонки которой пишутся позже (Р4, №32); пусто и то и другое — обычная таблица. pkId, pk —
+// строка PK (NewPkValues или правки черновика).
+func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string, pair []uuid.UUID, pkId uuid.UUID, pk AttributeValues) (*Entity, error) {
+	m2m := len(links) > 0 || len(pair) > 0
+	if len(links) > 0 && len(links) != LinkSlots {
 		return nil, FieldErr("link_tables", "many-to-many table needs exactly %d tables", LinkSlots)
 	}
 	if err := service.checkEntityNameFree(nameDb, nil); err != nil {
@@ -154,6 +111,9 @@ func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string, pk
 	if _, err := NewAttribute(entity, pkId, pk); err != nil {
 		return nil, err
 	}
+	if len(links) == 0 && len(pair) > 0 {
+		entity.pair = stdslices.Clone(pair)
+	}
 	for _, target := range links {
 		attr, err := entity.newLink(target)
 		if err != nil {
@@ -165,25 +125,18 @@ func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string, pk
 	return entity, nil
 }
 
-// newLink — связующая колонка связки: FK на target с именем <target>_id; занято (самоссылка) —
-// с номером от 2: user_id, user_id_2 (связи User, User2).
+// newLink — связующая колонка связки: FK на target с автоименем <target>_<pk цели>; занятое
+// (самоссылка, ручное имя связи) — со следующим номером: user_id, user_id_2 (№3, FkName).
 func (e *Entity) newLink(target string) (*Attribute, error) {
 	v := AttributeValues{Type: typeconv.ColumnType{Name: typeconv.ColumnFk}, FkTable: target}
 	if err := e.ResolveFk(&v); err != nil {
 		return nil, err
 	}
-	name := target + "_id"
-	for i := 2; ; i++ {
-		err := e.CheckAttributeNameFree(name, uuid.Nil)
-		if !nameTaken(err) {
-			if err != nil {
-				return nil, err
-			}
-			break
-		}
-		name = target + "_id_" + strconv.Itoa(i)
+	taken, err := e.TakenColumnNames()
+	if err != nil {
+		return nil, err
 	}
-	v.NameDb = name
+	v.NameDb = FkName(target, v.FkColumn, taken)
 
 	return NewAttribute(e, uuid.New(), v)
 }
@@ -354,6 +307,24 @@ func (e *Entity) setPair(columns []uuid.UUID) (bool, error) {
 	return true, nil
 }
 
+// FixPair фиксирует связующую пару связки, выведенную по правилу №9: разрыв или удаление колонок
+// её не сменит. Пары нет — фиксируется её отсутствие.
+func (e *Entity) FixPair() error {
+	if !e.M2m() || e.pair != nil {
+		return nil
+	}
+	links, err := e.links()
+	if err != nil {
+		return err
+	}
+	e.pair = []uuid.UUID{}
+	for _, a := range links {
+		e.pair = append(e.pair, a.Id())
+	}
+
+	return nil
+}
+
 // ResetM2mNames убирает из names ручные имена обеих m2m-сторон связки: после смены пары у сторон
 // другая цель или другая сторона.
 func (e *Entity) ResetM2mNames(names RelationNames) {
@@ -375,6 +346,7 @@ func (e *Entity) relTable() RelTable {
 }
 
 // readLinkPair — явная пара связки из файлов сервиса files (linkPair); не связка — пары нет.
+// Разорванная пара (pairBroken, Р7) хранится явно пустой: иначе Links снова угадает её по двум FK.
 func (e *Entity) readLinkPair(files map[string][]fileRelation) error {
 	if !e.M2m() {
 		return nil
@@ -382,25 +354,39 @@ func (e *Entity) readLinkPair(files map[string][]fileRelation) error {
 	if _, err := e.Attributes(); err != nil {
 		return err
 	}
-	if pair, ok := linkPair(e.relTable(), files); ok {
+	t := e.relTable()
+	if pair, ok := linkPair(t, files); ok {
 		e.pair = pair[:]
+	} else if pairBroken(t, files) {
+		e.pair = []uuid.UUID{}
+	}
+
+	return nil
+}
+
+// CheckDisablePk — PK связки можно выключить: обе связующие колонки на месте и с целью (№6:
+// колонка пары бывает и без цели). Ссылки на связку разбирает список (DisablePkLinks, TASK п. 5).
+func (e *Entity) CheckDisablePk() error {
+	links, err := e.links()
+	if err != nil {
+		return err
+	}
+	if len(links) != LinkSlots || stdslices.ContainsFunc(links, func(a *Attribute) bool { return a.FkTable() == "" }) {
+		return FieldErr("primary_key", "primary key of table '%s' can be disabled only when both link columns are set", e.NameDb())
 	}
 
 	return nil
 }
 
 // DisablePk выключает PK связки (FAQ 29): строка PK удаляется из файла, обе связующие колонки
-// получают ,pk. 409 — на связку ссылаются FK (как FAQ 7) или в файле нет двух связующих.
+// получают ,pk. Ошибка поля primary_key — не прошла CheckDisablePk.
 func (e *Entity) DisablePk(pk *Attribute) error {
-	if err := e.checkNotReferenced(); err != nil {
-		return FieldErr("primary_key", "%s", err.Error())
+	if err := e.CheckDisablePk(); err != nil {
+		return err
 	}
 	links, err := e.links()
 	if err != nil {
 		return err
-	}
-	if len(links) != LinkSlots {
-		return FieldErr("primary_key", "primary key of table '%s' can be disabled only when both link columns are set", e.NameDb())
 	}
 	if err := pk.node.Delete(); err != nil {
 		return err

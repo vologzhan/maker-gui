@@ -39,7 +39,16 @@ describe('m2mRow', () => {
     expect(state.selects[1].value).toBeNull()
     expect(state.selects[1].empty).toBe(true)
 
-    expect(pickLinkColumn(tbl, 1, 'c')).toEqual({ id: 'link', name: 'x_z', m2m: true, link_columns: ['a', 'c'] })
+    expect(pickLinkColumn(tbl, 1, 'c')).toEqual({ id: 'link', name: 'post_tag', m2m: true, link_columns: ['a', 'c'] })
+    const unnamed = { ...entity([fk('a', 'x'), fk('b', 'y'), fk('c', 'z')], true), name: '' }
+    pickLinkColumn(unnamed, 0, 'a')
+    expect(pickLinkColumn(unnamed, 1, 'c')?.name).toBe('x_z')
+  })
+
+  it('наполовину разорванная связка: целая колонка видна в первом списке, второй пуст', () => {
+    const state = m2mRowState(entity([link('a', 'post'), fk('c', 'user')], true))
+    expect(state.selects.map((s) => s.value)).toEqual(['a', null])
+    expect(state.selects[1].empty).toBe(true)
   })
 
   it('смена пары: имя по умолчанию следует за таблицами, ручное имя сохраняется', () => {

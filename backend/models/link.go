@@ -7,11 +7,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// Связующая пара связки (FAQ 7, 9, 17, 19): две FK-колонки связки с таблицами. Выводится из кода
-// связей и из схемы, без меток. Колонки пары — в порядке колонок файла таблицы.
+// Связующая пара связки (FAQ 7, 9, 17, 19): две колонки связки. Выводится из кода связей и из
+// схемы, без меток. Колонки пары — в порядке колонок файла таблицы.
 
 // linkPair — связующая пара связки t по записанным связям files (таблица → её связи):
-// колонки с ,pk (PK выключен), иначе m2m-связь в любой цели, иначе правило №9.
+// колонки с ,pk (PK выключен), иначе m2m-связь в любой цели, иначе — если пару не разорвали
+// (pairBroken) — правило №9.
 func linkPair(t RelTable, files map[string][]fileRelation) ([2]uuid.UUID, bool) {
 	if pair, ok := pkPair(t); ok {
 		return pair, true
@@ -19,8 +20,23 @@ func linkPair(t RelTable, files map[string][]fileRelation) ([2]uuid.UUID, bool) 
 	if pair, ok := m2mPair(t, files); ok {
 		return pair, true
 	}
+	if pairBroken(t, files) {
+		return [2]uuid.UUID{}, false
+	}
 
 	return defaultLinkPair(t)
+}
+
+// pairBroken — связи связки записаны, m2m-связи нет, а FK-колонок с таблицами две (Р7): пару
+// разорвали, вторая FK может быть посторонней — пара не угадывается.
+func pairBroken(t RelTable, files map[string][]fileRelation) bool {
+	written := slices.ContainsFunc(files[t.Name], func(r fileRelation) bool { return r.tag == "rel:"+RelBelongsTo })
+	if !written {
+		return false
+	}
+	_, two := defaultLinkPair(t)
+
+	return two
 }
 
 // defaultLinkPair — правило №9: ровно две FK-колонки с таблицей — они, иначе пары нет.
@@ -35,11 +51,11 @@ func defaultLinkPair(t RelTable) ([2]uuid.UUID, bool) {
 	return filePairOf(t, ids...)
 }
 
-// pkPair — FK-колонки с ,pk: при выключенном PK их ровно две (DisablePk).
+// pkPair — колонки с ,pk: при выключенном PK их ровно две (DisablePk), с таблицей или без (№6).
 func pkPair(t RelTable) ([2]uuid.UUID, bool) {
 	var ids []uuid.UUID
 	for _, c := range t.Columns {
-		if c.Pk && c.FkTable != "" {
+		if c.Pk {
 			ids = append(ids, c.Id)
 		}
 	}

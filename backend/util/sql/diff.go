@@ -289,9 +289,10 @@ func (c cuts) cut(pairs []tablePair, waits []int, i int) {
 }
 
 // renderer — SQL перехода old → new; detached — колонки (по id), чьи FK ссылаются
-// на пересоздаваемые колонки: ограничение снимается до всех правок и ставится после
-// (иначе DROP COLUMN цели падает на зависимом ограничении); cuts — ссылки, разорванные
-// ради порядка таблиц.
+// на пересоздаваемые или удаляемые из оставшейся таблицы колонки: ограничение снимается до
+// всех правок и ставится после (иначе DROP COLUMN цели падает на зависимом ограничении);
+// cuts — ссылки, разорванные ради порядка таблиц, и ссылки на колонки, добавляемые в
+// существующую таблицу (ставятся после всех правок, Р8).
 type renderer struct {
 	oldRefs, newRefs refs
 	detached         map[uuid.UUID]bool
@@ -300,6 +301,7 @@ type renderer struct {
 
 func render(pairs []tablePair, oldRefs, newRefs refs) string {
 	pairs, cuts := orderPairs(pairs)
+	deferAddedTargets(pairs, newRefs, cuts.deferred)
 	r := &renderer{oldRefs, newRefs, detachedFks(pairs, oldRefs), cuts}
 
 	var sqls []string
@@ -477,13 +479,14 @@ func (r *renderer) alterFk(p tablePair, c columnPair) []string {
 	return sqls
 }
 
-// detachedFks — колонки с FK на колонку, которую переход пересоздаёт (recreate).
+// detachedFks — колонки с FK на колонку, которую переход пересоздаёт (recreate) или удаляет
+// из оставшейся таблицы (Р8).
 func detachedFks(pairs []tablePair, oldRefs refs) map[uuid.UUID]bool {
-	recreated := map[uuid.UUID]bool{}
+	gone := map[uuid.UUID]bool{}
 	for _, p := range pairs {
 		for _, c := range p.columns {
-			if recreate(c) {
-				recreated[c.old.Id] = true
+			if recreate(c) || p.new != nil && c.old != nil && c.new == nil {
+				gone[c.old.Id] = true
 			}
 		}
 	}
@@ -494,12 +497,35 @@ func detachedFks(pairs []tablePair, oldRefs refs) map[uuid.UUID]bool {
 			if c.old == nil || c.old.FkTable == "" {
 				continue
 			}
-			if ids, ok := oldRefs[[2]string{c.old.FkTable, c.old.FkColumn}]; ok && recreated[ids[1]] {
+			if ids, ok := oldRefs[[2]string{c.old.FkTable, c.old.FkColumn}]; ok && gone[ids[1]] {
 				detached[c.old.Id] = true
 			}
 		}
 	}
 	return detached
+}
+
+// deferAddedTargets добавляет в deferred колонки с FK на колонку, которую переход добавляет в
+// существующую таблицу (Р8): ограничение ставится после всех правок, когда цель уже есть.
+func deferAddedTargets(pairs []tablePair, newRefs refs, deferred map[uuid.UUID]bool) {
+	added := map[uuid.UUID]bool{}
+	for _, p := range pairs {
+		for _, c := range p.columns {
+			if p.old != nil && c.old == nil {
+				added[c.new.Id] = true
+			}
+		}
+	}
+	for _, p := range pairs {
+		for _, c := range p.columns {
+			if c.new == nil || c.new.FkTable == "" {
+				continue
+			}
+			if ids, ok := newRefs[[2]string{c.new.FkTable, c.new.FkColumn}]; ok && added[ids[1]] {
+				deferred[c.new.Id] = true
+			}
+		}
+	}
 }
 
 // withoutDeferred — таблица без ссылок, которые ставятся после всех правок.

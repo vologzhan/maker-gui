@@ -1,0 +1,196 @@
+package models
+
+import (
+	"slices"
+
+	"github.com/google/uuid"
+	"github.com/vologzhan/maker-common/strcase"
+)
+
+// RenameTableLinks — список при переименовании таблицы root в newName (№3, №4, №14, №19, №21):
+// FK-колонки на неё с автоименем, в том числе её ссылки на себя, и связки с автоименем; под
+// связкой — автоимена ссылок на неё, на всю глубину. По умолчанию Rename; ручные имена не входят.
+func RenameTableLinks(g LinkGraph, root uuid.UUID, newName string) LinkList {
+	r := newRenamer(g)
+	r.tableNames[root] = newName
+	for queue := []uuid.UUID{root}; len(queue) > 0; queue = queue[1:] {
+		target, _ := g.table(queue[0])
+		r.renameColumns(target, target.PkName)
+		queue = append(queue, r.renameLinkTables(root, target)...)
+	}
+
+	return r.rows.list(root, g, false)
+}
+
+// PkEditLinks — список при правке PK таблицы root: автоимена ссылок по новому имени PK newPk
+// (итоговое имя — PkNameAfter) и предупреждение о смене типа warning (№15, №24).
+func PkEditLinks(g LinkGraph, root uuid.UUID, newPk string, warning PkWarning) LinkList {
+	r := newRenamer(g)
+	target, _ := g.table(root)
+	r.renameColumns(target, newPk)
+	list := r.rows.list(root, g, false)
+	list.Warning = warning
+
+	return list
+}
+
+// renamer — строки списка переименований и имена, уже выданные строкам: они заняты для следующих.
+type renamer struct {
+	g          LinkGraph
+	rows       *linkRows
+	tableNames map[uuid.UUID]string
+	columns    map[uuid.UUID][]Named
+}
+
+func newRenamer(g LinkGraph) *renamer {
+	return &renamer{
+		g:          g,
+		rows:       &linkRows{byId: map[uuid.UUID]*Link{}, order: map[uuid.UUID][2]int{}},
+		tableNames: map[uuid.UUID]string{},
+		columns:    map[uuid.UUID][]Named{},
+	}
+}
+
+// newTableName — имя таблицы после правки: новое, если её переименовывают, иначе прежнее.
+func (r *renamer) newTableName(t GraphTable) string {
+	if name, ok := r.tableNames[t.Id]; ok {
+		return name
+	}
+
+	return t.Name
+}
+
+// renameColumns — строки колонок, ссылающихся на target с автоименем, с новым именем по новому
+// имени таблицы и PK newPk; новое имя равно старому — строки нет. Слои колонки проверяются порознь:
+// имя слоя — по цели этого же слоя; в строке — имя первого подходящего.
+func (r *renamer) renameColumns(target GraphTable, newPk string) {
+	for ci, c := range r.g.Columns {
+		auto := autoLayers(c, target)
+		if len(auto) == 0 || r.rows.addCause(c.Id, target.Id) {
+			continue
+		}
+		name := FkName(r.newTableName(target), newPk, r.takenColumns(c))
+		var renames []LinkOpKind
+		for _, l := range auto {
+			switch {
+			case l.Name == name:
+			case l.Draft:
+				renames = append(renames, OpRenameDraft)
+			default:
+				renames = append(renames, OpRenameColumn)
+			}
+		}
+		if len(renames) == 0 {
+			continue
+		}
+		r.columns[c.Table] = append(r.columns[c.Table], Named{Id: c.Id, Name: name})
+		table, ti := r.g.table(c.Table)
+		r.rows.add(c.Id, [2]int{ti, ci}, target.Id, Link{
+			Text: table.Name + "." + auto[0].Name, NewName: name, Draft: c.draft(), Kind: KindColumn,
+			Actions: []LinkAction{ActionRename, ActionKeep}, Default: ActionRename, renames: renames,
+		})
+	}
+}
+
+// autoLayers — слои колонки c, которые ссылаются на target и чьё имя — автоимя этой ссылки.
+func autoLayers(c GraphColumn, target GraphTable) []GraphLayer {
+	var out []GraphLayer
+	for _, l := range c.Layers {
+		if l.Target == target.Id && AutoFkName(l.Name, target.Name, target.PkName, c.Link) {
+			out = append(out, l)
+		}
+	}
+
+	return out
+}
+
+// takenColumns — имена, занятые для нового имени колонки c: другие колонки её таблицы, имена
+// Reserved и имена, выданные строкам этого списка.
+func (r *renamer) takenColumns(c GraphColumn) []Named {
+	table, _ := r.g.table(c.Table)
+	var taken []Named
+	for _, other := range r.g.Columns {
+		if other.Table == c.Table && other.Id != c.Id {
+			for _, l := range other.Layers {
+				taken = append(taken, Named{Id: other.Id, Name: l.Name})
+			}
+		}
+	}
+	for _, name := range table.Reserved {
+		taken = append(taken, Named{Name: name})
+	}
+
+	return append(taken, r.columns[c.Table]...)
+}
+
+// renameLinkTables — строки связок с автоименем, у которых связующая колонка ссылается на target;
+// возвращает связки, раскрываемые впервые (каждая — один раз). Имя связки следует за колонкой того же
+// слоя: записанную связку не меняет ссылка только из черновика (цель не записана).
+func (r *renamer) renameLinkTables(root uuid.UUID, target GraphTable) []uuid.UUID {
+	var next []uuid.UUID
+	for _, c := range r.g.Columns {
+		link, ti := r.g.table(c.Table)
+		refers := slices.ContainsFunc(c.Layers, func(l GraphLayer) bool { return l.Target == target.Id && l.Draft == link.Draft })
+		if !c.Link || c.Table == root || !refers || r.rows.addCause(c.Table, target.Id) {
+			continue
+		}
+		name, ok := r.linkTableName(link, target)
+		if !ok || name == link.Name {
+			continue
+		}
+		r.tableNames[link.Id] = name
+		r.rows.add(link.Id, [2]int{ti, -1}, target.Id, Link{
+			Text: link.Name, NewName: name, M2m: true, Draft: link.Draft, Kind: KindTable,
+			Actions: []LinkAction{ActionRename, ActionKeep}, Default: ActionRename,
+		})
+		next = append(next, link.Id)
+	}
+
+	return next
+}
+
+// linkTableName — новое имя связки link с автоименем при переименовании её цели target (Р2);
+// занятое — следующий свободный номер. Прежние имена таблиц, которые тоже переименуют, заняты: связки
+// переименовываются раньше корня, а у строки могут выбрать Keep. false — связка не m2m, пары нет или имя ручное.
+func (r *renamer) linkTableName(link GraphTable, target GraphTable) (string, bool) {
+	targets, ok := r.linkTargets(link)
+	if !link.M2m || !ok {
+		return "", false
+	}
+	stem, suffix, ok := renamedLinkTable(link.Name, targets, target.Name, r.newTableName(target))
+	if !ok {
+		return "", false
+	}
+	var taken []Named
+	for _, t := range r.g.Tables {
+		if t.Id != link.Id {
+			taken = append(taken, Named{Id: t.Id, Name: t.Name}, Named{Id: t.Id, Name: r.newTableName(t)})
+		}
+	}
+	if name := stem + suffix; FreeName(name, taken, strcase.ToKebab) == name {
+		return name, true
+	}
+
+	return FreeName(stem, taken, strcase.ToKebab), true
+}
+
+// linkTargets — прежние имена целей связующих колонок связки в порядке колонок; false — их не две.
+func (r *renamer) linkTargets(link GraphTable) ([LinkSlots]string, bool) {
+	var names []string
+	for _, c := range r.g.Columns {
+		l := slices.IndexFunc(c.Layers, func(l GraphLayer) bool { return l.Target != uuid.Nil })
+		if c.Table != link.Id || !c.Link || l < 0 {
+			continue
+		}
+		t, i := r.g.table(c.Layers[l].Target)
+		if i < 0 {
+			return [LinkSlots]string{}, false
+		}
+		names = append(names, t.Name)
+	}
+	if len(names) != LinkSlots {
+		return [LinkSlots]string{}, false
+	}
+
+	return [LinkSlots]string{names[0], names[1]}, true
+}

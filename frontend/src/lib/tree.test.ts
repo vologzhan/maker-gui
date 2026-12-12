@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { TreeAttribute, TreeEndpoint, TreeField, TreeGet, TreeService } from '../api/response/tree'
 import {
   buildTree,
-  countRemoved,
   flatten,
   hashFromPath,
   pathFromHash,
@@ -147,13 +146,6 @@ describe('buildTree', () => {
   it('ключ узла — тип и id', () => {
     const ep = byPath(buildTree(data), 'maker-gui', 'controllers', 'field', 'create')
     expect(ep.key).toBe('endpoint:ep')
-  })
-})
-
-describe('countRemoved', () => {
-  it('считает только узлы дерева: у контроллера — endpoint (FAQ 17)', () => {
-    const ctl = byPath(buildTree(data), 'maker-gui', 'controllers', 'field')
-    expect(countRemoved(ctl)).toBe(1)
   })
 })
 

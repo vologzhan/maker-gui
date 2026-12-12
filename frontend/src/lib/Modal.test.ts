@@ -28,3 +28,16 @@ describe('Modal', () => {
     expect(html).toMatch(/<button class="danger[^"]*"[^>]*>Delete</)
   })
 })
+
+describe('Modal: ширина и занятость', () => {
+  it('широкий вариант получает класс wide, обычный — нет', () => {
+    expect(render(Modal, { props: { ...base, wide: true } }).body).toMatch(/class="[^"]*\bdialog\b[^"]*\bwide\b/)
+    expect(render(Modal, { props: base }).body).not.toMatch(/class="[^"]*\bdialog\b[^"]*\bwide\b/)
+  })
+
+  it('busy: кнопки отмены и подтверждения неактивны', () => {
+    const html = render(Modal, { props: { ...base, busy: true } }).body
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Cancel</)
+    expect(html).toMatch(/<button class="primary[^"]*" disabled[^>]*>Create</)
+  })
+})

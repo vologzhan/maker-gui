@@ -102,7 +102,7 @@
   {/if}
 {/snippet}
 
-<Modal title={createTitle(kind)} ready={!busy} confirmLabel={TEXT.create} onconfirm={submit} oncancel={onclose} children={fields} />
+<Modal title={createTitle(kind)} ready={!busy} {busy} confirmLabel={TEXT.create} onconfirm={submit} oncancel={onclose} children={fields} />
 
 <style>
   p {

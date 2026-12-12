@@ -9,6 +9,7 @@
   import Message from '../ui/Message.svelte'
   import { issueNode, liveErrors, newFieldId } from '../issues.svelte'
   import { messageText } from '../ui/fieldErrors'
+  import { returningFocus } from '../focusTrap'
 
   type Value = string | boolean
 
@@ -36,13 +37,15 @@
     disabled?: boolean
     hideLabel?: boolean
     oninput?: (value: string) => void
-    confirm?: () => Promise<boolean>
+    confirm?: (next: Value) => Promise<boolean>
     onsave: (value: Value) => Promise<unknown>
   } = $props()
 
   let local = $state<Value>(untrack(() => value))
   let saved = $state<Value>(untrack(() => value))
   let error = $state<string | null>(null)
+  let busy = $state(false)
+  let root: HTMLDivElement
 
   $effect(() => {
     const adopted = adoptIncoming(untrack(() => saved), value)
@@ -70,34 +73,44 @@
     if (issueKey !== undefined) liveErrors.set(issueKey, fieldId, false)
   })
 
-  async function commit(next: Value, event: 'blur' | 'change') {
-    if (commitPolicy(kind) !== event) return
+  function commit(next: Value, event: 'blur' | 'change') {
+    if (commitPolicy(kind) !== event || busy) return
+    void returningFocus(root.querySelector<HTMLElement>('input, select'), () => save(next))
+  }
+
+  async function save(next: Value) {
     local = next
-    if (confirm && next !== saved && !(await confirm())) {
+    if (confirm && next !== saved && !(await confirm(next))) {
       local = saved
       error = null
       return
     }
-    const outcome = await autosave(saved, next, onsave, reportSaveError)
-    saved = outcome.saved
-    error = outcome.error
+    busy = true
+    try {
+      const outcome = await autosave(saved, next, onsave, reportSaveError)
+      saved = outcome.saved
+      error = outcome.error
+      if (outcome.cancelled) local = saved
+    } finally {
+      busy = false
+    }
   }
 </script>
 
-<div class="field" class:invalid={needsValue || error !== null} class:checkbox={kind === 'checkbox'}>
+<div class="field" bind:this={root} class:invalid={needsValue || error !== null} class:checkbox={kind === 'checkbox'}>
   {#if !hideLabel}
     <span class="title">{label}</span>
   {/if}
   {#if kind === 'checkbox'}
-    <Checkbox {label} checked={local as boolean} {disabled} onchange={(v) => commit(v, 'change')} />
+    <Checkbox {label} checked={local as boolean} disabled={disabled || busy} onchange={(v) => commit(v, 'change')} />
   {:else if kind === 'select'}
-    <Select {label} {options} {optionLabel} {disabled} invalid={needsValue || error !== null} value={local as string} onchange={(v) => commit(v, 'change')} />
+    <Select {label} {options} {optionLabel} disabled={disabled || busy} invalid={needsValue || error !== null} value={local as string} onchange={(v) => commit(v, 'change')} />
   {:else}
     <TextInput
       {label}
       value={local as string}
       {placeholder}
-      {disabled}
+      disabled={disabled || busy}
       invalid={needsValue || error !== null}
       oninput={(v) => {
         local = v

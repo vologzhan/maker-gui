@@ -14,6 +14,9 @@ export type DtoUpdate = {
 
 export type DtoDelete = {
   id: Uuid
+  preview: boolean
+  version: string
+  choices: DtoLinkChoice[]
 }
 
 export type DtoFieldError = {
@@ -21,3 +24,7 @@ export type DtoFieldError = {
   message: string
 }
 
+export type DtoLinkChoice = {
+  id: Uuid
+  action: string
+}

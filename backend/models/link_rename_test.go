@@ -1,0 +1,155 @@
+package models
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/vologzhan/maker-gui/backend/util/typeconv"
+)
+
+// renamesOf — строки списка в виде «текст → новое имя».
+func renamesOf(list LinkList) []string {
+	var out []string
+	for _, l := range list.Links {
+		out = append(out, l.Text+" → "+l.NewName)
+	}
+	return out
+}
+
+func articleGraph() *graphOf {
+	b := &graphOf{}
+	b.table("comment", false, ref("post_id", "post"))
+	b.table("log", false, ref("post_tag_id", "post_tag"))
+	b.table("post", false, ref("author_id", "post"))
+	b.table("post_tag", true, linkRef("post_id", "post"), linkRef("tag_id", "tag"))
+	b.table("tag", false)
+	return b
+}
+
+// UX §3: post → article; ручное post.author_id в список не входит (№19).
+func TestRenameTableLinks(t *testing.T) {
+	list := RenameTableLinks(articleGraph().g, gid("post"), "article")
+
+	assert.Equal(t, []string{
+		"comment.post_id → article_id",
+		"log.post_tag_id → article_tag_id",
+		"post_tag → article_tag",
+		"post_tag.post_id → article_id",
+	}, renamesOf(list))
+	for _, l := range list.Links {
+		assert.Equal(t, ActionRename, l.Default, l.Text)
+		assert.Equal(t, []LinkAction{ActionRename, ActionKeep}, l.Actions, l.Text)
+	}
+	assert.Equal(t, KindTable, list.Links[2].Kind)
+	assert.Equal(t, []string{"comment.post_id", "post_tag", "post_tag.post_id"}, visibleOf(list, map[string]LinkAction{"post_tag": ActionKeep}))
+
+	ops, ok := Resolve(list, choicesOf(list, map[string]LinkAction{"comment.post_id": ActionKeep}))
+	require.True(t, ok)
+	assert.Equal(t, []LinkOp{
+		{OpRenameColumn, gid("log.post_tag_id"), "article_tag_id"},
+		{OpRenameTable, gid("post_tag"), "article_tag"},
+		{OpRenameColumn, gid("post_tag.post_id"), "article_id"},
+	}, ops)
+}
+
+// №14: занятое имя — следующий свободный номер; имена, выданные строкам списка, и новое имя
+// таблицы тоже заняты.
+func TestRenameTableLinksTaken(t *testing.T) {
+	b := articleGraph()
+	b.table("article_tag", false)
+	b.table("profile", false, ref("article_id", "tag"), ref("post_id", "post"), ref("post_id_2", "post"))
+	b.table("user", false)
+	b.table("user_user", true, linkRef("user_id", "user"), linkRef("user_id_2", "user"))
+	list := RenameTableLinks(b.g, gid("post"), "article")
+	assert.Contains(t, renamesOf(list), "post_tag → article_tag_2")
+	assert.Contains(t, renamesOf(list), "log.post_tag_id → article_tag_2_id")
+	assert.Contains(t, renamesOf(list), "profile.post_id → article_id_2")
+	assert.Contains(t, renamesOf(list), "profile.post_id_2 → article_id_3")
+
+	list = RenameTableLinks(b.g, gid("user"), "account")
+	assert.Equal(t, []string{
+		"user_user → account_account",
+		"user_user.user_id → account_id",
+		"user_user.user_id_2 → account_id_2",
+	}, renamesOf(list))
+
+	assert.Empty(t, RenameTableLinks(b.g, gid("post"), "post").Links, "новое имя равно старому — строки нет")
+}
+
+// Имя слоя — автоимя по цели этого же слоя: у колонки user_id с черновиком tag_id → tag
+// переименование tag меняет только черновик, переименование user — только записанное.
+func TestRenameTableLinksLayers(t *testing.T) {
+	b := &graphOf{}
+	b.table("profile", false, draftLayer(ref("user_id", "user"), "tag_id", "tag"))
+	b.table("post", false, draftLayer(ref("user_id", "user"), "user_id", "user"))
+	b.table("user", false)
+	b.table("tag", false)
+
+	ops := func(root, name string) []LinkOp {
+		list := RenameTableLinks(b.g, gid(root), name)
+		out, ok := Resolve(list, choicesOf(list, nil))
+		require.True(t, ok)
+		return out
+	}
+	assert.Equal(t, []string{"profile.tag_id → label_id"}, renamesOf(RenameTableLinks(b.g, gid("tag"), "label")))
+	assert.Equal(t, []LinkOp{{OpRenameDraft, gid("profile.user_id"), "label_id"}}, ops("tag", "label"))
+	assert.Equal(t, []LinkOp{
+		{OpRenameColumn, gid("profile.user_id"), "account_id"},
+		{OpRenameColumn, gid("post.user_id"), "account_id"},
+		{OpRenameDraft, gid("post.user_id"), "account_id"},
+	}, ops("user", "account"))
+}
+
+// Записанная связка не следует за таблицей, на которую ссылается только её черновик; вложенного
+// под ней тоже нет.
+func TestRenameTableLinksDraftTarget(t *testing.T) {
+	b := &graphOf{}
+	b.table("log", false, ref("post_tag_id", "post_tag"))
+	b.table("post_tag", true, linkRef("post_id", "post"), draftLayer(linkRef("tag_id", "tag"), "tag_id", "draft"))
+	b.table("post", false)
+	b.table("tag", false)
+	b.g.Tables = append(b.g.Tables, GraphTable{Id: gid("draft"), Name: "tag", PkName: "id", Draft: true})
+
+	assert.Equal(t, []string{"post_tag.tag_id → label_id"}, renamesOf(RenameTableLinks(b.g, gid("draft"), "label")))
+}
+
+// Прежнее имя корня занято: связка переименовывается раньше него.
+func TestRenameTableLinksRootNameTaken(t *testing.T) {
+	b := &graphOf{}
+	b.table("user_role", false)
+	b.table("role", false)
+	b.table("user_role_role", true, linkRef("user_role_id", "user_role"), linkRef("role_id", "role"))
+
+	assert.Contains(t, renamesOf(RenameTableLinks(b.g, gid("user_role"), "user")), "user_role_role → user_role_2")
+}
+
+// Правка PK: автоимена по новому имени PK, предупреждение (№15, №24) — часть списка.
+func TestPkEditLinks(t *testing.T) {
+	b := &graphOf{}
+	b.table("order", false, ref("user_id", "user"), ref("buyer", "user"))
+	b.table("profile", false, ref("user_id", "user"))
+	b.table("user", false)
+	list := PkEditLinks(b.g, gid("user"), "uuid", PkWarning{Recreated: 3, NotNull: true})
+	assert.Equal(t, []string{"order.user_id → user_uuid", "profile.user_id → user_uuid"}, renamesOf(list))
+	assert.Equal(t, PkWarning{Recreated: 3, NotNull: true}, list.Warning)
+
+	manual := &graphOf{}
+	manual.table("order", false, ref("buyer", "user"))
+	manual.table("user", false)
+	list = PkEditLinks(manual.g, gid("user"), "uuid", PkWarning{Recreated: 1})
+	assert.Empty(t, list.Links)
+	assert.NotEmpty(t, list.Version(), "одно предупреждение — список непустой")
+	assert.Empty(t, PkEditLinks(manual.g, gid("user"), "uuid", PkWarning{}).Version())
+	assert.NotEqual(t, list.Version(), PkEditLinks(manual.g, gid("user"), "uuid", PkWarning{Recreated: 1, NotNull: true}).Version())
+}
+
+func TestPkNameAfter(t *testing.T) {
+	free := func(string) bool { return true }
+	intT, uuidT := typeconv.ColumnType{Name: "int"}, typeconv.ColumnType{Name: "uuid"}
+	assert.Equal(t, "uuid", PkNameAfter("id", intT, uuidT, "id", free))
+	assert.Equal(t, "id", PkNameAfter("uuid", uuidT, intT, "uuid", free))
+	assert.Equal(t, "key", PkNameAfter("id", intT, uuidT, "key", free), "имя меняется в этой правке")
+	assert.Equal(t, "code", PkNameAfter("code", intT, uuidT, "code", free), "ручное имя")
+	assert.Equal(t, "id", PkNameAfter("id", intT, uuidT, "id", func(string) bool { return false }), "занято")
+}

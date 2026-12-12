@@ -4,13 +4,12 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"github.com/vologzhan/maker-common/strcase"
 	"github.com/vologzhan/maker-gui/backend/models"
 )
 
-// FkColumnName — имя FK-колонки id таблицы entityId на таблицу fkTable: <таблица>_<pk цели>,
-// занятое — следующий свободный номер (FAQ 10, 23). Цель — записанная таблица или черновик;
-// сама колонка id не учитывается среди занятых.
+// FkColumnName — имя FK-колонки id таблицы entityId на таблицу fkTable по правилу models.FkName
+// (FAQ 10, 23, №3): занятыми считаются колонки, черновики и ручные имена связей таблицы. Цель —
+// записанная таблица или черновик; сама колонка id не учитывается среди занятых.
 func (r *Repository) FkColumnName(entityId, id uuid.UUID, fkTable string) (string, error) {
 	pk, err := r.targetPrimaryKey(r.parentOf(entityId), fkTable)
 	if err != nil {
@@ -19,17 +18,15 @@ func (r *Repository) FkColumnName(entityId, id uuid.UUID, fkTable string) (strin
 
 	taken := draftNames(r.attrDrafts.children(entityId), columnName)
 	if e, ok := r.entities[entityId]; ok {
-		attrs, err := e.Attributes()
+		written, err := e.TakenColumnNames()
 		if err != nil {
 			return "", err
 		}
-		for _, a := range attrs {
-			taken = append(taken, models.Named{Id: a.Id(), Name: a.NameDb()})
-		}
+		taken = append(taken, written...)
 	}
 	taken = slices.DeleteFunc(taken, func(n models.Named) bool { return n.Id == id })
 
-	return models.FreeName(fkTable+"_"+pk, taken, strcase.ToSnake), nil
+	return models.FkName(fkTable, pk, taken), nil
 }
 
 // targetPrimaryKey — имя PK таблицы fkTable сервиса serviceId: записанной — по колонке PK;

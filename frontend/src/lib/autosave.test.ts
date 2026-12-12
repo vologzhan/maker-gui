@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import { HttpError } from '../api/http'
-import { adoptIncoming, autosave, commitPolicy } from './autosave'
+import { Cancelled, adoptIncoming, autosave, commitPolicy } from './autosave'
 
 describe('autosave', () => {
+  it('отмена окна возвращает прежнее значение без ошибки и без сообщения', async () => {
+    const onOtherError = vi.fn()
+    const out = await autosave('a', 'b', async () => { throw new Cancelled() }, onOtherError)
+    expect(out).toEqual({ saved: 'a', error: null, cancelled: true })
+    expect(onOtherError).not.toHaveBeenCalled()
+  })
+
   it('значение без изменений не отправляется', async () => {
     const send = vi.fn(async () => {})
     const out = await autosave('a', 'a', send, vi.fn())

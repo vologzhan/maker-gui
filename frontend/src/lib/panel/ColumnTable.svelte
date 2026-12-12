@@ -4,7 +4,7 @@
   import EditTable from './EditTable.svelte'
   import type { TreeAttribute } from '../../api/response/tree'
   import { attribute } from '../../api/controller/attribute'
-  import { saveForm, saveOrReport } from '../actions'
+  import { removePlain, saveForm, saveOrReport, writeAttribute } from '../actions'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
   import { FIELD, TEXT, removeLabel, noneLabel } from '../dictionary'
   import { columnRemoveDialog } from '../removeDialog'
@@ -18,7 +18,7 @@
   import { errorMessage, type TreeNode } from '../tree'
   import { typeDefault } from './columnDefault'
   import { canRemove, columnRows, fkNameFollows, fkTableOptions, rowInactive, rowTypeLabel, rowTypeOptions, typeLocked, uniqueByKey } from './columnRows'
-  import { attributeUpdate, type AttributeChange } from './requests'
+  import { type AttributeChange } from './requests'
 
   let {
     attributes,
@@ -26,19 +26,22 @@
     m2m = false,
     section = null,
     entityId = '',
-  }: { attributes: TreeAttribute[]; tables?: string[]; m2m?: boolean; section?: TreeNode | null; entityId?: string } = $props()
+    tableName = '',
+  }: { attributes: TreeAttribute[]; tables?: string[]; m2m?: boolean; section?: TreeNode | null; entityId?: string; tableName?: string } = $props()
 
   const rows = $derived(columnRows(attributes, m2m))
 
+  const linkColumns = $derived(attributes.filter((a) => a.link).map((a) => a.name_db))
+
   function save(a: TreeAttribute, change: AttributeChange) {
-    return saveForm(() => attribute.update(attributeUpdate(a, change)))
+    return saveForm(() => writeAttribute(tableName, linkColumns, a, change))
   }
 
   function saveFkTable(a: TreeAttribute, table: string) {
     if (table === '' || !fkNameFollows(a.name_db, a.fk_table, a.fk_column)) return save(a, { fk_table: table })
     return saveOrReport(async () => {
       const { name } = await attribute.name({ entity_id: entityId, id: a.id, fk_table: table })
-      await attribute.update(attributeUpdate(a, { fk_table: table, name_db: name }))
+      await writeAttribute(tableName, linkColumns, a, { fk_table: table, name_db: name })
     })
   }
 
@@ -99,7 +102,7 @@
               label={TEXT.defaultAuto}
               title={suggested === '' ? TEXT.noDefault : TEXT.defaultValue(suggested)}
               disabled={row.isPk || rowInactive(row) || suggested === '' || suggested === a.default}
-              onclick={() => saveOrReport(() => attribute.update(attributeUpdate(a, { default: suggested })))}
+              onclick={() => saveOrReport(() => writeAttribute(tableName, linkColumns, a, { default: suggested }))}
             /></ControlSlot>
           </ControlRow>
         </td>
@@ -110,10 +113,10 @@
               text={a.primary_key ? TEXT.disable : TEXT.enable}
               label={a.primary_key ? TEXT.disablePk : TEXT.enablePk}
               title={a.primary_key ? TEXT.disablePkTitle : TEXT.enablePk}
-              onclick={() => saveOrReport(() => attribute.update(attributeUpdate(a, { primary_key: !a.primary_key })))}
+              onclick={() => saveOrReport(() => writeAttribute(tableName, linkColumns, a, { primary_key: !a.primary_key }))}
             />
           {:else if canRemove(row)}
-            <RemoveConfirm label={removeLabel('column')} dialog={columnRemoveDialog(a.name_db)} onremove={() => saveOrReport(() => attribute.delete({ id: a.id }))} />
+            <RemoveConfirm label={removeLabel('column')} onclick={() => void removePlain(a.id, columnRemoveDialog(a.name_db), () => attribute.delete({ id: a.id }))} />
           {/if}
         </td>
       </tr>

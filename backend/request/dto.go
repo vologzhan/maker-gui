@@ -15,7 +15,16 @@ type DtoUpdate struct {
 }
 
 type DtoDelete struct {
-	Id uuid.UUID `param:"id"`
+	Id      uuid.UUID       `param:"id"`
+	Preview bool            `json:"preview"`
+	Version string          `json:"version"`
+	Choices []DtoLinkChoice `json:"choices"`
+}
+
+// dto
+type DtoLinkChoice struct {
+	Id     uuid.UUID `json:"id"`
+	Action string    `json:"action"`
 }
 
 // dto

@@ -4,6 +4,8 @@
   import Tree from './lib/Tree.svelte'
   import Toasts from './lib/Toasts.svelte'
   import CreateDialog from './lib/CreateDialog.svelte'
+  import LinkedDialog from './lib/ui/LinkedDialog.svelte'
+  import { cancelLinked, confirmLinked, linkedChange, setLinkChoices } from './lib/linkedChange.svelte'
   import { createDialog } from './lib/createDialog.svelte'
   import Panel from './lib/panel/Panel.svelte'
   import { treeStore } from './lib/state.svelte'
@@ -31,6 +33,26 @@
   {/snippet}
 </SplitPane>
 <Toasts />
+{#if linkedChange.active}
+  {@const a = linkedChange.active}
+  <LinkedDialog
+    title={a.title}
+    text={a.text}
+    parts={a.parts}
+    warning={a.warning}
+    requireName={a.requireName}
+    links={a.links}
+    choices={a.choices}
+    onchoices={setLinkChoices}
+    confirmLabel={a.confirmLabel}
+    confirmVariant={a.confirmVariant}
+    error={a.error}
+    busy={a.busy}
+    locked={a.gone}
+    onconfirm={() => void confirmLinked()}
+    oncancel={cancelLinked}
+  />
+{/if}
 {#if createDialog.request}
   {#key createDialog.request}
     <CreateDialog request={createDialog.request} onclose={() => (createDialog.request = null)} />

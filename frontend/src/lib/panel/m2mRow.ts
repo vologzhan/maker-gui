@@ -35,7 +35,8 @@ function selectionFor(entity: TreeEntity): LinkValues {
   if (pairFromTree(entity)) {
     partials.delete(entity.id)
   }
-  return partials.get(entity.id) ?? [null, null]
+  const linked = entity.attributes.filter((a) => a.link).map((a) => a.id)
+  return partials.get(entity.id) ?? [linked[0] ?? null, linked[1] ?? null]
 }
 
 function fkColumns(entity: TreeEntity): TreeAttribute[] {
@@ -73,7 +74,8 @@ function tablesOf(entity: TreeEntity, values: LinkValues): TablePair {
 function linkName(entity: TreeEntity, next: LinkValues): string {
   const saved = pairFromTree(entity)
   const tables = tablesOf(entity, next)
-  return saved ? followTableName(entity.name, tablesOf(entity, saved), tables) : m2mTableName(tables)
+  if (saved) return followTableName(entity.name, tablesOf(entity, saved), tables)
+  return entity.name === '' ? m2mTableName(tables) : entity.name
 }
 
 export function pickLinkColumn(entity: TreeEntity, index: 0 | 1, column: Uuid): M2mBody | null {

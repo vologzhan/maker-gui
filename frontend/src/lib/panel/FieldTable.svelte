@@ -6,7 +6,7 @@
   import type { TreeField } from '../../api/response/tree'
   import { errorMessage } from '../tree'
   import { field } from '../../api/controller/field'
-  import { saveForm, saveOrReport } from '../actions'
+  import { removePlain, saveForm, saveOrReport } from '../actions'
   import { sourceOptions, typeOptions } from '../fieldType'
   import { treeStore } from '../state.svelte'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
@@ -67,7 +67,7 @@
         {/if}
         <td class="actions">
           {#if row.removable}
-            <RemoveConfirm label={removeLabel('field')} dialog={fieldRemoveDialog(f.name)} onremove={() => saveOrReport(() => field.delete({ id: f.id }))} />
+            <RemoveConfirm label={removeLabel('field')} onclick={() => void removePlain(f.id, fieldRemoveDialog(f.name), () => field.delete({ id: f.id }))} />
           {/if}
         </td>
       </tr>

@@ -10,7 +10,7 @@ describe('attributeUpdate', () => {
   it('шлёт все поля колонки, меняется только указанное', () => {
     expect(attributeUpdate(column, { nullable: true })).toEqual({
       id: 'col', name_db: 'title', type: 'text', length: 0, default: '', fk_table: '',
-      nullable: true, primary_key: false, unique: false,
+      nullable: true, primary_key: false, unique: false, version: '', choices: [],
     })
   })
 
@@ -68,8 +68,8 @@ describe('attributeUpdate', () => {
 describe('entityUpdate', () => {
   it('переименование связки шлёт галочку m2m и пустую пару — связка и пара не меняются', () => {
     const link: TreeEntity = { draft: false, errors: [], id: 'pt', name: 'post_tag', m2m: true, attributes: [], relations: [] }
-    expect(entityUpdate(link, { name: 'tag_post' })).toEqual({ id: 'pt', name: 'tag_post', m2m: true, link_columns: [] })
-    expect(entityUpdate({ ...link, m2m: false }, { name: 'x' })).toEqual({ id: 'pt', name: 'x', m2m: false, link_columns: [] })
+    expect(entityUpdate(link, { name: 'tag_post' })).toEqual({ id: 'pt', name: 'tag_post', m2m: true, link_columns: [], version: '', choices: [] })
+    expect(entityUpdate({ ...link, m2m: false }, { name: 'x' })).toEqual({ id: 'pt', name: 'x', m2m: false, link_columns: [], version: '', choices: [] })
   })
 })
 

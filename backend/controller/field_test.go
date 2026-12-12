@@ -94,8 +94,9 @@ func TestDtoAndFieldChanges(t *testing.T) {
 	a.ok("PUT", "/api/field/"+fieldId, map[string]any{"name": "tags", "type": "tag", "array": true, "source": "body"})
 	assert.Contains(t, readFile(t, reqGo), "Tags []ItemTag `json:\"tags\"`")
 
-	code, _ := a.do("DELETE", "/api/dto/"+dtoId, nil)
-	assert.Equal(t, http.StatusConflict, code, "DTO-тип используется полем")
+	out := a.ok("DELETE", "/api/dto/"+dtoId, nil)
+	assert.NotNil(t, out["linked"], "DTO-тип используется полем: без выбора — список, ничего не удалено")
+	assert.Contains(t, readFile(t, reqGo), "Tags []ItemTag `json:\"tags\"`")
 
 	a.ok("PUT", "/api/dto/"+dtoId, map[string]any{"name": "label"})
 	assert.Contains(t, readFile(t, reqGo), "Tags []ItemLabel `json:\"tags\"`")
@@ -107,7 +108,7 @@ func TestDtoAndFieldChanges(t *testing.T) {
 	draftId := uuid.New().String()
 	a.ok("POST", "/api/field/parent/"+epId, map[string]any{"draft": true, "id": draftId, "part": "response", "name": "total"})
 	a.ok("DELETE", "/api/field/"+draftId, nil)
-	code, _ = a.do("PUT", "/api/field/"+draftId, map[string]any{"name": "total", "type": "int"})
+	code, _ := a.do("PUT", "/api/field/"+draftId, map[string]any{"name": "total", "type": "int"})
 	assert.Equal(t, http.StatusNotFound, code, "черновик удалён")
 }
 

@@ -23,6 +23,8 @@ export type AttributeUpdate = {
   type: string
   length: number
   unique: boolean
+  version: string
+  choices: AttributeLinkChoice[]
 }
 
 export type AttributeName = {
@@ -40,3 +42,29 @@ export type AttributeFieldError = {
   message: string
 }
 
+export type AttributeLinked = {
+  version: string
+  links: AttributeLink[]
+  pk_name: string
+  pk_type: string
+  recreated: number
+  not_null: boolean
+}
+
+export type AttributeLink = {
+  id: Uuid
+  text: string
+  new_name: string
+  m2m: boolean
+  draft: boolean
+  kind: string
+  actions: string[]
+  default: string
+  causes: Uuid[]
+  owner: Uuid | null
+}
+
+export type AttributeLinkChoice = {
+  id: Uuid
+  action: string
+}

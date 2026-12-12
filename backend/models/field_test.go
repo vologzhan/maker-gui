@@ -167,9 +167,9 @@ func TestDtoRenameUpdatesReferences(t *testing.T) {
 	assertStatus(t, tag.Update("list"), http.StatusBadRequest)
 	assertStatus(t, tag.Update("int"), http.StatusBadRequest)
 
-	// удалить DTO-тип, на который ссылаются, нельзя
+	// удаление DTO-типа не проверяет ссылки: список связей решает, что делать с полями (№7)
 	label := tag
-	assertStatus(t, label.Delete(), http.StatusConflict)
+	require.NoError(t, label.Delete())
 }
 
 func TestDtoNameUnique(t *testing.T) {

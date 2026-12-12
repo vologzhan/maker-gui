@@ -84,18 +84,40 @@ func (r *Repository) EntityErrors(parentId, id uuid.UUID, v models.EntityValues)
 	}
 
 	errs := append(v.Validate(), models.TakenName("name", v.Name, id, siblings, strcase.ToKebab, "table '%s' already exists")...)
-	if len(v.LinkTables) == 0 || hasError(errs, "link_tables") {
+	refs := r.linkRefs(id, v)
+	if len(refs) == 0 || hasError(errs, "link_tables") {
 		return errs, nil
 	}
 	written, drafts, err := r.tableTargets(parentId)
 	if err != nil {
 		return nil, err
 	}
-	for i, target := range v.LinkTables {
-		errs = append(errs, models.RefErrors(fmt.Sprintf("link_tables[%d]", i), target, "table", written, drafts)...)
+	for _, ref := range refs {
+		errs = append(errs, models.RefErrors(ref.field, ref.target, "table", written, drafts)...)
 	}
 
 	return errs, nil
+}
+
+type fieldRef struct{ field, target string }
+
+// linkRefs — цели, запись которых ждёт таблица id: цели связки-черновика; у незаписанной связки
+// после Unlink (Р4) — цели-черновики её связующих колонок.
+func (r *Repository) linkRefs(id uuid.UUID, v models.EntityValues) []fieldRef {
+	var refs []fieldRef
+	for i, target := range v.LinkTables {
+		refs = append(refs, fieldRef{fmt.Sprintf("link_tables[%d]", i), target})
+	}
+	if _, written := r.entities[id]; written {
+		return refs
+	}
+	for i, colId := range v.LinkColumns {
+		if d := r.attrDrafts.find(colId); d != nil && models.IsDraftRef(d.Values.FkTable) {
+			refs = append(refs, fieldRef{fmt.Sprintf("link_columns[%d]", i), d.Values.FkTable})
+		}
+	}
+
+	return refs
 }
 
 // tableTargets — цели ссылок на таблицы сервиса: имена записанных таблиц и id → имя незаписанных черновиков.

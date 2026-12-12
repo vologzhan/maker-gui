@@ -23,3 +23,14 @@ describe('confirmKey: клавиши окна подтверждения уда�
     expect(confirmKey('a', true, false)).toBeNull()
   })
 })
+
+describe('confirmKey: занятое окно и повтор Enter', () => {
+  it('Enter с зажатой клавишей не подтверждает', () => {
+    expect(confirmKey('Enter', true, false, false, false, true)).toBeNull()
+  })
+
+  it('пока окно занято, Enter и Escape не действуют', () => {
+    expect(confirmKey('Enter', true, false, false, true)).toBeNull()
+    expect(confirmKey('Escape', true, false, false, true)).toBeNull()
+  })
+})

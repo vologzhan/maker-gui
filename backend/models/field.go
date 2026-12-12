@@ -140,6 +140,20 @@ func (f *Field) delete() error {
 	return nil
 }
 
+// Unlink меняет тип записанного поля на string (массив и optional прежние, №7) и возвращает его
+// значения: поверх записи получает черновик с пустым типом.
+func (f *Field) Unlink() (FieldValues, error) {
+	t, err := f.Type()
+	if err != nil {
+		return FieldValues{}, err
+	}
+	if err := f.setType(typeconv.FieldType{Name: "string", Array: t.Array, Optional: t.Optional}); err != nil {
+		return FieldValues{}, err
+	}
+
+	return FieldValues{Part: f.part, Name: f.Name(), Type: typeconv.FieldType{Array: t.Array, Optional: t.Optional}, Source: f.Source()}, nil
+}
+
 // setType записывает тип заново: имя Go-типа DTO зависит от имён контроллера и DTO-типа.
 func (f *Field) setType(t typeconv.FieldType) error {
 	return f.node.SetValues(typeValues(f.Controller().Name(), t))

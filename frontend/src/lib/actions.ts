@@ -6,14 +6,23 @@ import { field } from '../api/controller/field'
 import { service } from '../api/controller/service'
 import { HttpError, type FieldError } from '../api/http'
 import type { TreeController, TreeEndpoint, TreeEntity, TreeService } from '../api/response/tree'
-import { controllerUpdate, endpointUpdate, entityUpdate, serviceUpdate } from './panel/requests'
+import { attributeUpdate, controllerUpdate, endpointUpdate, entityUpdate, serviceUpdate, type AttributeChange } from './panel/requests'
+import type { M2mBody } from './panel/m2mRow'
+import type { EntityUpdate } from '../api/request/entity'
+import { attribute } from '../api/controller/attribute'
+import type { TreeAttribute } from '../api/response/tree'
+import { attributeDialog, linkTableDialog, renameTableDialog, type WriteDialog, type WriteInfo } from './writeDialog'
 import { ancestor, createFieldBody } from './panel/fieldRows'
 import { errorsOf } from './ui/fieldErrors'
-import { addProps } from './dictionary'
+import { addProps, TEXT } from './dictionary'
+import { linkViews, type RawLink } from './linkedView'
+import { markLinkedGone, openLinked, type LinkChoice, type LinkedList, type Submit } from './linkedChange.svelte'
+import { Cancelled } from './autosave'
+import { removeDialog, type RemoveDialog } from './removeDialog'
 import type { NodeCreateKind, CreateRequest, CreateValues } from './createDialog'
 import { createDialog } from './createDialog.svelte'
 import { treeStore } from './state.svelte'
-import { resolveSelection, type NodeKind, type TreeNode } from './tree'
+import { hasRecord, resolveSelection, type NodeKind, type TreeNode } from './tree'
 import { notifyError } from './toasts.svelte'
 
 type Text = { label: string; text: string }
@@ -63,6 +72,7 @@ async function mutate(op: () => Promise<unknown>, followKey?: string): Promise<v
     failed = bodyErrors(await op())
     if (failed.length > 0) notifyError(new Error(failed[0].message))
   } catch (error) {
+    if (error instanceof Cancelled) return
     threw = true
     failed = errorsOf(error)
     notifyError(error)
@@ -147,8 +157,66 @@ export async function saveOrReport(op: () => Promise<unknown>): Promise<void> {
   try {
     await saveForm(op)
   } catch (error) {
+    if (error instanceof Cancelled) return
     reportSaveError(error)
   }
+}
+
+type WriteResult = {
+  errors?: FieldError[]
+  linked: ({ version: string; links: RawLink[] } & WriteInfo) | null
+}
+
+export async function writeLinked<R extends WriteResult>(
+  send: (version: string, choices: LinkChoice[]) => Promise<R>,
+  dialog: (linked: NonNullable<R['linked']>) => WriteDialog,
+  id: string,
+): Promise<{ errors: FieldError[] }> {
+  const first = await send('', [])
+  if (first.linked === null) return { errors: first.errors ?? [] }
+  const saved = await openLinked({
+    ...dialog(first.linked),
+    linked: toList(first.linked),
+    submit: async (version, choices) => {
+      let next: R
+      try {
+        next = await send(version, choices)
+      } catch (error) {
+        await reloadAfter(error, id)
+        throw error
+      }
+      const errors = next.errors ?? []
+      if (errors.length > 0) throw new Error(errors[0].message)
+      return next.linked === null ? null : { ...toList(next.linked), texts: dialog(next.linked) }
+    },
+  })
+  if (!saved) throw new Cancelled()
+  return { errors: [] }
+}
+
+export function writeEntity(body: EntityUpdate, dialog: (first: WriteResult['linked'] & object) => WriteDialog): Promise<{ errors: FieldError[] }> {
+  return writeLinked<Awaited<ReturnType<typeof entity.update>>>(
+    (version, choices) => entity.update({ ...body, version, choices }),
+    dialog,
+    body.id,
+  )
+}
+
+export function renameEntity(d: TreeEntity, name: string): Promise<{ errors: FieldError[] }> {
+  return writeEntity(entityUpdate(d, { name }), () => renameTableDialog(d.name, name))
+}
+
+export function writeM2m(d: TreeEntity, body: M2mBody): Promise<{ errors: FieldError[] }> {
+  return writeEntity({ ...body, version: '', choices: [] }, () => linkTableDialog(d.name, body.name))
+}
+
+export function writeAttribute(table: string, linkColumns: string[], a: TreeAttribute, change: AttributeChange): Promise<{ errors: FieldError[] }> {
+  const body = attributeUpdate(a, change)
+  return writeLinked(
+    (version, choices) => attribute.update({ ...body, version, choices }),
+    (linked) => attributeDialog(table, linkColumns, a, change, linked),
+    a.id,
+  )
 }
 
 function renameCall(node: TreeNode, name: string): Promise<unknown> {
@@ -156,7 +224,7 @@ function renameCall(node: TreeNode, name: string): Promise<unknown> {
     case 'service':
       return service.update(serviceUpdate(node.data as TreeService, { name }))
     case 'entity':
-      return entity.update(entityUpdate(node.data as TreeEntity, { name }))
+      return renameEntity(node.data as TreeEntity, name)
     case 'controller':
       return controller.update(controllerUpdate(node.data as TreeController, { name }))
     case 'endpoint':
@@ -175,8 +243,6 @@ function deleteCall(node: TreeNode): Promise<unknown> {
   switch (node.kind) {
     case 'service':
       return service.delete({ id })
-    case 'entity':
-      return entity.delete({ id })
     case 'controller':
       return controller.delete({ id })
     case 'endpoint':
@@ -186,8 +252,93 @@ function deleteCall(node: TreeNode): Promise<unknown> {
   }
 }
 
-export async function deleteNode(node: TreeNode): Promise<void> {
-  await mutate(() => deleteCall(node))
+type RawList = { version: string; links: RawLink[] }
+
+function toList(linked: RawList): LinkedList {
+  return { version: linked.version, links: linkViews(linked.links) }
+}
+
+async function listOf(call: Promise<{ linked: RawList | null }>): Promise<LinkedList | null> {
+  const { linked } = await call
+  return linked === null ? null : toList(linked)
+}
+
+export type RemoveOptions = {
+  dialog: RemoveDialog
+  id: string
+  submit: Submit
+  preview?: () => Promise<LinkedList | null>
+}
+
+async function reloadAfter(error: unknown, id: string): Promise<void> {
+  if (!reloadsAfter(error)) return
+  await reloadTree()
+  if (!hasRecord(treeStore.roots, id)) markLinkedGone()
+}
+
+async function reloadTree(): Promise<void> {
+  try {
+    await treeStore.reload()
+  } catch (error) {
+    notifyError(error)
+  }
+}
+
+export async function removeWith(options: RemoveOptions): Promise<void> {
+  let linked: LinkedList | null = null
+  if (options.preview) {
+    try {
+      linked = await options.preview()
+    } catch (error) {
+      notifyError(error)
+      return
+    }
+  }
+  const submit: Submit = async (version, choices) => {
+    try {
+      return await options.submit(version, choices)
+    } catch (error) {
+      await reloadAfter(error, options.id)
+      throw error
+    }
+  }
+  const saved = await openLinked({
+    title: options.dialog.title,
+    text: options.dialog.text,
+    parts: options.dialog.parts,
+    requireName: options.dialog.requireName ?? null,
+    confirmLabel: TEXT.delete,
+    confirmVariant: 'danger',
+    linked,
+    submit,
+  })
+  if (saved) await reloadTree()
+}
+
+export function removeNode(node: TreeNode): Promise<void> {
+  const dialog = removeDialog(node)
+  if (node.kind === 'entity') {
+    return removeWith({
+      dialog,
+      id: node.id,
+      preview: () => listOf(entity.delete({ id: node.id, preview: true, version: '', choices: [] })),
+      submit: (version, choices) => listOf(entity.delete({ id: node.id, preview: false, version, choices })),
+    })
+  }
+  return removeWith({ dialog, id: node.id, submit: async () => { await deleteCall(node); return null } })
+}
+
+export function removeDto(id: string, dialog: RemoveDialog): Promise<void> {
+  return removeWith({
+    dialog,
+    id,
+    preview: () => listOf(dto.delete({ id, preview: true, version: '', choices: [] })),
+    submit: (version, choices) => listOf(dto.delete({ id, preview: false, version, choices })),
+  })
+}
+
+export function removePlain(id: string, dialog: RemoveDialog, run: () => Promise<unknown>): Promise<void> {
+  return removeWith({ dialog, id, submit: async () => { await run(); return null } })
 }
 
 export async function runCreate(item: CreateAction): Promise<void> {

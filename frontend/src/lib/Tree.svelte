@@ -1,25 +1,21 @@
 <script lang="ts">
-  import { TEXT } from './dictionary'
   import { treeStore } from './state.svelte'
   import { navigate, visibleNodes, type NavKey } from './keys'
-  import { renameNode, deleteNode, runAction, type MenuItem } from './actions'
+  import { renameNode, removeNode, runAction, type MenuItem } from './actions'
   import { menuGroups, menuItems } from './nodeActions'
-  import { countRemoved, type TreeNode } from './tree'
+  import type { TreeNode } from './tree'
   import { hasRenameValue } from './names'
   import TreeNodeRow from './TreeNode.svelte'
   import ContextMenu from './ContextMenu.svelte'
-  import ConfirmDialog from './ConfirmDialog.svelte'
-  import { removeDialog } from './removeDialog'
   import { untrack } from 'svelte'
+  import { returningFocus } from './focusTrap'
   import type { TreeService } from '../api/response/tree'
   import { composeStore } from './compose.svelte'
 
   type Menu = { x: number; y: number; row: TreeNode }
-  type Confirm = { node: TreeNode; count: number }
 
   let menu = $state<Menu | null>(null)
   let renamingKey = $state<string | null>(null)
-  let confirm = $state<Confirm | null>(null)
 
   const isExpanded = (n: TreeNode) => treeStore.isExpanded(n)
   const visible = $derived(visibleNodes(treeStore.roots, isExpanded))
@@ -45,7 +41,7 @@
     if (!(active instanceof HTMLElement) || !tree.contains(active)) return
     const owner = active.closest<HTMLElement>('[role=treeitem]')
     if (!owner || owner.dataset.key === key) return
-    tree.querySelector<HTMLElement>(`[role=treeitem][data-key="${CSS.escape(key)}"]`)?.focus()
+    rowOf(key)?.focus()
   })
 
   function apply(key: NavKey) {
@@ -55,8 +51,12 @@
     else treeStore.toggle(action.node)
   }
 
+  function rowOf(key: string): HTMLElement | null {
+    return treeEl?.querySelector<HTMLElement>(`[role=treeitem][data-key="${CSS.escape(key)}"]`) ?? null
+  }
+
   function askDelete(node: TreeNode) {
-    confirm = { node, count: countRemoved(node) }
+    void returningFocus(rowOf(node.key), () => removeNode(node))
   }
 
   function startRename(node: TreeNode) {
@@ -100,15 +100,9 @@
   function commitRename(node: TreeNode, name: string) {
     renamingKey = null
     if (!hasRenameValue(name)) return
-    void renameNode(node, name)
+    void returningFocus(rowOf(node.key), () => renameNode(node, name))
   }
 
-  function commitDelete() {
-    if (!confirm) return
-    const node = confirm.node
-    confirm = null
-    void deleteNode(node)
-  }
 </script>
 
 <div class="tree-wrap">
@@ -140,18 +134,6 @@
 
 {#if menu}
   <ContextMenu x={menu.x} y={menu.y} groups={menuGroups(menu.row)} onpick={pick} onclose={() => (menu = null)} />
-{/if}
-
-{#if confirm}
-  {@const dlg = removeDialog(confirm.node, confirm.count)}
-  <ConfirmDialog
-    title={dlg.title}
-    text={dlg.text}
-    requireName={dlg.requireName}
-    confirmLabel={TEXT.delete}
-    onconfirm={commitDelete}
-    oncancel={() => (confirm = null)}
-  />
 {/if}
 
 <style>

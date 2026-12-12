@@ -55,7 +55,7 @@ func TestNameRequired(t *testing.T) {
 	assert.Equal(t, []any{"get"}, names(list(controllerNode(a, ctlId)["endpoints"]), "name"))
 
 	// изменение сервиса, таблицы и контроллера — черновик с ошибкой, диск не меняется (FAQ 2)
-	assert.Equal(t, requiredName(), a.ok("PUT", "/api/entity/"+entityId, map[string]any{"name": ""}))
+	assert.Equal(t, requiredName()["errors"], a.ok("PUT", "/api/entity/"+entityId, map[string]any{"name": ""})["errors"])
 	assert.FileExists(t, filepath.Join(dir, "shop/entity/user.go"))
 	assert.Equal(t, requiredName(), a.ok("PUT", "/api/service/"+serviceId, map[string]any{"name": ""}))
 	assert.Equal(t, requiredName(), a.ok("PUT", "/api/endpoint/"+epId, map[string]any{"name": "", "method": "GET", "path": "/:id"}))
@@ -121,8 +121,8 @@ func attributeOwnerId(a *api, entity string) string {
 	return ""
 }
 
-// Имя FK-колонки сервер не меняет (FAQ 10): переименование PK и таблицы-цели меняет только
-// fk_column и fk_table.
+// Keep в списке правки PK (TASK п. 3, №10): имя FK-колонки прежнее, меняется только fk_column;
+// имя уже не автоматическое — переименование таблицы-цели меняет только fk_table.
 func TestFkColumnNameKeptOnTargetRename(t *testing.T) {
 	dir := t.TempDir()
 	a := newAPI(t, dir)
@@ -135,7 +135,7 @@ func TestFkColumnNameKeptOnTargetRename(t *testing.T) {
 	a.ok("POST", "/api/attribute/entity/"+profileId, map[string]any{"id": uuid.New().String(), "name_db": "user_id", "type": "fk", "fk_table": "user"})
 
 	pk := attributeNamed(a, "user", "id")["id"].(string)
-	a.ok("PUT", "/api/attribute/"+pk, map[string]any{"name_db": "key", "type": "int", "primary_key": true})
+	pkKeep(a, pk, map[string]any{"name_db": "key", "type": "int", "primary_key": true})
 	assert.Equal(t, "key", attributeNamed(a, "profile", "user_id")["fk_column"])
 	assert.NotContains(t, currentMigrationUp(a), "RENAME COLUMN user_id")
 
@@ -160,18 +160,18 @@ func TestPkNameFollowsType(t *testing.T) {
 	a.ok("POST", "/api/attribute/entity/"+profileId, map[string]any{"id": uuid.New().String(), "name_db": "user_id", "type": "fk", "fk_table": "user"})
 
 	pk := attributeNamed(a, "user", "id")["id"].(string)
-	a.ok("PUT", "/api/attribute/"+pk, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
+	pkKeep(a, pk, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
 	assert.Equal(t, "uuid", attributeNamed(a, "user", "uuid")["type"])
 	assert.Equal(t, "uuid", attributeNamed(a, "profile", "user_id")["fk_column"])
 
-	a.ok("PUT", "/api/attribute/"+pk, map[string]any{"name_db": "uuid", "type": "int", "primary_key": true})
+	pkKeep(a, pk, map[string]any{"name_db": "uuid", "type": "int", "primary_key": true})
 	assert.Equal(t, "int", attributeNamed(a, "user", "id")["type"])
 	assert.Equal(t, "id", attributeNamed(a, "profile", "user_id")["fk_column"])
 
 	// переименование в той же правке — имя из запроса
-	a.ok("PUT", "/api/attribute/"+pk, map[string]any{"name_db": "key", "type": "uuid", "primary_key": true})
+	pkKeep(a, pk, map[string]any{"name_db": "key", "type": "uuid", "primary_key": true})
 	assert.Equal(t, "uuid", attributeNamed(a, "user", "key")["type"])
 	// заданное вручную имя при смене типа остаётся
-	a.ok("PUT", "/api/attribute/"+pk, map[string]any{"name_db": "key", "type": "int", "primary_key": true})
+	pkKeep(a, pk, map[string]any{"name_db": "key", "type": "int", "primary_key": true})
 	assert.Equal(t, "int", attributeNamed(a, "user", "key")["type"])
 }

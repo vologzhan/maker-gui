@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { deleteNode } from '../actions'
+  import { removeNode } from '../actions'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
   import { removeLabel } from '../dictionary'
-  import { removeDialog } from '../removeDialog'
-  import { countRemoved, type TreeNode } from '../tree'
+  import type { TreeNode } from '../tree'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -11,5 +10,5 @@
 </script>
 
 {#if kind && node.menu !== 'none'}
-  <RemoveConfirm label={removeLabel(kind)} dialog={removeDialog(node, countRemoved(node))} onremove={() => void deleteNode(node)} />
+  <RemoveConfirm label={removeLabel(kind)} onclick={() => void removeNode(node)} />
 {/if}

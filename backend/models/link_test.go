@@ -84,6 +84,19 @@ func TestLinkPair(t *testing.T) {
 			ok:    true,
 		},
 		{
+			name:  "PK выключен: у колонки с ,pk нет таблицы — пара та же (№6)",
+			table: linkTable("post_tag", fk("author_id", "author"), RelColumn{Name: "post_id", Pk: true}, pkFk("tag_id", "tag")),
+			want:  pairOfNames(linkTable("post_tag"), "post_id", "tag_id"),
+			ok:    true,
+		},
+		{
+			name:  "PK включён, записаны belongs-to без m2m, две FK — пару разорвали, не угадывается (Р7)",
+			table: linkTable("post_tag", RelColumn{Name: "post_id"}, fk("tag_id", "tag"), fk("author_id", "author")),
+			files: map[string][]fileRelation{
+				"post_tag": {belongsTo("Tag", "tag_id"), belongsTo("Author", "author_id")},
+			},
+		},
+		{
 			name:  "join ссылается на несуществующую belongs-to — правило №9, три FK — пары нет",
 			table: postTag(),
 			files: m2mIn("post", "post_tag", "Missing", "Post"),

@@ -32,6 +32,8 @@ type Repository struct {
 	reloadLinks      map[string][]draftLink
 	// writeLinks — снимок путей ссылок черновиков на время записи (beforeReload)
 	writeLinks map[string][]draftLink
+	// confirmed — выбор в окне связанных сущностей для записи узла в одном put (Р1)
+	confirmed *confirmedLinks
 
 	// текущие миграции по id сервиса; перечитывание забывает их (FAQ 30)
 	migrations map[uuid.UUID]*migration
@@ -126,7 +128,13 @@ func (r *Repository) CreateEntity(e *models2.Entity) {
 	}
 }
 
+// DeleteEntity забывает таблицу e и её колонки.
 func (r *Repository) DeleteEntity(e *models2.Entity) {
+	for id, a := range r.attributes {
+		if a.Entity() == e {
+			delete(r.attributes, id)
+		}
+	}
 	delete(r.entities, e.Id())
 }
 

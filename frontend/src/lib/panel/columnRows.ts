@@ -25,7 +25,7 @@ export function columnRows(attributes: TreeAttribute[], m2m = false): ColumnRow[
 }
 
 export function canRemove(row: ColumnRow): boolean {
-  return !row.isPk && !row.isLink
+  return !row.isPk && !row.isLink && !row.attribute.primary_key
 }
 
 export function typeLocked(row: ColumnRow): boolean {

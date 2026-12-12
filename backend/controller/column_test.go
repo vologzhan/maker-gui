@@ -1,7 +1,6 @@
 package controller_test
 
 import (
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -255,8 +254,8 @@ func TestForeignKeyFollowsTarget(t *testing.T) {
 	a.ok("POST", "/api/service/reload", nil)
 
 	userPk := attributeNamed(a, "user", "id")["id"].(string)
-	a.ok("PUT", "/api/attribute/"+userPk, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
-	// PK получил имя по типу (uuid); имя FK-колонки сервер не меняет (FAQ 10)
+	pkKeep(a, userPk, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
+	// PK получил имя по типу (uuid); Keep — имя FK-колонки прежнее (TASK п. 3)
 	assert.Contains(t, readFile(t, post), "maker:type_db=uuid,fk=user|uuid")
 	assert.Contains(t, readFile(t, post), "uuid.UUID")
 	assert.Equal(t, "uuid", attributeNamed(a, "post", "user_id")["fk_type"])
@@ -265,7 +264,7 @@ func TestForeignKeyFollowsTarget(t *testing.T) {
 	assert.Contains(t, up, `ALTER TABLE post ADD CONSTRAINT post_user_id_fkey FOREIGN KEY (user_id) REFERENCES "user" (uuid)`)
 
 	a.ok("PUT", "/api/entity/"+entityIdNamed(a, "user"), map[string]any{"name": "account"})
-	a.ok("PUT", "/api/attribute/"+userPk, map[string]any{"name_db": "uid", "type": "uuid", "primary_key": true, "default": "gen_random_uuid()"})
+	pkKeep(a, userPk, map[string]any{"name_db": "uid", "type": "uuid", "primary_key": true, "default": "gen_random_uuid()"})
 	assert.Contains(t, readFile(t, post), "maker:type_db=uuid,fk=account|uid")
 	attr := attributeNamed(a, "post", "user_id")
 	assert.Equal(t, "account", attr["fk_table"])
@@ -274,7 +273,7 @@ func TestForeignKeyFollowsTarget(t *testing.T) {
 
 	// самоссылка — та же логика
 	categoryPk := attributeNamed(a, "category", "id")["id"].(string)
-	a.ok("PUT", "/api/attribute/"+categoryPk, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
+	pkKeep(a, categoryPk, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
 	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/category.go")), "maker:type_db=uuid,fk=category|uuid")
 	assert.Contains(t, currentMigrationUp(a), "ALTER TABLE category ADD CONSTRAINT category_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES category (uuid)")
 
@@ -282,34 +281,6 @@ func TestForeignKeyFollowsTarget(t *testing.T) {
 	userId := attributeNamed(a, "post", "user_id")["id"].(string)
 	a.ok("PUT", "/api/attribute/"+userId, map[string]any{"name_db": "user_id", "type": "fk", "fk_table": "category"})
 	assert.Contains(t, readFile(t, post), "maker:type_db=uuid,fk=category|uuid")
-}
-
-// Таблица, на которую ссылаются FK других таблиц, не удаляется (409 со списком колонок, FAQ 7);
-// ссылка таблицы на себя не мешает.
-func TestDeleteReferencedTable(t *testing.T) {
-	dir := t.TempDir()
-	a := newAPI(t, dir)
-
-	serviceId := uuid.New().String()
-	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop"})
-	userId := uuid.New().String()
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": userId, "name": "user"})
-	postId := uuid.New().String()
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": postId, "name": "post"})
-	a.ok("POST", "/api/attribute/entity/"+postId, map[string]any{"id": uuid.New().String(), "name_db": "user_id", "type": "fk", "fk_table": "user"})
-	categoryId := uuid.New().String()
-	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": categoryId, "name": "category"})
-	a.ok("POST", "/api/attribute/entity/"+categoryId, map[string]any{"id": uuid.New().String(), "name_db": "parent_id", "type": "fk", "fk_table": "category"})
-
-	before := readFile(t, filepath.Join(dir, "shop/entity/post.go"))
-	code, body := a.do("DELETE", "/api/entity/"+userId, nil)
-	assert.Equal(t, http.StatusConflict, code)
-	assert.Contains(t, fmt.Sprint(body), "post.user_id")
-	assert.Equal(t, before, readFile(t, filepath.Join(dir, "shop/entity/post.go")))
-	assert.FileExists(t, filepath.Join(dir, "shop/entity/user.go"))
-
-	a.ok("DELETE", "/api/entity/"+categoryId, nil)
-	assert.NoFileExists(t, filepath.Join(dir, "shop/entity/category.go"))
 }
 
 // Unique (FAQ 34): флаг пишется в комментарий maker (,unique) и в миграцию ограничением product_title_key.
@@ -561,14 +532,71 @@ func TestM2mPrimaryKeyToggle(t *testing.T) {
 	assert.Equal(t, true, attrs[0]["primary_key"])
 	assert.Equal(t, false, attrs[0]["draft"])
 
-	// выключение PK связки, на которую ссылаются, — ошибка поля primary_key со списком, файл не меняется
+	// выключение PK связки, на которую ссылаются, — список связанных колонок, файл не меняется (TASK п. 5)
 	a.ok("POST", "/api/attribute/entity/"+entityIdNamed(a, "x"), map[string]any{"id": uuid.New().String(), "name_db": "post_tag_id", "type": "fk", "fk_table": "post_tag"})
 	src = readFile(t, file) // обратная связь Xes в связке
-	errs := errorsOf(a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "uuid", "primary_key": false}))
-	require.Len(t, errs, 1)
-	assert.Contains(t, errs[0], "primary_key: ")
-	assert.Contains(t, errs[0], "x.post_tag_id")
+	out = a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "uuid", "primary_key": false})
+	// записанная x.post_tag_id и черновик x.post_tag_id, созданный при выключенном PK (№18)
+	assert.Len(t, list(out["linked"].(map[string]any)["links"]), 2)
 	assert.Equal(t, src, readFile(t, file))
+}
+
+// unlinkOnDisk — колонка column связки post_tag на диске после разрыва связи (FAQ 5): без fk=,
+// без belongs-to и без m2m-связей связки в таблицах post и tag.
+func unlinkOnDisk(t *testing.T, dir, column string) {
+	t.Helper()
+	entityDir := filepath.Join(dir, "shop/entity")
+	drop := regexp.MustCompile(`(?m)^.*(m2m:post_tag,|rel:belongs-to,join:` + column + `=).*\n`)
+	for _, name := range []string{"post-tag.go", "post.go", "tag.go"} {
+		file := filepath.Join(entityDir, name)
+		src := drop.ReplaceAllString(readFile(t, file), "")
+		src = regexp.MustCompile(`(`+column+`.*maker:type_db=integer),fk=\w+\|id`).ReplaceAllString(src, "$1")
+		require.NoError(t, os.WriteFile(file, []byte(src), 0o644))
+	}
+}
+
+// Колонка с ,pk связки без цели — часть составного ключа и после перечитывания (№6); выбор
+// таблицы возвращает связующую колонку и m2m-связи.
+func TestM2mPkColumnWithoutTarget(t *testing.T) {
+	dir := t.TempDir()
+	a := newPostTag(t, dir)
+	pkId := attributeNamed(a, "post_tag", "id")["id"].(string)
+	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "int", "primary_key": false})
+	unlinkOnDisk(t, dir, "post_id")
+	a.ok("POST", "/api/service/reload", nil)
+
+	col := attributeNamed(a, "post_tag", "post_id")
+	assert.Equal(t, "int", col["type"])
+	assert.Equal(t, true, col["primary_key"])
+	assert.Equal(t, false, col["pk_row"])
+	assert.Equal(t, false, col["link"])
+	assert.Equal(t, []any{}, col["errors"])
+	assert.Equal(t, true, attributeNamed(a, "post_tag", "id")["pk_row"], "строка PK выключена")
+	code, _ := a.do("DELETE", "/api/attribute/"+col["id"].(string), nil)
+	assert.Equal(t, http.StatusConflict, code, "колонку составного ключа не удалить")
+
+	out := a.ok("PUT", "/api/attribute/"+col["id"].(string), map[string]any{"name_db": "post_id", "type": "fk", "fk_table": "post", "primary_key": true})
+	assert.Equal(t, []string{}, errorsOf(out))
+	assert.Equal(t, true, attributeNamed(a, "post_tag", "post_id")["link"])
+	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/post.go")), "m2m:post_tag,")
+	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/post-tag.go")), `bun:"post_id,pk"`)
+}
+
+// Разорванная пара связки с включённым PK после перечитывания не угадывается по двум
+// оставшимся FK (Р7): правка другой таблицы не пишет m2m tag↔author.
+func TestM2mBrokenPairNotGuessed(t *testing.T) {
+	dir := t.TempDir()
+	a := newPostTag(t, dir)
+	serviceId := services(a)[0]["id"].(string)
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "author"})
+	a.ok("POST", "/api/attribute/entity/"+entityIdNamed(a, "post_tag"), map[string]any{"id": uuid.New().String(), "name_db": "author_id", "type": "fk", "fk_table": "author"})
+	unlinkOnDisk(t, dir, "post_id")
+	a.ok("POST", "/api/service/reload", nil)
+
+	a.ok("POST", "/api/attribute/entity/"+entityIdNamed(a, "x"), map[string]any{"id": uuid.New().String(), "name_db": "note", "type": "text"})
+	assert.NotContains(t, readFile(t, filepath.Join(dir, "shop/entity/tag.go")), "m2m:")
+	assert.NotContains(t, readFile(t, filepath.Join(dir, "shop/entity/author.go")), "m2m:")
+	assert.Equal(t, false, attributeNamed(a, "post_tag", "tag_id")["link"])
 }
 
 // Связи bun в файлах моделей (FAQ 31–39): выводятся из FK, автоимена пересчитываются при

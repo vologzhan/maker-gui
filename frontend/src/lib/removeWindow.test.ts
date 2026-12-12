@@ -1,0 +1,123 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TreeAttribute, TreeField, TreeGet, TreeService } from '../api/response/tree'
+
+const mocks = vi.hoisted(() => ({ entDelete: vi.fn(), dtoDelete: vi.fn(), treeGet: vi.fn() }))
+vi.mock('../api/controller/entity', () => ({ entity: { delete: mocks.entDelete } }))
+vi.mock('../api/controller/dto', () => ({ dto: { delete: mocks.dtoDelete } }))
+vi.mock('../api/controller/tree', () => ({ tree: { get: mocks.treeGet } }))
+
+import { HttpError } from '../api/http'
+import { removeDto, removeNode, removePlain } from './actions'
+import { cancelLinked, confirmLinked, linkedChange } from './linkedChange.svelte'
+import { buildTree, flatten, type TreeNode } from './tree'
+import { toasts } from './toasts.svelte'
+
+const data: TreeGet = {
+  templates: [], field_types: [], column_types: [],
+  services: [{
+    draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+    id: 'svc', name: 'shop', template: 'maker', has_entities: true, has_controllers: false, has_fields: false, fixed: false,
+    entities: [{ draft: false, errors: [], id: 'post', name: 'post', attributes: [], m2m: false, relations: [] }],
+    controllers: [],
+  }],
+}
+
+function table(): TreeNode {
+  return flatten(buildTree(data)).find((n) => n.kind === 'entity') as TreeNode
+}
+
+const link = {
+  id: 'c', text: 'comment.post_id', new_name: '', m2m: false, draft: false, kind: 'column',
+  actions: ['unlink', 'delete'], default: 'unlink', causes: ['post'], owner: null,
+}
+
+beforeEach(() => {
+  mocks.entDelete.mockReset()
+  mocks.treeGet.mockReset()
+  mocks.treeGet.mockResolvedValue(data)
+  if (linkedChange.active) cancelLinked()
+})
+
+describe('удаление таблицы через одно окно', () => {
+  it('предпросмотр со связями открывает окно со списком; подтверждение шлёт DELETE с выбором', async () => {
+    mocks.entDelete
+      .mockResolvedValueOnce({ linked: { version: 'v1', links: [link] } })
+      .mockResolvedValueOnce({ linked: null })
+    const done = removeNode(table())
+    await vi.waitFor(() => expect(linkedChange.active).not.toBeNull())
+    expect(mocks.entDelete).toHaveBeenNthCalledWith(1, { id: 'post', preview: true, version: '', choices: [] })
+    expect(linkedChange.active?.links.map((l) => l.id)).toEqual(['c'])
+    await confirmLinked()
+    expect(mocks.entDelete).toHaveBeenNthCalledWith(2, { id: 'post', preview: false, version: 'v1', choices: [{ id: 'c', action: 'unlink' }] })
+    await done
+    expect(linkedChange.active).toBeNull()
+    expect(mocks.treeGet).toHaveBeenCalled()
+  })
+
+  it('без связей окно без списка; Cancel не шлёт DELETE', async () => {
+    mocks.entDelete.mockResolvedValueOnce({ linked: null })
+    const done = removeNode(table())
+    await vi.waitFor(() => expect(linkedChange.active).not.toBeNull())
+    expect(linkedChange.active?.links).toEqual([])
+    cancelLinked()
+    await done
+    expect(mocks.entDelete).toHaveBeenCalledTimes(1)
+  })
+
+  it('после ошибки таблицы нет в дереве — остаётся только Cancel', async () => {
+    mocks.entDelete
+      .mockResolvedValueOnce({ linked: { version: 'v1', links: [link] } })
+      .mockRejectedValueOnce(new HttpError('conflict', 409))
+    const done = removeNode(table())
+    await vi.waitFor(() => expect(linkedChange.active).not.toBeNull())
+    mocks.treeGet.mockResolvedValue({ ...data, services: [{ ...data.services[0], entities: [] }] })
+    await confirmLinked()
+    expect(linkedChange.active).toMatchObject({ error: 'conflict', gone: true })
+    cancelLinked()
+    await done
+  })
+
+  it('DTO, колонка, поле: после ошибки записи нет — только Cancel, запись есть — можно повторить', async () => {
+    const column: TreeAttribute = {
+      id: 'col', name_db: 'title', default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false,
+      draft: false, type: 'int', length: 0, unique: false, link: false, pk_row: false, errors: [],
+    }
+    const field = (id: string): TreeField => ({ id, name: id, type: 'string', array: false, optional: false, source: '', draft: false, errors: [] })
+    const own = { draft: false, errors: [] }
+    const full: TreeService = {
+      ...data.services[0], has_controllers: true,
+      entities: [{ ...data.services[0].entities[0], attributes: [column] }],
+      controllers: [{
+        ...own, id: 'ctl', name: 'item', path: '/item',
+        dtos: [{ ...own, id: 'dto', name: 'tag', fields: [field('dtoField')] }],
+        endpoints: [{ ...own, id: 'ep', name: 'get', method: 'GET', path: '/', full_path: '/item', request: [field('req')], response: [field('res')] }],
+      }],
+    }
+    const dialog = { title: 't', text: 'x', parts: [] }
+    const fail = () => Promise.reject(new HttpError('conflict', 409))
+    const removes: (() => Promise<void>)[] = [
+      () => removeDto('dto', dialog),
+      ...['col', 'dtoField', 'req', 'res'].map((id) => () => removePlain(id, dialog, fail)),
+    ]
+    for (const services of [[full], data.services]) {
+      mocks.treeGet.mockResolvedValue({ ...data, services })
+      for (const remove of removes) {
+        mocks.dtoDelete.mockReset()
+        mocks.dtoDelete.mockResolvedValueOnce({ linked: null }).mockImplementationOnce(fail)
+        const done = remove()
+        await vi.waitFor(() => expect(linkedChange.active).not.toBeNull())
+        await confirmLinked()
+        expect(linkedChange.active).toMatchObject({ error: 'conflict', gone: services[0] !== full })
+        cancelLinked()
+        await done
+      }
+    }
+  })
+
+  it('ошибка предпросмотра — тост, окна нет', async () => {
+    mocks.entDelete.mockRejectedValueOnce(new Error('preview failed'))
+    await removeNode(table())
+    expect(linkedChange.active).toBeNull()
+    expect(toasts.at(-1)?.text).toBe('preview failed')
+  })
+})

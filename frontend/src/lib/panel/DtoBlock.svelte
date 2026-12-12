@@ -9,7 +9,7 @@
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
   import { removeLabel } from '../dictionary'
   import { dtoRemoveDialog } from '../removeDialog'
-  import { saveForm, saveOrReport } from '../actions'
+  import { removeDto, saveForm, saveOrReport } from '../actions'
   import FieldTable from './FieldTable.svelte'
   import ControlRow from '../ui/ControlRow.svelte'
   import ControlSlot from '../ui/ControlSlot.svelte'
@@ -30,7 +30,7 @@
     <ControlRow gap="large">
       <NameField name={d.name} message={fieldMessage(d.errors, 'name')} onsave={(name) => saveForm(() => dto.update({ id: d.id, name }))} />
       <ControlSlot labeled>
-        <RemoveConfirm label={removeLabel('dto')} dialog={dtoRemoveDialog(d.name, d.fields.length)} onremove={() => saveOrReport(() => dto.delete({ id: d.id }))} />
+        <RemoveConfirm label={removeLabel('dto')} onclick={() => void removeDto(d.id, dtoRemoveDialog(d.name, d.fields.map((f) => f.name)))} />
       </ControlSlot>
     </ControlRow>
   </div>

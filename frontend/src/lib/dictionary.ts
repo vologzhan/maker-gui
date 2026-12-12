@@ -100,15 +100,35 @@ export const TEXT = {
   confirmName: (name: string) => `Type "${name}" to confirm`,
   removeTitle: (noun: string, name: string) => `Delete ${noun} "${name}"?`,
   removeItemTitle: (name: string) => `Delete "${name}"?`,
-  removeCount: (count: number) => `Items to delete: ${count}.`,
-  removeService: 'The service will be deleted.',
-  removeController: 'The controller and its endpoints will be deleted.',
-  removeEntity: 'The table and its columns will be deleted.',
-  removeEndpoint: 'The endpoint will be deleted.',
-  removeColumn: 'The column will be deleted.',
-  removeField: 'The field will be deleted.',
-  removeDto: 'The dto type will be deleted.',
-  removeDtoFields: (count: number) => `Its fields will be deleted too: ${count}.`,
+  unlink: 'Unlink',
+  keep: 'Keep',
+  all: 'All',
+  allOf: (action: string) => `${action} all`,
+  draftMark: 'draft',
+  deleteColumn: 'Delete column',
+  deleteField: 'Delete field',
+  deleteTable: 'Delete table',
+  deleteWholeTable: 'Delete removes the whole table',
+  unlinkColumnHint: 'Unlink keeps the column and its data. Choose a new table for it later.',
+  unlinkFieldHint: 'Unlink keeps the field. Choose a new type for it later.',
+  linksChanged: 'Links have changed. Check the list again.',
+  renameTitle: (noun: string, from: string, to: string) => `Rename ${noun} "${from}" to "${to}"?`,
+  namesFollow: 'Auto-generated names that can follow:',
+  changePkTitle: (table: string) => `Change primary key of "${table}"?`,
+  disablePkConfirm: (table: string) => `Disable primary key of "${table}"?`,
+  pkRecreated: (count: number) => `The key and ${count} linked ${counted('column', count)} will be recreated. Their current values will be lost.`,
+  compositeKey: (first: string, second: string) => `The key becomes ${first} + ${second}.`,
+  renamed: (from: string, to: string) => `${from} → ${to}`,
+  linkedTo: (name: string, parent: string) => `${name}, linked to ${parent}`,
+  changeColumnTitle: (column: string) => `Change column "${column}"?`,
+  m2mChangeTitle: (table: string) => `Change many-to-many of "${table}"?`,
+  removeAlone: (noun: string) => `The ${noun} will be deleted.`,
+  removeWith: (parts: string) => `This will also delete: ${parts}.`,
+  removeEntityWith: (count: string) => `The table and its ${count} will be deleted.`,
+  removeDtoWith: (count: string) => `The dto type and its ${count} will be deleted.`,
+  showNames: 'Show names',
+  hideNames: 'Hide names',
+  migrationMayFail: 'The migration may fail: some linked columns are NOT NULL and their tables may have rows.',
   removeItem: 'The item will be deleted.',
 }
 
@@ -120,6 +140,24 @@ export function noun(kind: Entity): string {
 
 export function noneLabel(kind: Entity): string {
   return `No ${lower(ENTITY[kind].many)}`
+}
+
+export function actionTitle(action: string, kind = ''): string {
+  if (action === 'unlink') return TEXT.unlink
+  if (action === 'keep') return TEXT.keep
+  if (action === 'rename') return TEXT.rename
+  if (kind === 'table') return TEXT.deleteTable
+  if (kind === 'field') return TEXT.deleteField
+  if (kind === 'column') return TEXT.deleteColumn
+  return TEXT.delete
+}
+
+function counted(kind: Entity, count: number): string {
+  return lower(count === 1 ? ENTITY[kind].one : ENTITY[kind].many)
+}
+
+export function plural(kind: Entity, count: number): string {
+  return `${count} ${counted(kind, count)}`
 }
 
 export function addLabel(kind: ItemKind): string {

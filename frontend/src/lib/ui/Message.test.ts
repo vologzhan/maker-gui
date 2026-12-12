@@ -13,6 +13,12 @@ describe('Message: единый вывод ошибок', () => {
     expect(html).not.toContain('role=')
   })
 
+  it('hint — приглушённая подсказка без alert', () => {
+    const html = render(Message, { props: { text: 'Unlink keeps the column.', hint: true } }).body
+    expect(html).toMatch(/<span class="message hint[^"]*">Unlink keeps the column\.<\/span>/)
+    expect(html).not.toContain('role=')
+  })
+
   it('pre — для многострочного вывода команд', () => {
     expect(render(Message, { props: { text: 'a\nb', pre: true } }).body).toMatch(/<pre class="message[^"]*" role="alert">a\nb<\/pre>/)
   })

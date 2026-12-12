@@ -59,18 +59,9 @@ func (d *Dto) Update(name string) error {
 	return nil
 }
 
-// Delete удаляет DTO-тип; если на него ссылаются поля других типов — ошибка 409.
+// Delete удаляет DTO-тип вместе с его полями. Поля других типов, ссылавшиеся на него, выбирает
+// список удаления (№7), здесь их не трогаем.
 func (d *Dto) Delete() error {
-	refs, err := d.controller.typeRefs()
-	if err != nil {
-		return err
-	}
-	for _, r := range refsTo(refs, d.Name()) {
-		if r.field.dto != d {
-			return conflict("DTO type '%s' is used by field '%s'", d.Name(), r.field.Name())
-		}
-	}
-
 	if err := d.node.Delete(); err != nil {
 		return err
 	}

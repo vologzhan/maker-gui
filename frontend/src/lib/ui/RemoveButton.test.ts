@@ -17,7 +17,7 @@ describe('RemoveButton', () => {
 
 describe('RemoveConfirm', () => {
   it('до нажатия — только корзина, окна нет', () => {
-    const html = render(RemoveConfirm, { props: { label: 'Delete field', dialog: { title: 'Delete field "x"?', text: 'The field will be deleted.' }, onremove: () => {} } }).body
+    const html = render(RemoveConfirm, { props: { label: 'Delete field', onclick: () => {} } }).body
     expect(html).toContain('aria-label="Delete field"')
     expect(html).not.toContain('role="dialog"')
   })

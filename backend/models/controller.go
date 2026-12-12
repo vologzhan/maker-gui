@@ -168,6 +168,20 @@ func (c *Controller) dtoNames() ([]string, error) {
 	return names, nil
 }
 
+// TypeFields — поля контроллера (request, response, DTO-типов) с типом DTO-тип name.
+func (c *Controller) TypeFields(name string) ([]*Field, error) {
+	refs, err := c.typeRefs()
+	if err != nil {
+		return nil, err
+	}
+	var out []*Field
+	for _, r := range refsTo(refs, name) {
+		out = append(out, r.field)
+	}
+
+	return out, nil
+}
+
 // typeRefs — поля контроллера (request, response, DTO-типов), ссылающиеся на DTO-типы.
 // Поля с неизвестным типом пропускаются: это не ссылки.
 func (c *Controller) typeRefs() ([]typeRef, error) {
