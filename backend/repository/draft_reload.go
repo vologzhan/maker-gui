@@ -34,12 +34,19 @@ func (r *Repository) beforeReload() {
 // draftPaths — ссылки черновиков на прочитанные модели по путям имён.
 func (r *Repository) draftPaths() map[string][]draftLink {
 	out := map[string][]draftLink{}
+	add := func(l draftLink) {
+		if path, ok := r.namePath(*l.id); ok {
+			out[path] = append(out[path], l)
+		}
+	}
 	for _, store := range r.draftStores() {
-		store.links(func(l draftLink) {
-			if path, ok := r.namePath(*l.id); ok {
-				out[path] = append(out[path], l)
-			}
-		})
+		store.links(add)
+	}
+	// потерянная связующая колонка не теряет черновик таблицы: её отсутствие — ошибка поля
+	for _, d := range r.entityDrafts.items {
+		for i := range d.Values.LinkColumns {
+			add(draftLink{&d.Values.LinkColumns[i], new(bool)})
+		}
 	}
 	return out
 }

@@ -242,7 +242,7 @@ func TestDraftLinkKeepsTargetsOnRename(t *testing.T) {
 	linkId := uuid.New().String()
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": linkId, "name": "post_tag", "link_tables": []string{"post", tagId}})
 
-	a.ok("PUT", "/api/entity/"+linkId, map[string]any{"name": "post_tags"})
+	a.ok("PUT", "/api/entity/"+linkId, map[string]any{"name": "post_tags", "m2m": true})
 	a.ok("PUT", "/api/entity/"+tagId, map[string]any{"name": "tag"})
 
 	src := readFile(t, filepath.Join(dir, "shop/entity/post-tags.go"))

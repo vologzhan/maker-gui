@@ -26,6 +26,8 @@ export type TreeEntity = {
   name: string
   attributes: TreeAttribute[]
   m2m: boolean
+  link_columns: Uuid[]
+  link_tables: string[]
   relations: TreeRelation[]
   draft: boolean
   errors: TreeFieldError[]

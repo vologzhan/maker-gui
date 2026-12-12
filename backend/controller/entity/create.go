@@ -14,7 +14,7 @@ type Create struct {
 }
 
 func (c *Create) Handle(ctx context.Context, req request.EntityCreate) (*response.EntityCreate, error) {
-	v := models.EntityValues{Name: req.Name, LinkTables: req.LinkTables}
+	v := models.EntityValues{Name: req.Name, M2m: len(req.LinkTables) > 0, LinkTables: req.LinkTables}
 	errs, err := c.rep.PutEntity(req.ServiceId, req.Id, v, repository.Creation(req.Draft))
 	if err != nil {
 		return nil, err

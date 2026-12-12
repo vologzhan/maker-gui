@@ -10,7 +10,7 @@ const attr = (over: Partial<TreeAttribute> = {}): TreeAttribute => ({
 const relation = (over: Partial<TreeRelation> = {}): TreeRelation => ({
   id: 'r', name: 'Tags', kind: 'has-many', table: 'tag', join_from: 'id', join_to: 'x', placeholder: '', warn: '', errors: [], ...over,
 })
-const entity = (over: Partial<TreeEntity> = {}): TreeEntity => ({ draft: false, errors: [], id: 'e', name: 'product', attributes: [attr()], m2m: false, relations: [], ...over })
+const entity = (over: Partial<TreeEntity> = {}): TreeEntity => ({ draft: false, errors: [], id: 'e', name: 'product', attributes: [attr()], m2m: false, link_columns: [], link_tables: [], relations: [], ...over })
 const endpoint = (over: Partial<TreeEndpoint> = {}): TreeEndpoint => ({
   id: 'ep', name: 'list', method: 'get', path: '', full_path: '', draft: false, errors: [], request: [], response: [], ...over,
 })

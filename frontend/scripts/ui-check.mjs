@@ -228,7 +228,7 @@ async function seedService(api, name, template) {
   await triple({ name_db: 'product_id', type: 'fk', fk_table: 'product' })
   await triple({ name_db: 'tag_id', type: 'fk', fk_table: 'tag' })
   await triple({ name_db: 'author_id', type: 'fk', fk_table: 'author' })
-  await api('PUT', `/api/entity/${tripleId}`, { id: tripleId, name: 'triple_tag', m2m: true, link_columns: [] })
+  await api('PUT', `/api/entity/${tripleId}`, { id: tripleId, name: 'triple_tag', m2m: true, link_columns: [], link_tables: [] })
 }
 
 async function setPostgresPort(/** @type {string} */ dir) {

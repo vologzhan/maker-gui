@@ -26,8 +26,6 @@ func (r *Repository) entityExists(id uuid.UUID) bool {
 }
 
 // PutEntity сохраняет таблицу id; при создании родитель — сервис или черновик сервиса serviceId.
-// Цели связки (LinkTables) задаются только при создании; галочка m2m черновика без целей
-// сохраняется и включается при записи таблицы.
 func (r *Repository) PutEntity(serviceId, id uuid.UUID, v models.EntityValues, how Put) (models.FieldErrors, error) {
 	written := func(id uuid.UUID) (uuid.UUID, bool) {
 		e, ok := r.entities[id]
@@ -48,17 +46,12 @@ func (r *Repository) PutEntity(serviceId, id uuid.UUID, v models.EntityValues, h
 	return errs, err
 }
 
-// entityValues — значения правки таблицы id: у записанной цели связки не задаются; у незаписанной
-// цели — из черновика (при создании — из запроса), пары нет, а с целями она всегда связка.
+// entityValues — значения правки таблицы id: пока черновик не записан, правка без пары не сбрасывает
+// пару, выбранную раньше; снятие галочки m2m сбрасывает.
 func (r *Repository) entityValues(id uuid.UUID, v models.EntityValues) models.EntityValues {
-	if _, ok := r.entities[id]; ok {
-		v.LinkTables = nil
-		return v
+	if d := r.entityDrafts.find(id); d != nil && v.M2m && len(v.LinkColumns)+len(v.LinkTables) == 0 {
+		v.LinkColumns, v.LinkTables = d.Values.LinkColumns, d.Values.LinkTables
 	}
-	if d := r.entityDrafts.find(id); d != nil {
-		v.LinkTables = d.Values.LinkTables
-	}
-	v.M2m, v.LinkColumns = v.M2m || len(v.LinkTables) > 0, nil
 
 	return v
 }
@@ -116,29 +109,62 @@ func (r *Repository) writeEntity(d *Draft[models.EntityValues]) error {
 	if err != nil {
 		return err
 	}
+	columns, err := r.linkDrafts(s, v)
+	if err != nil {
+		return err
+	}
 	var created *models.Entity
 	err = r.ChangeTables(s, func() error {
-		created, err = models.NewEntity(s, d.Id, v.Name, v.LinkTables, pkId, pk)
+		created, err = models.NewEntity(s, d.Id, v.Name, pkId, pk)
 		if err != nil {
 			return err
 		}
 		r.CreateEntity(created)
+		for _, c := range columns {
+			if _, err := models.NewAttribute(created, c.Id, c.Values); err != nil {
+				return err
+			}
+		}
+		if _, err := created.SetLinks(v.M2m, v.LinkColumns, v.LinkTables); err != nil {
+			return err
+		}
 		for _, attr := range created.MustAttributes() {
 			r.CreateAttribute(attr)
 		}
-		if v.M2m && len(v.LinkTables) == 0 {
-			_, err = created.SetLinks(true, nil)
-		}
-		return err
+		return nil
 	})
 	if err == nil {
 		if pkSettled {
 			r.attrDrafts.remove(pkId)
 		}
+		for _, c := range columns {
+			r.attrDrafts.remove(c.Id)
+		}
 		r.refsToName(d.Id, created.NameDb())
 	}
 
 	return err
+}
+
+// linkDrafts — связующие колонки-черновики новой таблицы в порядке создания, с заполненной
+// FK-ссылкой. Ошибки ссылок и таблиц пары — до создания таблицы.
+func (r *Repository) linkDrafts(s *models.Service, v models.EntityValues) ([]Draft[models.AttributeValues], error) {
+	if err := s.CheckLinkTables(v.LinkTables); err != nil {
+		return nil, err
+	}
+	var out []Draft[models.AttributeValues]
+	for _, d := range r.attrDrafts.items {
+		if !slices.Contains(v.LinkColumns, d.Id) {
+			continue
+		}
+		c := *d
+		if err := s.ResolveFk(&c.Values); err != nil {
+			return nil, models.FieldErr("link_columns", "%s", err.Error())
+		}
+		out = append(out, c)
+	}
+
+	return out, nil
 }
 
 // updateEntity изменяет записанную таблицу e: связующая пара (её проверки до мутации), автоимена
@@ -152,8 +178,11 @@ func (r *Repository) updateEntity(s *models.Service, e *models.Entity, v models.
 	// смена связующей пары сбрасывает ручные имена m2m-сторон связки
 	changed := false
 	err = r.ChangeTablesNames(s, func() error {
-		if changed, err = e.SetLinks(v.M2m, v.LinkColumns); err != nil {
+		if changed, err = e.SetLinks(v.M2m, v.LinkColumns, v.LinkTables); err != nil {
 			return err
+		}
+		for _, a := range e.Links() {
+			r.CreateAttribute(a)
 		}
 		if err := r.renameWritten(ops); err != nil {
 			return err

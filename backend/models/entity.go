@@ -21,9 +21,8 @@ type Entity struct {
 	node       *maker.Node
 	service    *Service
 	attributes []*Attribute
-	// pair — явная связующая пара (id колонок): прочитанная из файлов в Service.Entities или заданная
-	// правкой; nil — пары нет, действует правило №9 (Links); пустая — пары нет и правило №9 не
-	// действует (разорванная пара, Р7). Колонка пары может остаться без цели (№6).
+	// pair — связующая пара (id колонок): прочитанная из файлов в Service.Entities или выбранная
+	// пользователем; пусто — пара не выбрана. Колонка пары может остаться без цели (№6).
 	pair []uuid.UUID
 }
 
@@ -80,27 +79,15 @@ func (e *Entity) Update(nameDb string) error {
 	return e.node.SetValues(newEntityValues(nameDb))
 }
 
-// NewEntity создаёт таблицу. links — цели связующих колонок связки m2m (FAQ 57): ровно две,
-// связка сразу получает FK-колонки <цель>_id; без целей — обычная таблица. pkId, pk — строка PK
+// NewEntity создаёт обычную таблицу; связкой m2m её делает SetLinks. pkId, pk — строка PK
 // (NewPkValues или правки черновика).
-func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string, pkId uuid.UUID, pk AttributeValues) (*Entity, error) {
-	m2m := len(links) > 0
-	if m2m && len(links) != LinkSlots {
-		return nil, FieldErr("link_tables", "many-to-many table needs exactly %d tables", LinkSlots)
-	}
+func NewEntity(service *Service, id uuid.UUID, nameDb string, pkId uuid.UUID, pk AttributeValues) (*Entity, error) {
 	if err := service.checkEntityNameFree(nameDb, nil); err != nil {
 		return nil, err
 	}
-	// цели связующих колонок проверяются до создания узла: ошибка не оставляет полусвязку
-	for i, target := range links {
-		v := AttributeValues{Type: typeconv.ColumnType{Name: typeconv.ColumnFk}, FkTable: target}
-		if err := service.resolveFk(&v); err != nil {
-			return nil, FieldErr(fmt.Sprintf("link_tables[%d]", i), "%s", err.Error())
-		}
-	}
 
 	values := newEntityValues(nameDb)
-	values[entityM2m] = typeconv.BoolToString(m2m)
+	values[entityM2m] = typeconv.BoolToString(false)
 	node, err := service.node.CreateChild("entity", id, values)
 	if err != nil {
 		return nil, err
@@ -109,13 +96,6 @@ func NewEntity(service *Service, id uuid.UUID, nameDb string, links []string, pk
 	entity := newEntity(node, service, []*Attribute{})
 	if _, err := NewAttribute(entity, pkId, pk); err != nil {
 		return nil, err
-	}
-	for _, target := range links {
-		attr, err := entity.newLink(target)
-		if err != nil {
-			return nil, err
-		}
-		entity.pair = append(entity.pair, attr.Id())
 	}
 
 	return entity, nil
@@ -170,27 +150,9 @@ func (s *Service) checkEntityNameFree(name string, self *Entity) error {
 // LinkSlots — число связующих колонок связки (FAQ 28).
 const LinkSlots = 2
 
-// links — записанные связующие колонки таблицы в порядке файла (колонки читаются из файла).
-func (e *Entity) links() ([]*Attribute, error) {
-	if _, err := e.Attributes(); err != nil {
-		return nil, err
-	}
-
-	return e.Links(), nil
-}
-
-// Links — колонки связующей пары в порядке файла (FAQ 3, 7, 9, 17): явная пара, иначе правило №9;
-// пары нет — пусто. Признак связки (M2m) не проверяется.
-func (e *Entity) Links() []*Attribute {
-	ids := e.pair
-	if ids == nil {
-		if pair, ok := defaultLinkPair(e.relTable()); ok {
-			ids = pair[:]
-		}
-	}
-
-	return e.attributesByIds(ids)
-}
+// Links — колонки связующей пары в порядке файла (FAQ 3, 7, 17); пара не выбрана — пусто.
+// Признак связки (M2m) не проверяется.
+func (e *Entity) Links() []*Attribute { return e.attributesByIds(e.pair) }
 
 // attributesByIds — прочитанные колонки с ids в порядке файла.
 func (e *Entity) attributesByIds(ids []uuid.UUID) []*Attribute {
@@ -205,69 +167,79 @@ func (e *Entity) attributesByIds(ids []uuid.UUID) []*Attribute {
 }
 
 // SetLinks — признак связки и связующая пара (EntityUpdate, FAQ 2, 4, 11, 13, 18). m2m=false снимает
-// связку: явная пара сбрасывается. m2m=true: columns — новая пара, пусто —
-// пара не меняется (при включении — правило №9). changed — связующая пара сменилась.
-func (e *Entity) SetLinks(m2m bool, columns []uuid.UUID) (changed bool, err error) {
+// связку и сбрасывает пару. m2m=true: пара — колонки columns и новые FK-колонки на таблицы tables;
+// обе пусты — пара не меняется, при включении её нет, пока не выберет пользователь.
+// changed — связующая пара сменилась.
+func (e *Entity) SetLinks(m2m bool, columns []uuid.UUID, tables []string) (changed bool, err error) {
 	if _, err := e.Attributes(); err != nil {
 		return false, err
 	}
 	if !m2m {
 		e.pair = nil
-		return false, e.node.SetValues(map[string]string{entityM2m: typeconv.BoolToString(false)})
-	}
-	if len(columns) > 0 {
-		if changed, err = e.setPair(columns); err != nil {
+	} else if len(columns)+len(tables) > 0 {
+		if changed, err = e.setPair(columns, tables); err != nil {
 			return false, err
 		}
-	} else if !e.M2m() && e.pair == nil {
-		// включение — пара по правилу №9 фиксируется: новая FK-колонка её не сменит
-		if pair, ok := defaultLinkPair(e.relTable()); ok {
-			e.pair = pair[:]
-		}
 	}
 
-	return changed, e.node.SetValues(map[string]string{entityM2m: typeconv.BoolToString(true)})
+	return changed, e.node.SetValues(map[string]string{entityM2m: typeconv.BoolToString(m2m)})
 }
 
-// setPair задаёт связующую пару из колонок columns: FK-колонки этой таблицы с FK-таблицей, разные
-// (400). Шаблон без связей хранит только пару правила №9 (409). false — пара та же.
-func (e *Entity) setPair(columns []uuid.UUID) (bool, error) {
-	t := e.relTable()
-	for _, id := range columns {
-		i := stdslices.IndexFunc(t.Columns, func(c RelColumn) bool { return c.Id == id })
-		if i < 0 || t.Columns[i].FkTable == "" {
-			return false, FieldErr("link_columns", "'%s' is not a foreign key column of table '%s'", id, e.NameDb())
-		}
+// setPair задаёт связующую пару: FK-колонки columns этой таблицы и новые FK-колонки на таблицы
+// tables. Проверки — до создания колонок. false — пара та же.
+func (e *Entity) setPair(columns []uuid.UUID, tables []string) (bool, error) {
+	if err := e.checkPair(columns, tables); err != nil {
+		return false, err
 	}
-	pair, ok := filePairOf(t, columns...)
-	if !ok {
-		return false, FieldErr("link_columns", "needs %d different columns", LinkSlots)
+	ids := stdslices.Clone(columns)
+	for _, target := range tables {
+		a, err := e.newLink(target)
+		if err != nil {
+			return false, err
+		}
+		ids = append(ids, a.Id())
 	}
 	old := e.Links()
-	if len(old) == LinkSlots && old[0].Id() == pair[0] && old[1].Id() == pair[1] {
-		return false, nil
-	}
-	if def, ok := defaultLinkPair(t); !e.hasRelations() && (!ok || def != pair) {
-		return false, FieldErr("link_columns", "template of table '%s' has no relations to keep the chosen link columns", e.NameDb())
-	}
-	e.pair = pair[:]
+	e.pair = ids
+	now := e.Links()
 
-	return true, nil
+	return !stdslices.Equal(old, now), nil
 }
 
-// FixPair фиксирует связующую пару связки, выведенную по правилу №9: разрыв или удаление колонок
-// её не сменит. Пары нет — фиксируется её отсутствие.
-func (e *Entity) FixPair() error {
-	if !e.M2m() || e.pair != nil {
-		return nil
+// checkPair — пара из двух разных мест: FK-колонки этой таблицы с FK-таблицей и таблицы сервиса
+// с PK. Шаблон без связей хранит только пару правила №9: других FK-колонок у таблицы нет.
+func (e *Entity) checkPair(columns []uuid.UUID, tables []string) error {
+	fks := 0
+	for _, a := range e.attributes {
+		if a.FkTable() != "" {
+			fks++
+		}
 	}
-	links, err := e.links()
-	if err != nil {
+	for _, id := range columns {
+		if !stdslices.ContainsFunc(e.attributes, func(a *Attribute) bool { return a.Id() == id && a.FkTable() != "" }) {
+			return FieldErr("link_columns", "'%s' is not a foreign key column of table '%s'", id, e.NameDb())
+		}
+	}
+	if len(columns)+len(tables) != LinkSlots || len(columns) == LinkSlots && columns[0] == columns[1] {
+		return FieldErr("link_columns", "needs %d different columns", LinkSlots)
+	}
+	if err := e.service.CheckLinkTables(tables); err != nil {
 		return err
 	}
-	e.pair = []uuid.UUID{}
-	for _, a := range links {
-		e.pair = append(e.pair, a.Id())
+	if !e.hasRelations() && fks+len(tables) != LinkSlots {
+		return FieldErr("link_columns", "template of table '%s' has no relations to keep the chosen link columns", e.NameDb())
+	}
+
+	return nil
+}
+
+// CheckLinkTables — на каждую из таблиц tables можно создать связующую FK-колонку.
+func (s *Service) CheckLinkTables(tables []string) error {
+	for i, target := range tables {
+		v := AttributeValues{Type: typeconv.ColumnType{Name: typeconv.ColumnFk}, FkTable: target}
+		if err := s.resolveFk(&v); err != nil {
+			return FieldErr(fmt.Sprintf("link_tables[%d]", i), "%s", err.Error())
+		}
 	}
 
 	return nil
@@ -293,8 +265,7 @@ func (e *Entity) relTable() RelTable {
 	return t
 }
 
-// readLinkPair — явная пара связки из файлов сервиса files (linkPair); не связка — пары нет.
-// Разорванная пара (pairBroken, Р7) хранится явно пустой: иначе Links снова угадает её по двум FK.
+// readLinkPair — связующая пара связки из файлов сервиса files (linkPair); не связка — пары нет.
 func (e *Entity) readLinkPair(files map[string][]fileRelation) error {
 	if !e.M2m() {
 		return nil
@@ -302,11 +273,8 @@ func (e *Entity) readLinkPair(files map[string][]fileRelation) error {
 	if _, err := e.Attributes(); err != nil {
 		return err
 	}
-	t := e.relTable()
-	if pair, ok := linkPair(t, files); ok {
+	if pair, ok := linkPair(e.relTable(), files); ok {
 		e.pair = pair[:]
-	} else if pairBroken(t, files) {
-		e.pair = []uuid.UUID{}
 	}
 
 	return nil

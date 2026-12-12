@@ -79,6 +79,8 @@ export const TEXT = {
   firstTable: 'First table',
   secondTable: 'Second table',
   choose: '— choose —',
+  linkColumns: 'Table columns',
+  linkTables: 'All tables',
   linkColumn: (index: number) => `Link column ${index}`,
   goToService: 'Go to service',
   goToTable: 'Go to table',

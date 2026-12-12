@@ -16,7 +16,7 @@ type Update struct {
 // Handle сохраняет таблицу (шаг 7, №20): linked в ответе — ничего не записано, нужен выбор по
 // этому списку.
 func (c *Update) Handle(ctx context.Context, req request.EntityUpdate) (*response.EntityUpdate, error) {
-	v := models.EntityValues{Name: req.Name, M2m: req.M2m, LinkColumns: req.LinkColumns}
+	v := models.EntityValues{Name: req.Name, M2m: req.M2m, LinkColumns: req.LinkColumns, LinkTables: req.LinkTables}
 	errs, list, err := c.rep.UpdateEntity(req.Id, v, linkRequest(false, req.Version, req.Choices))
 	if err != nil {
 		return nil, err

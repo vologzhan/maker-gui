@@ -3,7 +3,7 @@ import type { TreeController, TreeEndpoint, TreeEntity, TreeGet, TreeService } f
 import { buildTree, flatten, type TreeNode } from './tree'
 import { pageTitle } from './pageTitle'
 
-const entity: TreeEntity = { draft: false, errors: [], id: 'ent', name: 'users', attributes: [], m2m: false, relations: [] }
+const entity: TreeEntity = { draft: false, errors: [], id: 'ent', name: 'users', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
 const endpoint: TreeEndpoint = {
   id: 'ep', name: 'GetUser', method: 'Get', path: '/x', full_path: '/api/user/x', draft: false, errors: [],
   request: [], response: [], 

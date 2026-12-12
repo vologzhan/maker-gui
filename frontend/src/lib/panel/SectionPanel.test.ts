@@ -6,7 +6,7 @@ import { buildTree, flatten, type TreeNode } from '../tree'
 import SectionPanel from './SectionPanel.svelte'
 
 function entitiesSection(): TreeNode {
-  const ent: TreeEntity = { draft: false, errors: [], id: 'ent', name: 'product', attributes: [], m2m: false, relations: [] }
+  const ent: TreeEntity = { draft: false, errors: [], id: 'ent', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
   const svc: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
     id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false,
     has_fields: false, fixed: false, entities: [ent], controllers: [],
@@ -161,7 +161,7 @@ describe('SectionPanel: список сервисов', () => {
 
   it('шаблон — select: активен у пустого сервиса, заблокирован у фиксированного и непустого', () => {
     const select = (services: TreeService[]) => /<select[^>]*>/.exec(home(services))?.[0] ?? ''
-    const ent: TreeEntity = { draft: true, errors: [], id: 'e', name: '', attributes: [], m2m: false, relations: [] }
+    const ent: TreeEntity = { draft: true, errors: [], id: 'e', name: '', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
     expect(select([homeService({ has_entities: true })])).toContain('aria-label="Template"')
     expect(select([homeService({ has_entities: true })])).not.toContain('disabled')
     expect(select([homeService({ fixed: true, template: 'maker' })])).toContain('disabled')

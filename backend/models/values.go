@@ -113,8 +113,9 @@ func (v ServiceValues) Validate() FieldErrors {
 	return kebab("name", v.Name)
 }
 
-// EntityValues — значения таблицы; LinkColumns — связующая пара связки m2m (пусто — пара не меняется);
-// LinkTables — цели связующих колонок новой связки (имя записанной таблицы или id черновика, FAQ 15).
+// EntityValues — значения таблицы. Связующая пара связки m2m — LinkColumns (FK-колонки таблицы) и
+// LinkTables (таблицы, на которые создаются новые FK-колонки: имя записанной таблицы или id
+// черновика, FAQ 15), вместе две; обе пусты — пара не меняется.
 type EntityValues struct {
 	Name        string
 	M2m         bool
@@ -123,19 +124,19 @@ type EntityValues struct {
 }
 
 func (v EntityValues) Validate() FieldErrors {
-	errs := append(requiredSnake("name", v.Name), linkPairErrors(v.M2m, v.LinkColumns)...)
-	if len(v.LinkTables) > 0 && len(v.LinkTables) != LinkSlots {
-		errs = append(errs, bad("link_tables", "many-to-many table needs exactly %d tables", LinkSlots)...)
-	}
-	return errs
+	return append(requiredSnake("name", v.Name), v.linkPairErrors()...)
 }
 
-// linkPairErrors — связующая пара (FAQ 11, 13, 18): без галочки m2m пусто, с ней — пусто или две разные колонки.
-func linkPairErrors(m2m bool, ids []uuid.UUID) FieldErrors {
+// linkPairErrors — связующая пара (FAQ 11, 13, 18): без галочки m2m колонок нет, с ней — пусто или
+// ровно две разные колонки или таблицы.
+func (v EntityValues) linkPairErrors() FieldErrors {
+	ids, count := v.LinkColumns, len(v.LinkColumns)+len(v.LinkTables)
 	switch {
-	case !m2m && len(ids) > 0:
+	case !v.M2m && len(ids) > 0:
 		return bad("link_columns", "must be empty when m2m is false")
-	case len(ids) != 0 && len(ids) != 2:
+	case count != 0 && count != LinkSlots && len(ids) == 0:
+		return bad("link_tables", "many-to-many table needs exactly %d tables", LinkSlots)
+	case count != 0 && count != LinkSlots:
 		return bad("link_columns", "must be empty or contain 2 columns")
 	case len(ids) == 2 && ids[0] == ids[1]:
 		return bad("link_columns", "columns must differ")

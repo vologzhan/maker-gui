@@ -30,13 +30,15 @@ type TreeService struct {
 
 // dto
 type TreeEntity struct {
-	Id         uuid.UUID        `json:"id"`
-	Name       string           `json:"name"`
-	Attributes []TreeAttribute  `json:"attributes"`
-	M2m        bool             `json:"m2m"`
-	Relations  []TreeRelation   `json:"relations"`
-	Draft      bool             `json:"draft"`
-	Errors     []TreeFieldError `json:"errors"`
+	Id          uuid.UUID        `json:"id"`
+	Name        string           `json:"name"`
+	Attributes  []TreeAttribute  `json:"attributes"`
+	M2m         bool             `json:"m2m"`
+	LinkColumns []uuid.UUID      `json:"link_columns"`
+	LinkTables  []string         `json:"link_tables"`
+	Relations   []TreeRelation   `json:"relations"`
+	Draft       bool             `json:"draft"`
+	Errors      []TreeFieldError `json:"errors"`
 }
 
 // dto

@@ -6,7 +6,7 @@ import { buildTree, flatten, type TreeNode } from './tree'
 const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
   id: 'svc', name: 'maker-gui', template: 'maker', has_entities: true, has_controllers: true,
   has_fields: true, fixed: false,
-  entities: [{ draft: false, errors: [], id: 'ent', name: 'user', attributes: [], m2m: false, relations: [] }],
+  entities: [{ draft: false, errors: [], id: 'ent', name: 'user', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
   controllers: [{ draft: false, errors: [], id: 'ctl', name: 'item', path: '/api/item', dtos: [],
     endpoints: [{ id: 'ep', name: 'list', method: 'GET', path: '', full_path: '/api/item', draft: false, errors: [], request: [], response: [] }],
   }],
@@ -32,7 +32,7 @@ const controller = (name: string, endpoints: TreeEndpoint[], dtos: TreeDto[] = [
   ({ id: name, name, path: '', dtos, endpoints, draft: false, errors: [] })
 
 const table = (name: string, attributes: TreeAttribute[] = []): TreeEntity =>
-  ({ id: name, name, attributes, m2m: false, relations: [], draft: false, errors: [] })
+  ({ id: name, name, attributes, m2m: false, link_columns: [], link_tables: [], relations: [], draft: false, errors: [] })
 
 const attr = (name: string, extra: Partial<TreeAttribute> = {}): TreeAttribute => ({
   id: name, name_db: name, default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false,

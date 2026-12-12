@@ -3,6 +3,7 @@ package tree
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/vologzhan/maker-gui/backend/models"
 	"github.com/vologzhan/maker-gui/backend/repository"
 	"github.com/vologzhan/maker-gui/backend/request"
@@ -72,13 +73,15 @@ func newMigration(m *models.Migration) *response.TreeMigration {
 
 func newEntity(n *repository.EntityNode) response.TreeEntity {
 	return response.TreeEntity{
-		Id:         n.Id,
-		Name:       n.Values.Name,
-		M2m:        n.Values.M2m,
-		Attributes: mapSlice(n.Attributes, newAttribute),
-		Relations:  mapSlice(n.Relations, newRelation),
-		Draft:      n.Draft,
-		Errors:     newErrors(n.Errors),
+		Id:          n.Id,
+		Name:        n.Values.Name,
+		M2m:         n.Values.M2m,
+		LinkColumns: append([]uuid.UUID{}, n.Values.LinkColumns...),
+		LinkTables:  n.Values.LinkTables,
+		Attributes:  mapSlice(n.Attributes, newAttribute),
+		Relations:   mapSlice(n.Relations, newRelation),
+		Draft:       n.Draft,
+		Errors:      newErrors(n.Errors),
 	}
 }
 

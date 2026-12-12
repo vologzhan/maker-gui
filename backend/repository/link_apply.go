@@ -170,8 +170,7 @@ func (p *deleteOps) unlinkedType(ref string) typeconv.ColumnType {
 	return typeconv.ColumnType{Name: "int"}
 }
 
-// applyDelete — записанное одной правкой таблиц (один Flush, одна миграция): пары связок
-// фиксируются, колонки разрываются, удаляются, затем связки и сама таблица. После записи меняются
+// applyDelete — записанное одной правкой таблиц (один Flush, одна миграция): колонки разрываются, удаляются, затем связки и сама таблица. После записи меняются
 // черновики (№18, №20), затем обычный settle.
 func (r *Repository) applyDelete(serviceId uuid.UUID, p *deleteOps) error {
 	if p.written() {
@@ -210,11 +209,8 @@ func (r *Repository) afterDelete(p *deleteOps) {
 }
 
 func (r *Repository) deleteWritten(s *models.Service, p *deleteOps) error {
-	if err := fixPairs(s); err != nil {
-		return err
-	}
 	for _, e := range p.plain {
-		if _, err := e.SetLinks(false, nil); err != nil {
+		if _, err := e.SetLinks(false, nil, nil); err != nil {
 			return err
 		}
 	}
@@ -234,21 +230,6 @@ func (r *Repository) deleteWritten(s *models.Service, p *deleteOps) error {
 			return err
 		}
 		r.DeleteEntity(t)
-	}
-
-	return nil
-}
-
-// fixPairs фиксирует связующие пары связок сервиса: разрыв колонок не должен их сменить.
-func fixPairs(s *models.Service) error {
-	entities, err := s.Entities()
-	if err != nil {
-		return err
-	}
-	for _, e := range entities {
-		if err := e.FixPair(); err != nil {
-			return err
-		}
 	}
 
 	return nil

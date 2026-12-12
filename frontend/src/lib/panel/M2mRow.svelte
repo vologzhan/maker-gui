@@ -7,17 +7,22 @@
   import Select from '../ui/Select.svelte'
   import GoToField from '../ui/GoToField.svelte'
   import { tableTarget } from './goTo'
-  import { m2mRowState, pickLinkColumn, toggleM2m, type M2mBody } from './m2mRow'
+  import { messageText } from '../ui/fieldErrors'
+  import { linkTables } from './linkTables'
+  import Message from '../ui/Message.svelte'
+  import { m2mRowState, pickLink, toggleM2m, type M2mBody } from './m2mRow'
   import { focusOrigin, returningFocus } from '../focusTrap'
 
   let { data, section }: { data: TreeEntity; section: TreeNode | null } = $props()
 
   let version = $state(0)
   let pending = $state<M2mBody | null>(null)
+  let picked = $state<[number, string] | null>(null)
   const row = $derived.by(() => {
     void version
-    return m2mRowState(data)
+    return m2mRowState(data, linkTables(section))
   })
+  const errors = $derived(data.errors.filter((e) => e.name.startsWith('link_')).map((e) => messageText(e.message)))
 
   async function write(body: M2mBody | null) {
     if (body) {
@@ -25,7 +30,13 @@
       await returningFocus(focusOrigin(), () => saveOrReport(() => writeM2m(data, body)))
       pending = null
     }
+    picked = null
     version++
+  }
+
+  function pick(index: 0 | 1, value: string) {
+    picked = [index, value]
+    return write(pickLink(data, index, value))
   }
 </script>
 
@@ -37,16 +48,19 @@
         <Select
           label={TEXT.linkColumn(i + 1)}
           invalid={select.empty}
-          value={pending?.link_columns[i] ?? select.value ?? ''}
-          options={select.options.map((option) => option.id)}
-          optionLabel={(id) => select.options.find((option) => option.id === id)?.name_db ?? id}
+          value={picked?.[0] === i ? picked[1] : select.value}
+          groups={select.groups}
+          placeholder={TEXT.choose}
           disabled={pending !== null}
-          onchange={(column) => write(pickLinkColumn(data, i as 0 | 1, column))}
+          onchange={(value) => pick(i as 0 | 1, value)}
         />
       </GoToField>
     {/each}
   {/if}
 </div>
+{#if row.checked}
+  {#each errors as text, i (i)}<Message {text} />{/each}
+{/if}
 
 <style>
   .m2m-row {

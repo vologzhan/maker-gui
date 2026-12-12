@@ -105,6 +105,9 @@ func (e *Entity) ResolveFk(v *AttributeValues) error {
 	return e.service.resolveFk(v)
 }
 
+// ResolveFk — ResolveFk таблицы, которой ещё нет.
+func (s *Service) ResolveFk(v *AttributeValues) error { return s.resolveFk(v) }
+
 // resolveFk — ResolveFk в таблицах сервиса; ошибки — поля fk_table (до записи, FAQ 15).
 func (s *Service) resolveFk(v *AttributeValues) error {
 	if v.Type.Name != typeconv.ColumnFk || v.FkTable == "" {

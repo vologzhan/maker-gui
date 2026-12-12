@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { TreeAttribute, TreeEntity } from '../../api/response/tree'
-import { m2mRowState, pickLinkColumn, toggleM2m } from './m2mRow'
+import { m2mRowState, pickLink, toggleM2m } from './m2mRow'
 
 function attr(name: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
   return { id: name, name_db: name, type: 'int', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
@@ -18,69 +18,84 @@ function link(name: string, table: string): TreeAttribute {
 }
 
 function entity(attributes: TreeAttribute[], m2m = true): TreeEntity {
-  return { draft: false, errors: [], id: 'link', name: 'post_tag', attributes, m2m, relations: [] }
+  return { draft: false, errors: [], id: 'link', name: 'post_tag', attributes, m2m, link_columns: [], link_tables: [], relations: [] }
 }
 
 beforeEach(() => {
   toggleM2m(entity([], true), false)
 })
 
+const abc = () => [fk('a', 'x'), fk('b', 'y'), fk('c', 'z')]
+const values = (state: ReturnType<typeof m2mRowState>) => state.selects.map((s) => s.value)
+const labels = (state: ReturnType<typeof m2mRowState>, i: 0 | 1) => state.selects[i].groups.map((g) => [g.label, g.options.map((o) => o.label)])
+
 describe('m2mRow', () => {
-  it('выбор первого select: варианты второго без выбранной, второй пуст и «не заполнено», выбор второго даёт пару', () => {
-    const a = fk('a', 'x')
-    const b = fk('b', 'y')
-    const c = fk('c', 'z')
-    const tbl = entity([attr('id', { pk_row: true, primary_key: true }), a, b, c], true)
+  it('ничего не подставляется: две FK-колонки без пары — оба select пусты', () => {
+    const state = m2mRowState(entity([fk('a', 'x'), fk('b', 'y')]), ['x', 'y'])
+    expect(values(state)).toEqual(['', ''])
+    expect(state.selects.map((s) => s.empty)).toEqual([true, true])
+    expect(state.selects.map((s) => s.fkTable)).toEqual(['', ''])
+  })
 
-    expect(pickLinkColumn(tbl, 0, 'a')).toBeNull()
+  it('две секции: FK-колонки по имени и все таблицы; без FK-колонок — только таблицы', () => {
+    expect(labels(m2mRowState(entity([attr('id'), fk('x_id', 'x'), fk('bad', '')]), ['x', 'y']), 0)).toEqual([
+      ['Table columns', ['x_id']], ['All tables', ['x', 'y']],
+    ])
+    expect(labels(m2mRowState(entity([attr('id')]), ['x', 'y']), 1)).toEqual([['All tables', ['x', 'y']]])
+  })
+
+  it('FK-черновик без ошибок доступен, с ошибками — нет', () => {
+    const columns = [fk('a', 'x', { draft: true }), fk('b', 'y', { draft: true, errors: [{ name: 'name_db', message: 'required' }] })]
+    expect(labels(m2mRowState(entity(columns)), 0)).toEqual([['Table columns', ['a']]])
+  })
+
+  it('выбор первого select: во втором нет выбранной колонки, выбор второго даёт пару', () => {
+    const tbl = entity(abc())
+    expect(pickLink(tbl, 0, 'column:a')).toBeNull()
     const state = m2mRowState(tbl)
-    expect(state.selects[0].value).toBe('a')
-    expect(state.selects[1].options.map((o) => o.id)).toEqual(['b', 'c'])
-    expect(state.selects[1].value).toBeNull()
-    expect(state.selects[1].empty).toBe(true)
+    expect(values(state)).toEqual(['column:a', ''])
+    expect(labels(state, 1)).toEqual([['Table columns', ['b', 'c']]])
+    expect(pickLink(tbl, 1, 'column:c')).toEqual({ id: 'link', name: 'post_tag', m2m: true, link_columns: ['a', 'c'], link_tables: [] })
+  })
 
-    expect(pickLinkColumn(tbl, 1, 'c')).toEqual({ id: 'link', name: 'post_tag', m2m: true, link_columns: ['a', 'c'] })
-    const unnamed = { ...entity([fk('a', 'x'), fk('b', 'y'), fk('c', 'z')], true), name: '' }
-    pickLinkColumn(unnamed, 0, 'a')
-    expect(pickLinkColumn(unnamed, 1, 'c')?.name).toBe('x_z')
+  it('таблицы: безымянная таблица получает имя по паре, одну таблицу можно выбрать дважды', () => {
+    const unnamed = { ...entity([fk('a', 'x')]), name: '' }
+    pickLink(unnamed, 0, 'column:a')
+    expect(pickLink(unnamed, 1, 'table:y')).toEqual({ id: 'link', name: 'x_y', m2m: true, link_columns: ['a'], link_tables: ['y'] })
+    pickLink(unnamed, 0, 'table:y')
+    expect(m2mRowState(unnamed, ['y']).selects[0].fkTable).toBe('y')
+    expect(pickLink(unnamed, 1, 'table:y')?.link_tables).toEqual(['y', 'y'])
+  })
+
+  it('пара черновика из дерева показана, удалённая колонка — пусто', () => {
+    const draft = { ...entity([fk('a', 'x', { draft: true })]), link_columns: ['a'], link_tables: ['y'] }
+    expect(values(m2mRowState(draft, ['y']))).toEqual(['column:a', 'table:y'])
+    expect(values(m2mRowState({ ...draft, attributes: [] }, ['y']))).toEqual(['', 'table:y'])
   })
 
   it('наполовину разорванная связка: целая колонка видна в первом списке, второй пуст', () => {
-    const state = m2mRowState(entity([link('a', 'post'), fk('c', 'user')], true))
-    expect(state.selects.map((s) => s.value)).toEqual(['a', null])
+    const state = m2mRowState(entity([link('a', 'post'), fk('c', 'user')]))
+    expect(values(state)).toEqual(['column:a', ''])
     expect(state.selects[1].empty).toBe(true)
   })
 
   it('смена пары: имя по умолчанию следует за таблицами, ручное имя сохраняется', () => {
-    const named = (name: string) => ({ ...entity([link('a', 'post'), link('b', 'tag'), fk('c', 'user')], true), name })
-    expect(pickLinkColumn(named('post_tag'), 1, 'c')?.name).toBe('post_user')
-    expect(pickLinkColumn(named('custom'), 1, 'c')?.name).toBe('custom')
+    const named = (name: string) => ({ ...entity([link('a', 'post'), link('b', 'tag'), fk('c', 'user')]), name })
+    expect(pickLink(named('post_tag'), 1, 'column:c')?.name).toBe('post_user')
+    expect(pickLink(named('post_tag'), 1, 'table:user')?.name).toBe('post_user')
+    expect(pickLink(named('custom'), 1, 'column:c')?.name).toBe('custom')
   })
 
-  it('снять и включить при трёх FK — оба select пусты', () => {
-    const tbl = entity([fk('a', 'x'), fk('b', 'y'), fk('c', 'z')], true)
-    pickLinkColumn(tbl, 0, 'a')
-
-    toggleM2m(tbl, false)
-    toggleM2m(entity([fk('a', 'x'), fk('b', 'y'), fk('c', 'z')], false), true)
-
-    const state = m2mRowState(entity([fk('a', 'x'), fk('b', 'y'), fk('c', 'z')], true))
-    expect(state.selects.map((s) => s.value)).toEqual([null, null])
-    expect(state.selects.map((s) => s.empty)).toEqual([true, true])
+  it('снять и включить — неполный выбор сброшен', () => {
+    pickLink(entity(abc()), 0, 'column:a')
+    toggleM2m(entity(abc()), false)
+    expect(values(m2mRowState(entity(abc())))).toEqual(['', ''])
   })
 
   it('пара из дерева (link) — оба select заполнены, неполный выбор сбрасывается', () => {
-    const pair = entity([link('a', 'x'), link('b', 'y'), fk('c', 'z')], true)
-    pickLinkColumn(entity([fk('a', 'x'), fk('b', 'y'), fk('c', 'z')], true), 0, 'c')
-
-    const state = m2mRowState(pair)
-    expect(state.selects.map((s) => s.value)).toEqual(['a', 'b'])
-    expect(state.selects.map((s) => s.empty)).toEqual([false, false])
+    pickLink(entity(abc()), 0, 'column:c')
+    const state = m2mRowState(entity([link('a', 'x'), link('b', 'y'), fk('c', 'z')]))
+    expect(values(state)).toEqual(['column:a', 'column:b'])
     expect(state.selects[0].fkTable).toBe('x')
-  })
-
-  it('без выбранной колонки кнопка «перейти» неактивна (fkTable пусто)', () => {
-    const state = m2mRowState(entity([fk('a', 'x'), fk('b', 'y')], true))
-    expect(state.selects.map((s) => s.fkTable)).toEqual(['', ''])
   })
 })

@@ -12,7 +12,7 @@ import { cancelLinked, confirmLinked, linkedChange } from './linkedChange.svelte
 import { TEXT } from './dictionary'
 import { HttpError } from '../api/http'
 
-const table: TreeEntity = { draft: false, errors: [], id: 'post', name: 'post', attributes: [], m2m: false, relations: [] }
+const table: TreeEntity = { draft: false, errors: [], id: 'post', name: 'post', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
 
 const column: TreeAttribute = {
   id: 'pk', name_db: 'id', default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: true,

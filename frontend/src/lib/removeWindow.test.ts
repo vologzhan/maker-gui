@@ -17,7 +17,7 @@ const data: TreeGet = {
   services: [{
     draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'shop', template: 'maker', has_entities: true, has_controllers: false, has_fields: false, fixed: false,
-    entities: [{ draft: false, errors: [], id: 'post', name: 'post', attributes: [], m2m: false, relations: [] }],
+    entities: [{ draft: false, errors: [], id: 'post', name: 'post', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
     controllers: [],
   }],
 }

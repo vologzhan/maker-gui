@@ -1,13 +1,16 @@
 import type { EntityUpdate } from '../../api/request/entity'
 import type { TreeAttribute, TreeEntity } from '../../api/response/tree'
 import type { Uuid } from '../../api/types'
+import { TEXT } from '../dictionary'
 import { followTableName, m2mTableName, type TablePair } from '../tableName'
+import type { SelectGroup } from '../ui/selectGroup'
 
-export type LinkValues = [Uuid | null, Uuid | null]
+export type LinkPick = { column: Uuid } | { table: string }
+export type LinkValues = [LinkPick | null, LinkPick | null]
 
 export interface M2mSelect {
-  value: Uuid | null
-  options: TreeAttribute[]
+  value: string
+  groups: SelectGroup[]
   empty: boolean
   fkTable: string
 }
@@ -17,51 +20,78 @@ export interface M2mRowState {
   selects: [M2mSelect, M2mSelect]
 }
 
-export type M2mBody = Pick<EntityUpdate, 'id' | 'name' | 'm2m' | 'link_columns'>
+export type M2mBody = Pick<EntityUpdate, 'id' | 'name' | 'm2m' | 'link_columns' | 'link_tables'>
+
+const TABLE = 'table:'
+const COLUMN = 'column:'
 
 const partials = new Map<Uuid, LinkValues>()
 
+export function pickValue(pick: LinkPick | null): string {
+  if (pick === null) return ''
+  return 'table' in pick ? TABLE + pick.table : COLUMN + pick.column
+}
+
+function parsePick(value: string): LinkPick {
+  return value.startsWith(TABLE) ? { table: value.slice(TABLE.length) } : { column: value.slice(COLUMN.length) }
+}
+
+function savedValues(entity: TreeEntity): LinkValues {
+  const pending = [...entity.link_columns.map((column) => ({ column })), ...entity.link_tables.map((table) => ({ table }))]
+  const picks = pending.length === 2 ? pending : entity.attributes.filter((a) => a.link).map((a) => ({ column: a.id }))
+  return [picks[0] ?? null, picks[1] ?? null]
+}
+
 function pairFromTree(entity: TreeEntity): LinkValues | null {
-  const ids = entity.attributes.filter((a) => a.link).map((a) => a.id)
-  return ids.length === 2 ? [ids[0], ids[1]] : null
+  const saved = savedValues(entity)
+  return saved[1] === null ? null : saved
 }
 
-function selectionFor(entity: TreeEntity): LinkValues {
-  if (pairFromTree(entity)) {
-    partials.delete(entity.id)
-  }
-  const linked = entity.attributes.filter((a) => a.link).map((a) => a.id)
-  return partials.get(entity.id) ?? [linked[0] ?? null, linked[1] ?? null]
-}
-
-function fkColumns(entity: TreeEntity): TreeAttribute[] {
-  return entity.attributes.filter((a) => a.fk_table !== '' && !a.draft)
+function columnOf(entity: TreeEntity, pick: LinkPick | null): TreeAttribute | undefined {
+  return pick !== null && 'column' in pick ? entity.attributes.find((a) => a.id === pick.column) : undefined
 }
 
 function currentValues(entity: TreeEntity): LinkValues {
-  return pairFromTree(entity) ?? selectionFor(entity)
+  if (pairFromTree(entity)) partials.delete(entity.id)
+  const values = partials.get(entity.id) ?? savedValues(entity)
+  return values.map((pick) => (pick !== null && 'column' in pick && !columnOf(entity, pick) ? null : pick)) as LinkValues
 }
 
-export function m2mRowState(entity: TreeEntity): M2mRowState {
-  const values = currentValues(entity)
+function fkColumns(entity: TreeEntity): TreeAttribute[] {
+  return entity.attributes.filter((a) => a.type === 'fk' && a.fk_table !== '' && (!a.draft || a.errors.length === 0))
+}
+
+function tableOf(entity: TreeEntity, pick: LinkPick | null): string {
+  if (pick !== null && 'table' in pick) return pick.table
+  return columnOf(entity, pick)?.fk_table ?? ''
+}
+
+function selectGroups(entity: TreeEntity, tables: string[], value: LinkPick | null, other: LinkPick | null): SelectGroup[] {
   const fks = fkColumns(entity)
-  const selects = values.map((value, i) => {
-    const other = values[1 - i]
-    const picked = fks.find((a) => a.id === value)
-    return {
-      value,
-      options: fks.filter((a) => a.id !== other),
-      empty: value === null,
-      fkTable: picked?.fk_table ?? '',
-    }
-  }) as [M2mSelect, M2mSelect]
+  const own = columnOf(entity, value)
+  if (own && !fks.includes(own)) fks.push(own)
+  const columns = fks.filter((a) => a.id !== columnOf(entity, other)?.id)
+  const names = value !== null && 'table' in value && !tables.includes(value.table) ? [...tables, value.table] : tables
+  return [
+    { label: TEXT.linkColumns, options: columns.map((a) => ({ value: pickValue({ column: a.id }), label: a.name_db })) },
+    { label: TEXT.linkTables, options: names.map((table) => ({ value: pickValue({ table }), label: table })) },
+  ].filter((group) => group.options.length > 0)
+}
+
+export function m2mRowState(entity: TreeEntity, tables: string[] = []): M2mRowState {
+  const values = currentValues(entity)
+  const selects = values.map((value, i) => ({
+    value: pickValue(value),
+    groups: selectGroups(entity, tables, value, values[1 - i]),
+    empty: value === null,
+    fkTable: tableOf(entity, value),
+  })) as [M2mSelect, M2mSelect]
 
   return { checked: entity.m2m, selects }
 }
 
 function tablesOf(entity: TreeEntity, values: LinkValues): TablePair {
-  const table = (id: Uuid | null) => entity.attributes.find((a) => a.id === id)?.fk_table ?? ''
-  return [table(values[0]), table(values[1])]
+  return [tableOf(entity, values[0]), tableOf(entity, values[1])]
 }
 
 function linkName(entity: TreeEntity, next: LinkValues): string {
@@ -71,18 +101,24 @@ function linkName(entity: TreeEntity, next: LinkValues): string {
   return entity.name === '' ? m2mTableName(tables) : entity.name
 }
 
-export function pickLinkColumn(entity: TreeEntity, index: 0 | 1, column: Uuid): M2mBody | null {
+export function pickLink(entity: TreeEntity, index: 0 | 1, value: string): M2mBody | null {
   const next: LinkValues = [...currentValues(entity)]
-  next[index] = column
-  if (next[0] !== null && next[1] !== null) {
-    partials.delete(entity.id)
-    return { id: entity.id, name: linkName(entity, next), m2m: true, link_columns: [next[0], next[1]] }
+  next[index] = parsePick(value)
+  if (next[0] === null || next[1] === null) {
+    partials.set(entity.id, next)
+    return null
   }
-  partials.set(entity.id, next)
-  return null
+  partials.delete(entity.id)
+  return {
+    id: entity.id,
+    name: linkName(entity, next),
+    m2m: true,
+    link_columns: next.flatMap((pick) => (pick !== null && 'column' in pick ? [pick.column] : [])),
+    link_tables: next.flatMap((pick) => (pick !== null && 'table' in pick ? [pick.table] : [])),
+  }
 }
 
 export function toggleM2m(entity: TreeEntity, checked: boolean): M2mBody {
   partials.delete(entity.id)
-  return { id: entity.id, name: entity.name, m2m: checked, link_columns: [] }
+  return { id: entity.id, name: entity.name, m2m: checked, link_columns: [], link_tables: [] }
 }

@@ -15,6 +15,7 @@ type EntityUpdate struct {
 	Name        string             `json:"name"`
 	M2m         bool               `json:"m2m"`
 	LinkColumns []uuid.UUID        `json:"link_columns"`
+	LinkTables  []string           `json:"link_tables"`
 	Version     string             `json:"version"`
 	Choices     []EntityLinkChoice `json:"choices"`
 }

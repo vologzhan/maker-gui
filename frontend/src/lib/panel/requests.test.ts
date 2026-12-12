@@ -67,9 +67,9 @@ describe('attributeUpdate', () => {
 
 describe('entityUpdate', () => {
   it('переименование связки шлёт галочку m2m и пустую пару — связка и пара не меняются', () => {
-    const link: TreeEntity = { draft: false, errors: [], id: 'pt', name: 'post_tag', m2m: true, attributes: [], relations: [] }
-    expect(entityUpdate(link, { name: 'tag_post' })).toEqual({ id: 'pt', name: 'tag_post', m2m: true, link_columns: [], version: '', choices: [] })
-    expect(entityUpdate({ ...link, m2m: false }, { name: 'x' })).toEqual({ id: 'pt', name: 'x', m2m: false, link_columns: [], version: '', choices: [] })
+    const link: TreeEntity = { draft: false, errors: [], id: 'pt', name: 'post_tag', m2m: true, link_columns: [], link_tables: [], attributes: [], relations: [] }
+    expect(entityUpdate(link, { name: 'tag_post' })).toEqual({ id: 'pt', name: 'tag_post', m2m: true, link_columns: [], link_tables: [], version: '', choices: [] })
+    expect(entityUpdate({ ...link, m2m: false }, { name: 'x' })).toEqual({ id: 'pt', name: 'x', m2m: false, link_columns: [], link_tables: [], version: '', choices: [] })
   })
 })
 

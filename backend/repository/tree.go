@@ -286,6 +286,7 @@ func (b *treeBuilder) serviceChildDrafts(node *ServiceNode) error {
 		if err := entity.check(b.r.EntityErrors(node.Id, d.Id, d.Values)); err != nil {
 			return err
 		}
+		entity.Values.LinkTables = b.r.linkTableNames(d.Values)
 		if err := b.attributeDrafts(entity); err != nil {
 			return err
 		}
@@ -322,6 +323,7 @@ func (b *treeBuilder) entity(s *models.Service, e *models.Entity, rels []models.
 	if err := node.check(b.r.EntityErrors(s.Id(), e.Id(), node.Values)); err != nil {
 		return nil, err
 	}
+	node.Values.LinkTables = b.r.linkTableNames(node.Values)
 	for _, a := range attrs {
 		attr, err := b.attribute(e.Id(), a)
 		if err != nil {
@@ -560,6 +562,16 @@ func (r *Repository) entityRefName(value string) string {
 		d := r.entityDrafts.find(id)
 		return entityNameOf(d), d != nil
 	})
+}
+
+// linkTableNames — таблицы новых связующих колонок для дерева.
+func (r *Repository) linkTableNames(v models.EntityValues) []string {
+	out := make([]string, len(v.LinkTables))
+	for i, target := range v.LinkTables {
+		out[i] = r.entityRefName(target)
+	}
+
+	return out
 }
 
 // dtoRefName — тип поля для дерева: у ссылки на черновик DTO — его текущее имя.

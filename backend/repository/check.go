@@ -84,6 +84,11 @@ func (r *Repository) EntityErrors(parentId, id uuid.UUID, v models.EntityValues)
 	}
 
 	errs := append(v.Validate(), models.TakenName("name", v.Name, id, siblings, strcase.ToKebab, "table '%s' already exists")...)
+	columnErrs, err := r.linkDraftErrors(id, v)
+	if err != nil {
+		return nil, err
+	}
+	errs = append(errs, columnErrs...)
 	refs := linkRefs(v)
 	if len(refs) == 0 || hasError(errs, "link_tables") {
 		return errs, nil
@@ -99,9 +104,32 @@ func (r *Repository) EntityErrors(parentId, id uuid.UUID, v models.EntityValues)
 	return errs, nil
 }
 
+// linkDraftErrors — связующие колонки незаписанной таблицы id — её FK-черновики без ошибок:
+// они пишутся вместе с таблицей. Колонки записанной таблицы проверяет писатель.
+func (r *Repository) linkDraftErrors(id uuid.UUID, v models.EntityValues) (models.FieldErrors, error) {
+	if _, written := r.entities[id]; written {
+		return nil, nil
+	}
+	for _, columnId := range v.LinkColumns {
+		d := r.attrDrafts.find(columnId)
+		if d == nil || d.ParentId != id || d.Values.Type.Name != typeconv.ColumnFk || d.Values.FkTable == "" {
+			return models.FieldErrors{{Name: "link_columns", Message: "link column is not a foreign key"}}, nil
+		}
+		errs, err := r.AttributeErrors(id, columnId, d.Values)
+		if err != nil {
+			return nil, err
+		}
+		if len(errs) > 0 {
+			return models.FieldErrors{{Name: "link_columns", Message: fmt.Sprintf("column '%s': %s", d.Values.NameDb, errs[0].Message)}}, nil
+		}
+	}
+
+	return nil, nil
+}
+
 type fieldRef struct{ field, target string }
 
-// linkRefs — цели, запись которых ждёт таблица: цели связки-черновика.
+// linkRefs — цели, запись которых ждёт таблица: таблицы новых связующих колонок.
 func linkRefs(v models.EntityValues) []fieldRef {
 	var refs []fieldRef
 	for i, target := range v.LinkTables {

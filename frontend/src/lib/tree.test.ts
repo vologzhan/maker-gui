@@ -32,7 +32,7 @@ const goService: TreeService = { draft: false, errors: [], has_migrations: true,
   has_controllers: true,
   has_fields: false,
   fixed: false,
-  entities: [{ draft: false, errors: [], id: 'ent', name: 'product', attributes: [attribute('col', 'title')], m2m: false, relations: [] }],
+  entities: [{ draft: false, errors: [], id: 'ent', name: 'product', attributes: [attribute('col', 'title')], m2m: false, link_columns: [], link_tables: [], relations: [] }],
   controllers: [],
 }
 
@@ -219,7 +219,7 @@ describe('сегмент адреса — текущее имя, у пустог
     services: [{ draft: false, errors: [], id: 'svc', name: 'shop', template: 'go', has_migrations: false, has_docker: false, saved_name: '', migration: null,
       has_entities: true, has_controllers: false, has_fields: false, fixed: false, entities, controllers: [] }],
   })
-  const table = (id: string, name: string) => ({ draft: name === '', errors: [], id, name, attributes: [], m2m: false, relations: [] })
+  const table = (id: string, name: string) => ({ draft: name === '', errors: [], id, name, attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] })
 
   it('два узла с одним именем: первый — имя, второй — id', () => {
     const tables = flatten(buildTree(svc([table('a', 'tag'), table('b', 'tag')]))).filter((n) => n.kind === 'entity')

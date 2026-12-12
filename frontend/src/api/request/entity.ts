@@ -13,6 +13,7 @@ export type EntityUpdate = {
   name: string
   m2m: boolean
   link_columns: Uuid[]
+  link_tables: string[]
   version: string
   choices: EntityLinkChoice[]
 }

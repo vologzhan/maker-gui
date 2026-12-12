@@ -9,7 +9,7 @@ const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '')
 function treeOf(over: Partial<TreeService> = {}): TreeNode[] {
   const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'maker-gui', template: 'maker', has_entities: true, has_controllers: false,
-    has_fields: true, fixed: false, entities: [{ draft: false, errors: [], id: 'e', name: 'users', attributes: [], m2m: false, relations: [] }],
+    has_fields: true, fixed: false, entities: [{ draft: false, errors: [], id: 'e', name: 'users', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
     controllers: [], ...over,
   }
   const data: TreeGet = { templates: [], field_types: [], column_types: [], services: [svc] }

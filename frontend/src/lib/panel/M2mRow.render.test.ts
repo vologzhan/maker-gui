@@ -11,7 +11,7 @@ function attr(name: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
 }
 
 function entity(attributes: TreeAttribute[], m2m: boolean): TreeEntity {
-  return { draft: false, errors: [], id: 'ent', name: 'item', attributes, m2m, relations: [] }
+  return { draft: false, errors: [], id: 'ent', name: 'item', attributes, m2m, link_columns: [], link_tables: [], relations: [] }
 }
 
 const plain = entity([attr('id', { pk_row: true, primary_key: true }), attr('title')], false)

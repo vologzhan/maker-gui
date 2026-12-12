@@ -20,6 +20,14 @@ describe('Select', () => {
     expect(body).toMatch(/<option value="post"[^>]*selected/)
   })
 
+  it('секции — optgroup с подписью, значение из секции выбрано', () => {
+    const groups = [{ label: 'Tables', options: [{ value: 't:user', label: 'user' }] }]
+    const body = html({ options: undefined, groups, value: 't:user' })
+    expect(body).toContain('<optgroup label="Tables"')
+    expect(body).toMatch(/<option value="t:user"[^>]*selected[^>]*>user</)
+    expect(body).not.toContain('hidden')
+  })
+
   it('подпись варианта, aria-label и красная рамка invalid', () => {
     const body = html({ value: 'user', label: 'FK table', invalid: true, optionLabel: (o: string) => o.toUpperCase() })
     expect(body).toMatch(/<option value="user"[^>]*>USER</)

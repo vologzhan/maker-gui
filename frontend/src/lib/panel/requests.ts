@@ -42,7 +42,7 @@ function keptDefault(d: TreeAttribute, type: string, nullable: boolean, fkTable?
 }
 
 export function entityUpdate(d: TreeEntity, change: { name?: string }): EntityUpdate {
-  return { id: d.id, name: change.name ?? d.name, m2m: d.m2m, link_columns: [], version: '', choices: [] }
+  return { id: d.id, name: change.name ?? d.name, m2m: d.m2m, link_columns: [], link_tables: [], version: '', choices: [] }
 }
 
 export function serviceUpdate(d: TreeService, change: { name?: string; template?: string }): ServiceUpdate {
