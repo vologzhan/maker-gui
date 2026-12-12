@@ -6,7 +6,7 @@
   import LabeledField from './LabeledField.svelte'
   import TextInput from './TextInput.svelte'
   import { TEXT } from '../dictionary'
-  import { actionOf, shownRows, type Choices } from '../linkedRows'
+  import { shownRows, type Choices } from '../linkedRows'
 
   let {
     title,
@@ -46,15 +46,6 @@
   const shown = $derived(shownRows(links, choices))
   const ready = $derived(!locked && (requireName === null || typed === requireName))
   const wide = $derived(shown.length > 0)
-  const notes = $derived(
-    [...new Set(shown.filter((s) => actionOf(s.row, choices) === 'unlink').map((s) => unlinkHint(s.row.kind)))],
-  )
-
-  function unlinkHint(kind: string): string {
-    if (kind === 'field') return TEXT.unlinkFieldHint
-
-    return kind === 'table' ? TEXT.unlinkTableHint : TEXT.unlinkColumnHint
-  }
 
   function start(root: HTMLElement) {
     const typedName = requireName !== null ? root.querySelector<HTMLInputElement>('input:not([type=radio])') : null
@@ -70,9 +61,6 @@
     <Message text={warning} warning />
   {/if}
   <ChoiceList {links} {choices} onchange={onchoices} />
-  {#each notes as note (note)}
-    <Message text={note} hint />
-  {/each}
   {#if requireName !== null}
     <LabeledField title={TEXT.confirmName(requireName)}>
       <TextInput label={TEXT.confirmName(requireName)} bind:value={typed} />
