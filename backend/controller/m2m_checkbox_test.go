@@ -129,3 +129,34 @@ func TestM2mCheckboxDraftOverLink(t *testing.T) {
 	assert.Equal(t, true, attributeNamed(a, "post_tag", "tag_id")["draft"])
 	assert.Equal(t, false, attributeNamed(a, "post_tag", "tag_id")["link"])
 }
+
+// Галочка m2m у таблицы-черновика без имени и целей: сохраняется, снимается, а после ввода имени
+// таблица записывается связкой, и её две FK-колонки становятся связующими.
+func TestM2mCheckboxOnDraftTable(t *testing.T) {
+	dir := t.TempDir()
+	a := newAPI(t, dir)
+	serviceId := uuid.New().String()
+	a.ok("POST", "/api/service", map[string]any{"id": serviceId, "name": "shop"})
+	for _, name := range []string{"post", "tag"} {
+		a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": name})
+	}
+	linkId := uuid.New().String()
+	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": linkId, "name": "", "link_tables": []string{}, "draft": true})
+
+	for _, m2m := range []bool{true, false, true} {
+		a.ok("PUT", "/api/entity/"+linkId, map[string]any{"name": "", "m2m": m2m, "link_columns": []string{}})
+		assert.Equal(t, m2m, entityNamed(a, "")["m2m"])
+		assert.Equal(t, true, entityNamed(a, "")["draft"])
+	}
+	for _, target := range []string{"post", "tag"} {
+		a.ok("POST", "/api/attribute/entity/"+linkId, map[string]any{"id": uuid.New().String(), "name_db": target + "_id", "type": "fk", "fk_table": target})
+	}
+
+	a.ok("PUT", "/api/entity/"+linkId, map[string]any{"name": "post_tag", "m2m": true, "link_columns": []string{}})
+	assert.Equal(t, true, entityNamed(a, "post_tag")["m2m"])
+	assert.Equal(t, false, entityNamed(a, "post_tag")["draft"])
+	assert.Equal(t, true, attributeNamed(a, "post_tag", "post_id")["link"])
+	assert.Equal(t, true, attributeNamed(a, "post_tag", "tag_id")["link"])
+	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/repository/di.go")), "db.RegisterModel((*entity.PostTag)(nil))")
+	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/post.go")), "`bun:\"m2m:post_tag,join:Post=Tag\"`")
+}

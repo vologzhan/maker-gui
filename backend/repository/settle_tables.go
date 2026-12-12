@@ -26,7 +26,8 @@ func (r *Repository) entityExists(id uuid.UUID) bool {
 }
 
 // PutEntity сохраняет таблицу id; при создании родитель — сервис или черновик сервиса serviceId.
-// Цели связки (LinkTables) задаются только при создании, m2m незаписанной таблицы — по ним.
+// Цели связки (LinkTables) задаются только при создании; галочка m2m черновика без целей
+// сохраняется и включается при записи таблицы.
 func (r *Repository) PutEntity(serviceId, id uuid.UUID, v models.EntityValues, how Put) (models.FieldErrors, error) {
 	written := func(id uuid.UUID) (uuid.UUID, bool) {
 		e, ok := r.entities[id]
@@ -48,7 +49,7 @@ func (r *Repository) PutEntity(serviceId, id uuid.UUID, v models.EntityValues, h
 }
 
 // entityValues — значения правки таблицы id: у записанной цели связки не задаются; у незаписанной
-// цели — из черновика (при создании — из запроса), признак m2m — по целям, пары нет.
+// цели — из черновика (при создании — из запроса), пары нет, а с целями она всегда связка.
 func (r *Repository) entityValues(id uuid.UUID, v models.EntityValues) models.EntityValues {
 	if _, ok := r.entities[id]; ok {
 		v.LinkTables = nil
@@ -57,7 +58,7 @@ func (r *Repository) entityValues(id uuid.UUID, v models.EntityValues) models.En
 	if d := r.entityDrafts.find(id); d != nil {
 		v.LinkTables = d.Values.LinkTables
 	}
-	v.M2m, v.LinkColumns = len(v.LinkTables) > 0, nil
+	v.M2m, v.LinkColumns = v.M2m || len(v.LinkTables) > 0, nil
 
 	return v
 }
@@ -125,7 +126,10 @@ func (r *Repository) writeEntity(d *Draft[models.EntityValues]) error {
 		for _, attr := range created.MustAttributes() {
 			r.CreateAttribute(attr)
 		}
-		return nil
+		if v.M2m && len(v.LinkTables) == 0 {
+			_, err = created.SetLinks(true, nil)
+		}
+		return err
 	})
 	if err == nil {
 		if pkSettled {
