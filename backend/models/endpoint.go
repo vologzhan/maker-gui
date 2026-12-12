@@ -172,7 +172,7 @@ func NewEndpoint(controller *Controller, id uuid.UUID, name, method, path string
 }
 
 // CheckEndpointNameFree — имя endpoint не занято DTO-типом контроллера (одно имя Go-типа).
-// Совпадение с другими endpoint проверяет обработчик: там учитываются общие пакеты типов.
+// Совпадение с другими endpoint проверяет repository.EndpointErrors.
 func (c *Controller) CheckEndpointNameFree(name string) error {
 	dto, err := c.FindDto(name)
 	if err != nil {

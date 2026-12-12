@@ -224,20 +224,12 @@ func (r *Repository) primaryKeyErrors(id uuid.UUID, v models.AttributeValues) mo
 	return models.FieldErrors{{Name: "primary_key", Message: "flag can not be changed"}}
 }
 
-// EndpointErrors — ошибки endpoint id контроллера parentId: имя занято endpoint (в сервисе
-// с общими типами — во всём сервисе) или DTO-типом контроллера (одно имя Go-типа).
+// EndpointErrors — ошибки endpoint id контроллера parentId: имя занято endpoint
+// или DTO-типом этого контроллера (одно имя Go-типа).
 func (r *Repository) EndpointErrors(parentId, id uuid.UUID, v models.EndpointValues) (models.FieldErrors, error) {
-	scope, err := r.endpointScope(parentId)
+	siblings, err := r.endpointSiblings(parentId)
 	if err != nil {
 		return nil, err
-	}
-	var siblings []models.Named
-	for _, cid := range scope {
-		names, err := r.endpointSiblings(cid)
-		if err != nil {
-			return nil, err
-		}
-		siblings = append(siblings, names...)
 	}
 	taken := models.TakenName("name", v.Name, id, siblings, strcase.ToSnake, "endpoint '%s' already exists")
 	if taken == nil {
@@ -249,23 +241,6 @@ func (r *Repository) EndpointErrors(parentId, id uuid.UUID, v models.EndpointVal
 	}
 
 	return append(v.Validate(), taken...), nil
-}
-
-// endpointScope — контроллеры, среди endpoint которых имя должно быть уникально.
-func (r *Repository) endpointScope(controllerId uuid.UUID) ([]uuid.UUID, error) {
-	s, ok := r.services[r.parentOf(controllerId)]
-	if !ok || !s.SharedTypes() {
-		return []uuid.UUID{controllerId}, nil
-	}
-	controllers, err := r.controllerSiblings(s.Id())
-	if err != nil {
-		return nil, err
-	}
-	scope := make([]uuid.UUID, 0, len(controllers))
-	for _, c := range controllers {
-		scope = append(scope, c.Id)
-	}
-	return scope, nil
 }
 
 func (r *Repository) endpointSiblings(controllerId uuid.UUID) ([]models.Named, error) {

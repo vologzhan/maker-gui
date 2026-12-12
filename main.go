@@ -57,7 +57,6 @@ func newBackend(server *echo.Echo) error {
 	if err != nil {
 		return err
 	}
-	goSet.SharedTypes = true
 
 	sets := []models.TemplateSet{goSet}
 

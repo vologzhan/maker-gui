@@ -14,9 +14,6 @@ type TemplateSet struct {
 	Node     *maker.Node
 	// Only — имя единственного сервиса набора; пусто — все сервисы в папке исходников
 	Only string
-	// SharedTypes — типы request/response всех контроллеров лежат в общих пакетах
-	// без префикса контроллера: имена endpoint должны быть уникальны в сервисе
-	SharedTypes bool
 	// SrcDir — папка исходников, нужна, чтобы перечитать их
 	SrcDir string
 }

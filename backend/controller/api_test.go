@@ -34,7 +34,7 @@ func newAPI(t *testing.T, dir string) *api {
 	require.NoError(t, err)
 
 	server := echo.New()
-	controller.New(server, models.TemplateSet{Name: "go", Template: tpl, Node: mak, SharedTypes: true, SrcDir: dir})
+	controller.New(server, models.TemplateSet{Name: "go", Template: tpl, Node: mak, SrcDir: dir})
 
 	return &api{t, server}
 }

@@ -154,28 +154,6 @@ func TestEndpointDtoFieldErrorsInContext(t *testing.T) {
 	assert.Empty(t, errs, "у другого контроллера свои имена")
 }
 
-func TestEndpointNameUniqueInServiceWithSharedTypes(t *testing.T) {
-	set := templateSet(t, "go", t.TempDir())
-	set.SharedTypes = true
-	rep := New(set)
-	root, err := rep.Root("")
-	require.NoError(t, err)
-	svc, err := models.NewService(root, uuid.New(), "shop")
-	require.NoError(t, err)
-	ctl, err := models.NewController(svc, uuid.New(), "item", "")
-	require.NoError(t, err)
-	require.NoError(t, svc.Flush())
-	mustTree(t, rep)
-
-	ctlDraft := uuid.New()
-	rep.controllerDrafts.save(ctlDraft, svc.Id(), models.ControllerValues{Name: "order"})
-	rep.endpointDrafts.save(uuid.New(), ctlDraft, models.EndpointValues{Name: "list", Method: "GET"})
-
-	errs, err := rep.EndpointErrors(ctl.Id(), uuid.New(), models.EndpointValues{Name: "list", Method: "GET"})
-	require.NoError(t, err)
-	assert.Equal(t, []string{"name"}, errorNames(errs), "общие типы: имя занято endpoint другого контроллера")
-}
-
 func TestTreeDraftsOfAllKinds(t *testing.T) {
 	_, rep, svc, ctl := makerShop(t)
 	ctlDraft := uuid.New()

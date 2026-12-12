@@ -79,9 +79,6 @@ func (r *Root) templateHas(path ...string) bool {
 	return true
 }
 
-// SharedTypes — имена endpoint должны быть уникальны во всём сервисе.
-func (s *Service) SharedTypes() bool { return s.root.set.SharedTypes }
-
 func (s *Service) Entities() ([]*Entity, error) {
 	if !s.HasEntities() {
 		return []*Entity{}, nil
@@ -215,35 +212,6 @@ func (s *Service) FindController(name string) (*Controller, error) {
 	for _, c := range controllers {
 		if strcase.ToSnake(c.Name()) == strcase.ToSnake(name) {
 			return c, nil
-		}
-	}
-
-	return nil, nil
-}
-
-// FindEndpoint ищет endpoint по имени там, где имена должны быть уникальны:
-// во всём сервисе, если типы request/response лежат в общих пакетах без
-// префикса контроллера (SharedTypes), иначе — в контроллере in.
-func (s *Service) FindEndpoint(in *Controller, name string) (*Endpoint, error) {
-	controllers := []*Controller{in}
-	if s.SharedTypes() {
-		var err error
-		controllers, err = s.Controllers()
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	for _, c := range controllers {
-		endpoints, err := c.Endpoints()
-		if err != nil {
-			return nil, err
-		}
-
-		for _, e := range endpoints {
-			if strcase.ToSnake(e.Name()) == strcase.ToSnake(name) {
-				return e, nil
-			}
 		}
 	}
 
