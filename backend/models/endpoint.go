@@ -146,7 +146,7 @@ func (e *Endpoint) Delete() error {
 
 	e.controller.endpoints = slicesHelper.Delete(e.controller.endpoints, e)
 
-	return nil
+	return e.controller.syncHasEndpoints()
 }
 
 func NewEndpoint(controller *Controller, id uuid.UUID, name, method, path string) (*Endpoint, error) {
@@ -164,6 +164,9 @@ func NewEndpoint(controller *Controller, id uuid.UUID, name, method, path string
 	endpoint := newEndpoint(node, controller)
 	endpoint.request = []*Field{}
 	endpoint.response = []*Field{}
+	if err := controller.syncHasEndpoints(); err != nil {
+		return nil, err
+	}
 
 	return endpoint, endpoint.syncPathFields()
 }

@@ -11,6 +11,9 @@ import (
 const (
 	controllerName = "name"
 	controllerPath = "path"
+	// controllerHasEndpoints — в контроллере есть endpoint: переменная группы (g :=) в di.go
+	// пишется только вместе с ними, иначе она не используется и сервис не собирается
+	controllerHasEndpoints = "has_endpoints"
 )
 
 type Controller struct {
@@ -60,6 +63,19 @@ func (c *Controller) Endpoints() ([]*Endpoint, error) {
 	}
 
 	return c.endpoints, nil
+}
+
+// syncHasEndpoints обновляет признак непустого контроллера после создания и удаления endpoint.
+func (c *Controller) syncHasEndpoints() error {
+	if !c.node.HasValue(controllerHasEndpoints) {
+		return nil
+	}
+	endpoints, err := c.Endpoints()
+	if err != nil {
+		return err
+	}
+
+	return c.node.SetValues(map[string]string{controllerHasEndpoints: typeconv.BoolToString(len(endpoints) > 0)})
 }
 
 func (c *Controller) MustEndpoints() []*Endpoint {

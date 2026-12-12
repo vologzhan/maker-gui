@@ -8,7 +8,7 @@ import (
 )
 
 func New(server *echo.Echo, rep *repository.Repositories) {
-    g := server.Group("▶⬇Controller➡Path≔◀")
+	▶⬇Controller➡HasEndpoints↔g := ◀server.Group("▶⬇Controller➡Path≔◀")
 
 ⏩↵	http.Add(g, http.Method▶⬇Endpoint➡Method◀, "▶⬇Endpoint➡Path≔◀", (&▶EndpointName◀{▶Endpoint➡DepsInit≔/* todo di */◀}).Handle)⏪
 }
