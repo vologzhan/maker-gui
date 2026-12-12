@@ -124,7 +124,27 @@ func TestRenameTableLinksRootNameTaken(t *testing.T) {
 	assert.Contains(t, renamesOf(RenameTableLinks(b.g, gid("user_role"), "user")), "user_role_role → user_role_2")
 }
 
-// Правка PK: автоимена по новому имени PK, предупреждение (№15, №24) — часть списка.
+// Части имени независимы: PK меняет окончание, таблица — своё имя; слои с разными именами
+// переименовываются каждый в своё.
+func TestRenameIndependentParts(t *testing.T) {
+	b := &graphOf{}
+	b.table("invite", false, ref("inviter_id", "user"), ref("user_fk", "user"), draftLayer(ref("owner_id", "user"), "payer_id", "user"))
+	b.table("user", false)
+
+	list := PkEditLinks(b.g, gid("user"), "uuid", PkWarning{})
+	assert.Equal(t, []string{"invite.inviter_id → inviter_uuid", "invite.owner_id → owner_uuid"}, renamesOf(list))
+	ops, ok := Resolve(list, choicesOf(list, nil))
+	require.True(t, ok)
+	assert.Equal(t, []LinkOp{
+		{OpRenameColumn, gid("invite.inviter_id"), "inviter_uuid"},
+		{OpRenameColumn, gid("invite.owner_id"), "owner_uuid"},
+		{OpRenameDraft, gid("invite.owner_id"), "payer_uuid"},
+	}, ops)
+
+	assert.Equal(t, []string{"invite.user_fk → people_fk"}, renamesOf(RenameTableLinks(b.g, gid("user"), "people")))
+}
+
+// Правка PK: имена по новому имени PK, предупреждение (№15, №24) — часть списка.
 func TestPkEditLinks(t *testing.T) {
 	b := &graphOf{}
 	b.table("order", false, ref("user_id", "user"), ref("buyer", "user"))

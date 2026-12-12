@@ -263,7 +263,8 @@ func TestForeignKeyFollowsTarget(t *testing.T) {
 	assert.Contains(t, up, "ALTER TABLE post DROP CONSTRAINT post_user_id_fkey")
 	assert.Contains(t, up, `ALTER TABLE post ADD CONSTRAINT post_user_id_fkey FOREIGN KEY (user_id) REFERENCES "user" (uuid)`)
 
-	a.ok("PUT", "/api/entity/"+entityIdNamed(a, "user"), map[string]any{"name": "account"})
+	code, out := renameWith(a, entityIdNamed(a, "user"), "account", map[string]string{"post.user_id": "keep"})
+	require.Equal(t, http.StatusOK, code, "%v", out)
 	pkKeep(a, userPk, map[string]any{"name_db": "uid", "type": "uuid", "primary_key": true, "default": "gen_random_uuid()"})
 	assert.Contains(t, readFile(t, post), "maker:type_db=uuid,fk=account|uid")
 	attr := attributeNamed(a, "post", "user_id")

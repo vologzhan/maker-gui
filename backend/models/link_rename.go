@@ -8,8 +8,8 @@ import (
 )
 
 // RenameTableLinks — список при переименовании таблицы root в newName (№3, №4, №14, №19, №21):
-// FK-колонки на неё с автоименем, в том числе её ссылки на себя, и связки с автоименем; под
-// связкой — автоимена ссылок на неё, на всю глубину. По умолчанию Rename; ручные имена не входят.
+// FK-колонки на неё с именем таблицы в имени, в том числе её ссылки на себя, и связки с автоименем; под
+// связкой — такие же ссылки на неё, на всю глубину. По умолчанию Rename; остальные имена не входят.
 func RenameTableLinks(g LinkGraph, root uuid.UUID, newName string) LinkList {
 	r := newRenamer(g)
 	r.tableNames[root] = newName
@@ -22,7 +22,7 @@ func RenameTableLinks(g LinkGraph, root uuid.UUID, newName string) LinkList {
 	return r.rows.list(root, g, false)
 }
 
-// PkEditLinks — список при правке PK таблицы root: автоимена ссылок по новому имени PK newPk
+// PkEditLinks — список при правке PK таблицы root: ссылки с именем PK в окончании по новому имени newPk
 // (итоговое имя — PkNameAfter) и предупреждение о смене типа warning (№15, №24).
 func PkEditLinks(g LinkGraph, root uuid.UUID, newPk string, warning PkWarning) LinkList {
 	r := newRenamer(g)
@@ -60,45 +60,52 @@ func (r *renamer) newTableName(t GraphTable) string {
 	return t.Name
 }
 
-// renameColumns — строки колонок, ссылающихся на target с автоименем, с новым именем по новому
-// имени таблицы и PK newPk; новое имя равно старому — строки нет. Слои колонки проверяются порознь:
-// имя слоя — по цели этого же слоя; в строке — имя первого подходящего.
+// renameColumns — строки колонок, ссылающихся на target, в чьём имени есть меняющаяся часть — имя
+// таблицы или PK (newPk); новое имя равно старому — строки нет. Слои колонки проверяются порознь:
+// имя слоя — по цели этого же слоя; в строке — первый переименованный.
 func (r *renamer) renameColumns(target GraphTable, newPk string) {
+	from := FkParts{Table: target.Name, Pk: target.PkName}
+	to := FkParts{Table: r.newTableName(target), Pk: newPk}
 	for ci, c := range r.g.Columns {
-		auto := autoLayers(c, target)
-		if len(auto) == 0 || r.rows.addCause(c.Id, target.Id) {
+		if !c.refersTo(target.Id) || r.rows.addCause(c.Id, target.Id) {
 			continue
 		}
-		name := FkName(r.newTableName(target), newPk, r.takenColumns(c))
-		var renames []LinkOpKind
-		for _, l := range auto {
-			switch {
-			case l.Name == name:
-			case l.Draft:
-				renames = append(renames, OpRenameDraft)
-			default:
-				renames = append(renames, OpRenameColumn)
-			}
-		}
+		renames := r.layerRenames(c, target.Id, from, to)
 		if len(renames) == 0 {
 			continue
 		}
-		r.columns[c.Table] = append(r.columns[c.Table], Named{Id: c.Id, Name: name})
+		for _, rename := range renames {
+			r.columns[c.Table] = append(r.columns[c.Table], Named{Id: c.Id, Name: rename.to})
+		}
 		table, ti := r.g.table(c.Table)
 		r.rows.add(c.Id, [2]int{ti, ci}, target.Id, Link{
-			Text: table.Name + "." + auto[0].Name, NewName: name, Draft: c.draft(), Kind: KindColumn,
+			Text: table.Name + "." + renames[0].from, NewName: renames[0].to, Draft: c.draft(), Kind: KindColumn,
 			Actions: []LinkAction{ActionRename, ActionKeep}, Default: ActionRename, renames: renames,
 		})
 	}
 }
 
-// autoLayers — слои колонки c, которые ссылаются на target и чьё имя — автоимя этой ссылки.
-func autoLayers(c GraphColumn, target GraphTable) []GraphLayer {
-	var out []GraphLayer
+// layerRenames — переименования слоёв колонки c, которые ссылаются на target; занятое имя —
+// следующий свободный номер.
+func (r *renamer) layerRenames(c GraphColumn, target uuid.UUID, from, to FkParts) []layerRename {
+	var out []layerRename
 	for _, l := range c.Layers {
-		if l.Target == target.Id && AutoFkName(l.Name, target.Name, target.PkName, c.Link) {
-			out = append(out, l)
+		if l.Target != target {
+			continue
 		}
+		base, ok := RenamedFkName(l.Name, from, to, c.Link)
+		if !ok {
+			continue
+		}
+		name := FreeName(base, r.takenColumns(c), goName)
+		if name == l.Name {
+			continue
+		}
+		kind := OpRenameColumn
+		if l.Draft {
+			kind = OpRenameDraft
+		}
+		out = append(out, layerRename{kind: kind, from: l.Name, to: name})
 	}
 
 	return out

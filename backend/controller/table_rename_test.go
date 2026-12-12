@@ -82,6 +82,45 @@ func TestRenameTableLinked(t *testing.T) {
 	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/profile.go")), "fk=account|id")
 }
 
+// Части имени FK-колонки независимы: смена типа PK предлагает новое окончание (inviter_id →
+// inviter_uuid), переименование таблицы — новое имя таблицы (user_fk → people_fk).
+func TestRenameFkNameParts(t *testing.T) {
+	dir := t.TempDir()
+	a, _ := userProfile(t, dir)
+	profileId := entityIdNamed(a, "profile")
+	for _, name := range []string{"inviter_id", "user_fk"} {
+		a.ok("POST", "/api/attribute/entity/"+profileId, map[string]any{"id": uuid.New().String(), "name_db": name, "type": "fk", "fk_table": "user"})
+	}
+	a.ok("POST", "/api/service/reload", nil)
+
+	pk := attributeNamed(a, "user", "id")["id"].(string)
+	body := map[string]any{"name_db": "id", "type": "uuid", "primary_key": true}
+	out := a.ok("PUT", "/api/attribute/"+pk, body)
+	rows := linkedRows(t, out)
+	require.Len(t, rows, 2)
+	assert.Equal(t, "user_uuid", rows["profile.user_id"]["new_name"])
+	assert.Equal(t, "inviter_uuid", rows["profile.inviter_id"]["new_name"])
+	choices := []map[string]any{}
+	for _, l := range rows {
+		choices = append(choices, map[string]any{"id": l["id"], "action": "rename"})
+	}
+	body["version"], body["choices"] = out["linked"].(map[string]any)["version"], choices
+	a.ok("PUT", "/api/attribute/"+pk, body)
+	require.NotNil(t, attributeNamed(a, "profile", "inviter_uuid"))
+
+	userId := entityIdNamed(a, "user")
+	rows = linkedRows(t, a.ok("PUT", "/api/entity/"+userId, map[string]any{"name": "people"}))
+	require.Len(t, rows, 2)
+	assert.Equal(t, "people_uuid", rows["profile.user_uuid"]["new_name"])
+	assert.Equal(t, "people_fk", rows["profile.user_fk"]["new_name"])
+	code, out := renameWith(a, userId, "people", nil)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	src := readFile(t, filepath.Join(dir, "shop/entity/profile.go"))
+	for _, name := range []string{"people_uuid", "people_fk", "inviter_uuid"} {
+		assert.Contains(t, src, `bun:"`+name+`"`)
+	}
+}
+
 // Связка и имена второго уровня (№4, №21): post_tag → article_tag, log.post_tag_id → article_tag_id;
 // ручное имя связи bun сохраняется.
 func TestRenameTableLinkTables(t *testing.T) {

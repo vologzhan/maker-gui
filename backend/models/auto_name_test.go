@@ -6,27 +6,43 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestAutoFkName(t *testing.T) {
+func TestRenamedFkName(t *testing.T) {
+	pk := func(from, to string) [2]FkParts { return [2]FkParts{{"user", from}, {"user", to}} }
+	table := func(pk string) [2]FkParts { return [2]FkParts{{"user", pk}, {"people", pk}} }
 	tests := []struct {
-		name, table, pk string
-		link, want      bool
+		name  string
+		parts [2]FkParts
+		link  bool
+		want  string
 	}{
-		{"post_id", "post", "id", false, true},
-		{"post_id_2", "post", "id", false, true},
-		{"post_id_12", "post", "id", false, true},
-		{"post_id_1", "post", "id", false, false},
-		{"post_id_02", "post", "id", false, false},
-		{"post_id_x", "post", "id", false, false},
-		{"post_id_", "post", "id", false, false},
-		{"author_id", "post", "id", false, false},
-		{"post_uuid", "post", "uuid", false, true},
-		{"post_id", "post", "uuid", false, false},
-		{"post_id", "post", "uuid", true, true},
-		{"post_id_2", "post", "uuid", true, true},
-		{"author_id", "post", "uuid", true, false},
+		{"user_id", pk("id", "uuid"), false, "user_uuid"},
+		{"inviter_id", pk("id", "uuid"), false, "inviter_uuid"},
+		{"inviter_id_2", pk("id", "uuid"), false, "inviter_uuid"},
+		{"inviter_id_1", pk("id", "uuid"), false, ""},
+		{"user_fk", pk("id", "uuid"), false, ""},
+		{"paid", pk("id", "uuid"), false, ""},
+		{"id", pk("id", "uuid"), false, ""},
+		{"inviter_id_2", pk("id", "id"), false, ""},
+		{"user_id", pk("uuid", "key"), false, ""},
+		{"user_id", pk("uuid", "key"), true, "user_key"},
+		{"user_id_2", pk("uuid", "id"), true, ""},
+		{"author_id", pk("uuid", "key"), true, ""},
+		{"user_id", table("id"), false, "people_id"},
+		{"user_id_2", table("id"), false, "people_id"},
+		{"user_fk", table("id"), false, "people_fk"},
+		{"user", table("id"), false, "people"},
+		{"user_id", table("uuid"), false, "people_id"},
+		{"user_id", table("uuid"), true, "people_id"},
+		{"inviter_user_id", table("id"), false, "inviter_people_id"},
+		{"user_user_id", table("user_id"), false, "people_user_id"},
+		{"inviter_id", table("id"), false, ""},
+		{"users_id", table("id"), false, ""},
+		{"superuser_id", table("id"), false, ""},
 	}
 	for _, tc := range tests {
-		assert.Equal(t, tc.want, AutoFkName(tc.name, tc.table, tc.pk, tc.link), "%s (%s_%s, link %v)", tc.name, tc.table, tc.pk, tc.link)
+		got, ok := RenamedFkName(tc.name, tc.parts[0], tc.parts[1], tc.link)
+		assert.Equal(t, tc.want, got, "%s %v link %v", tc.name, tc.parts, tc.link)
+		assert.Equal(t, tc.want != "", ok, tc.name)
 	}
 }
 

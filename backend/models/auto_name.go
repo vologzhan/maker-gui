@@ -2,9 +2,11 @@ package models
 
 import (
 	"strconv"
+	"strings"
 )
 
-// Автоимена (№3, №4, №14): имя FK-колонки <таблица>_<pk>[_N], у связующей ещё <таблица>_id[_N];
+// Автоимена (№3, №4, №14): имя новой FK-колонки <таблица>_<pk>[_N], у связующей ещё <таблица>_id[_N];
+// при переименовании каждая часть имени следует за своим источником (RenamedFkName);
 // имя связки — имена двух её целей в любом порядке, с номером или без.
 
 // FkName — имя новой FK-колонки на таблицу table с PK pk: <таблица>_<pk>, занятое — следующий
@@ -41,10 +43,65 @@ func (e *Entity) TakenColumnNames() ([]Named, error) {
 	return taken, nil
 }
 
-// AutoFkName — имя name FK-колонки на таблицу table с PK pk собрано автоматически; у связующей
-// колонки (link) автоматическое и <таблица>_id[_N].
-func AutoFkName(name, table, pk string, link bool) bool {
-	return numbered(name, table+"_"+pk) || link && numbered(name, table+"_id")
+// FkParts — имена, за которыми следует имя FK-колонки: таблица-цель и её PK.
+type FkParts struct{ Table, Pk string }
+
+// RenamedFkName — имя name FK-колонки после смены имён цели from на to, без номера (его выдаёт
+// FreeName). Части независимы: окончание _<pk> следует за PK (inviter_id → inviter_uuid), имя таблицы
+// в начале или конце остатка — за таблицей (user_fk → people_fk). false — меняющейся части в имени нет.
+func RenamedFkName(name string, from, to FkParts, link bool) (string, bool) {
+	stem, pk := cutPk(name, from, link)
+	newStem := renamedTablePart(stem, from.Table, to.Table)
+	newPk := pk
+	if pk != "" && from.Pk != to.Pk {
+		newPk = to.Pk
+	}
+	if newStem == stem && newPk == pk {
+		return "", false
+	}
+	if newPk == "" {
+		return newStem, true
+	}
+
+	return newStem + "_" + newPk, true
+}
+
+// cutPk — имя FK-колонки без окончания _<pk>[_N] и само окончание; у связующей колонки (link)
+// окончанием считается и id в <таблица>_id[_N]. Окончания нет — имя как есть и пусто.
+func cutPk(name string, target FkParts, link bool) (stem, pk string) {
+	names := []string{name}
+	if i := strings.LastIndexByte(name, '_'); i > 0 && numbered(name, name[:i]) {
+		names = append(names, name[:i])
+	}
+	for _, n := range names {
+		if stem, ok := strings.CutSuffix(n, "_"+target.Pk); ok && stem != "" && target.Pk != "" {
+			return stem, target.Pk
+		}
+		if link && target.Table != "" && n == target.Table+"_id" {
+			return target.Table, "id"
+		}
+	}
+
+	return name, ""
+}
+
+// renamedTablePart — stem, где имя таблицы from целиком, в начале или в конце (по границе _)
+// заменено на to; такой части нет — stem как есть.
+func renamedTablePart(stem, from, to string) string {
+	if from == "" {
+		return stem
+	}
+	if stem == from {
+		return to
+	}
+	if rest, ok := strings.CutPrefix(stem, from+"_"); ok {
+		return to + "_" + rest
+	}
+	if rest, ok := strings.CutSuffix(stem, "_"+from); ok {
+		return rest + "_" + to
+	}
+
+	return stem
 }
 
 // AutoLinkTableName — имя name связки собрано из имён её целей targets, в любом порядке.

@@ -32,7 +32,7 @@ const (
 // Link — строка списка (№8, №11). Causes — id корня правки или строк-таблиц, от которых строка
 // зависит; Owner — строка-таблица, которой принадлежит колонка (№23). breaks — связующие колонки
 // строки-таблицы и их цели: Unlink разрывает те, чья цель удаляется. renames — слои колонки, которые
-// переименовывает Rename (OpRenameColumn, OpRenameDraft).
+// переименовывает Rename.
 type Link struct {
 	Id      uuid.UUID
 	Text    string
@@ -45,7 +45,13 @@ type Link struct {
 	Causes  []uuid.UUID
 	Owner   uuid.UUID
 	breaks  []columnTarget
-	renames []LinkOpKind
+	renames []layerRename
+}
+
+// layerRename — переименование слоя колонки: kind — OpRenameColumn или OpRenameDraft.
+type layerRename struct {
+	kind     LinkOpKind
+	from, to string
 }
 
 type columnTarget struct{ column, target uuid.UUID }
@@ -294,8 +300,8 @@ func (l Link) ops(action LinkAction, root uuid.UUID, visible map[uuid.UUID]bool,
 		return []LinkOp{{OpRenameTable, l.Id, l.NewName}}
 	case action == ActionRename:
 		var ops []LinkOp
-		for _, kind := range l.renames {
-			ops = append(ops, LinkOp{kind, l.Id, l.NewName})
+		for _, rename := range l.renames {
+			ops = append(ops, LinkOp{rename.kind, l.Id, rename.to})
 		}
 		return ops
 	case l.Kind == KindTable && action == ActionDelete:

@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // byName — узел списка с таким именем (ключ key).
@@ -122,7 +123,8 @@ func attributeOwnerId(a *api, entity string) string {
 }
 
 // Keep в списке правки PK (TASK п. 3, №10): имя FK-колонки прежнее, меняется только fk_column;
-// имя уже не автоматическое — переименование таблицы-цели меняет только fk_table.
+// часть с именем таблицы по-прежнему следует за ней: переименование цели предлагает новое имя, Keep
+// меняет только fk_table.
 func TestFkColumnNameKeptOnTargetRename(t *testing.T) {
 	dir := t.TempDir()
 	a := newAPI(t, dir)
@@ -139,7 +141,8 @@ func TestFkColumnNameKeptOnTargetRename(t *testing.T) {
 	assert.Equal(t, "key", attributeNamed(a, "profile", "user_id")["fk_column"])
 	assert.NotContains(t, currentMigrationUp(a), "RENAME COLUMN user_id")
 
-	a.ok("PUT", "/api/entity/"+userId, map[string]any{"name": "account"})
+	code, out := renameWith(a, userId, "account", map[string]string{"profile.user_id": "keep"})
+	require.Equal(t, http.StatusOK, code, "%v", out)
 	col := attributeNamed(a, "profile", "user_id")
 	assert.Equal(t, "account", col["fk_table"])
 	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/profile.go")), "fk=account|key")
