@@ -132,7 +132,7 @@ func TestEndpointAndFieldDrafts(t *testing.T) {
 
 	eps := mustTree(t, rep).Services[0].Controllers[0].Endpoints
 	require.Len(t, eps, 1)
-	assert.Equal(t, &EndpointNode{Node[models.EndpointValues]{epId, models.EndpointValues{Name: "get", Path: "/:id"}, true, models.FieldErrors{{Name: "method", Message: "required"}}}, "/api/item/:id", []*FieldNode{}, []*FieldNode{}}, eps[0])
+	assert.Equal(t, &EndpointNode{Node[models.EndpointValues]{epId, models.EndpointValues{Name: "get", Path: "/:id"}, true, models.FieldErrors{{Name: "method", Message: "required"}}, nil}, "/api/item/:id", []*FieldNode{}, []*FieldNode{}}, eps[0])
 
 	errs, err = rep.PutEndpoint(uuid.Nil, epId, models.EndpointValues{Name: "get", Method: "GET", Path: "/:id"}, PutUpdate)
 	require.NoError(t, err)
@@ -274,8 +274,8 @@ func TestFieldUnderEndpointDraft(t *testing.T) {
 
 	ep := mustTree(t, rep).Services[0].Controllers[0].Endpoints[0]
 	assert.True(t, ep.Draft)
-	assert.Equal(t, []*FieldNode{{fieldId, title, true, models.FieldErrors{}}}, ep.Request)
-	assert.Equal(t, []*FieldNode{{respId, models.FieldValues{Part: models.PartResponse, Name: "items"}, true, models.FieldErrors{{Name: "type", Message: "required"}}}}, ep.Response)
+	assert.Equal(t, []*FieldNode{{fieldId, title, true, models.FieldErrors{}, nil}}, ep.Request)
+	assert.Equal(t, []*FieldNode{{respId, models.FieldValues{Part: models.PartResponse, Name: "items"}, true, models.FieldErrors{{Name: "type", Message: "required"}}, nil}}, ep.Response)
 
 	// проверки — ошибки полей; часть не того родителя — 400
 	for _, tc := range []struct {

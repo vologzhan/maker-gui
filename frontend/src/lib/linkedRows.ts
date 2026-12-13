@@ -1,3 +1,5 @@
+import { actionTitle } from './dictionary'
+
 export type LinkRow = {
   id: string
   text: string
@@ -123,7 +125,7 @@ export function summary(shown: Shown[], choices: Choices): string {
   }
   const actions = [...counts.keys()].sort((a, b) => rank(a) - rank(b))
 
-  return actions.map((a) => `${counts.get(a)} ${a}`).join(', ')
+  return actions.map((a) => `${counts.get(a)} ${actionTitle(a).toLowerCase()}`).join(', ')
 }
 
 function rank(action: string): number {

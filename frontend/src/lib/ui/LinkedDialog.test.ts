@@ -3,16 +3,21 @@ import { render } from 'svelte/server'
 import LinkedDialog from './LinkedDialog.svelte'
 import type { LinkView } from './ChoiceList.svelte'
 
-const link: LinkView = { id: 'c1', text: 'comment.post_id', label: 'comment.post_id', marks: [], kind: 'column', actions: ['unlink', 'delete'], default: 'unlink', causes: ['root'], owner: null }
+const link: LinkView = { id: 'c1', text: 'comment.post_id', cells: [{ caption: 'Table', value: 'comment' }, { caption: 'Column', value: 'post_id' }], marks: [], kind: 'column', actions: ['unlink', 'delete'], default: 'unlink', causes: ['root'], owner: null }
 
-const props = { title: 'Delete table "post"?', text: 'The table and its 1 column will be deleted.', confirmLabel: 'Delete', onconfirm: () => {}, oncancel: () => {}, onchoices: () => {} }
+const props = { title: 'Delete table "post"?', text: 'This will also delete:', confirmLabel: 'Delete', onconfirm: () => {}, oncancel: () => {}, onchoices: () => {} }
 
 describe('LinkedDialog', () => {
   it('со списком — широкое окно, строки внутри', () => {
     const html = render(LinkedDialog, { props: { ...props, links: [link], choices: {} } }).body
     expect(html).toMatch(/class="dialog[^"]*\bwide\b/)
-    expect(html).toContain('aria-label="comment.post_id"')
-    expect(html).toContain('The table and its 1 column will be deleted.')
+    expect(html).toContain('aria-label="Table: comment, Column: post_id"')
+    expect(html).toContain('This will also delete:')
+  })
+
+  it('каждое предупреждение — своей строкой', () => {
+    const html = render(LinkedDialog, { props: { ...props, warning: 'one\ntwo', links: [link], choices: {} } }).body
+    expect(html.match(/class="message/g)).toHaveLength(2)
   })
 
   it('без списка — обычная ширина, строк нет', () => {

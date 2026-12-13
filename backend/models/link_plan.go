@@ -87,6 +87,7 @@ const (
 	OpRenameColumn LinkOpKind = "rename_column"
 	OpRenameDraft  LinkOpKind = "rename_draft"
 	OpRenameTable  LinkOpKind = "rename_table"
+	OpRenamePk     LinkOpKind = "rename_pk"
 	OpUnlinkField  LinkOpKind = "unlink_field"
 	OpDeleteField  LinkOpKind = "delete_field"
 )
@@ -99,7 +100,7 @@ type LinkOp struct {
 }
 
 // DeleteTableLinks — список при удалении таблицы root (№1, №2, №22, №23): обычные FK на неё —
-// строки-колонки (Unlink), связки — строки-таблицы (Delete) со своими ссылками. Ссылки самой
+// строки-колонки (Unlink), связки — строки-таблицы (Unlink) со своими ссылками. Ссылки самой
 // root не входят. Обход в ширину от root: каждая таблица раскрывается один раз, повторные пути
 // только добавляют причины.
 func DeleteTableLinks(g LinkGraph, root uuid.UUID) LinkList {
@@ -118,7 +119,7 @@ func DeleteTableLinks(g LinkGraph, root uuid.UUID) LinkList {
 			}
 			l := rows.add(c.Table, [2]int{ti, -1}, target, Link{
 				Text: table.Name, M2m: true, Draft: table.Draft, Kind: KindTable,
-				Actions: []LinkAction{ActionUnlink, ActionDelete}, Default: ActionDelete,
+				Actions: []LinkAction{ActionUnlink, ActionDelete}, Default: ActionUnlink,
 			})
 			l.breaks = append(l.breaks, columnTarget{c.Id, target})
 			if !expanded[c.Table] {

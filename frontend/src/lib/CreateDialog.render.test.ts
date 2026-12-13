@@ -5,7 +5,7 @@ import type { NodeCreateKind } from './createDialog'
 import type { TreeNode } from './tree'
 
 function node(kind: TreeNode['kind'], name: string, children: TreeNode[] = [], draft = false): TreeNode {
-  return { key: `${kind}:${name}`, kind, id: name, name, path: [], menu: 'item', draft, errors: [], parent: null, children, data: null } as TreeNode
+  return { key: `${kind}:${name}`, kind, id: name, saved_name: '', name, path: [], menu: 'item', draft, errors: [], parent: null, children, data: null } as TreeNode
 }
 
 function html(kind: NodeCreateKind, anchor: TreeNode = node('controllers', 'Controllers')): string {

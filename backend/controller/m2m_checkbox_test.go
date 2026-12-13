@@ -266,3 +266,19 @@ func TestM2mDraftLinkColumnDeleted(t *testing.T) {
 	out := a.ok("PUT", "/api/entity/"+linkId, map[string]any{"name": "link", "m2m": true})
 	assert.Equal(t, []string{"link_columns: link column is not a foreign key"}, errorsOf(out))
 }
+
+// Порядок пары — как выбрал пользователь: новая колонка в конце файла остаётся первой.
+func TestM2mPairKeepsChosenOrder(t *testing.T) {
+	a := newPlainPostTag(t, t.TempDir())
+	code, _ := putPostTag(a, true, "post_id", "tag_id")
+	require.Equal(t, http.StatusOK, code)
+	a.ok("POST", "/api/attribute/entity/"+entityIdNamed(a, "post_tag"), map[string]any{"id": uuid.New().String(), "name_db": "post_id_2", "type": "fk", "fk_table": "post"})
+
+	code, out := putPostTag(a, true, "post_id_2", "tag_id")
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	want := []any{attributeNamed(a, "post_tag", "post_id_2")["id"], attributeNamed(a, "post_tag", "tag_id")["id"]}
+	assert.Equal(t, want, entityNamed(a, "post_tag")["link_columns"])
+
+	a.ok("PUT", "/api/entity/"+entityIdNamed(a, "post_tag"), map[string]any{"name": "post_label", "m2m": true, "link_columns": []string{}})
+	assert.Equal(t, want, entityNamed(a, "post_label")["link_columns"], "переименование порядок не меняет")
+}

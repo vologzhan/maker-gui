@@ -3,15 +3,15 @@ import type { TreeEndpoint, TreeGet, TreeService } from '../../api/response/tree
 import { buildTree, flatten, type TreeNode } from '../tree'
 import { backLink } from './backLink'
 
-const ep: TreeEndpoint = { id: 'ep', name: 'list', method: 'GET', path: '/items', full_path: '/api/items', draft: false,
+const ep: TreeEndpoint = { id: 'ep', saved_name: '', name: 'list', method: 'GET', path: '/items', full_path: '/api/items', draft: false,
   errors: [], request: [], response: [], }
 
 function tree(): TreeNode[] {
   const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'shop', template: 'go', has_entities: true, has_controllers: true,
     has_fields: false, fixed: false,
-    entities: [{ draft: false, errors: [], id: 'ent', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
-    controllers: [{ draft: false, errors: [], id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [ep] }],
+    entities: [{ draft: false, errors: [], id: 'ent', saved_name: '', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
+    controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [ep] }],
   }
   const data: TreeGet = { templates: [], field_types: [], column_types: [], services: [svc] }
   return flatten(buildTree(data))

@@ -94,9 +94,8 @@ export const TEXT = {
   noDefault: 'The type has no default value',
   defaultValue: (value: string) => `Default value: ${value}`,
   confirmName: (name: string) => `Type "${name}" to confirm`,
-  removeTitle: (noun: string, name: string) => `Delete ${noun} "${name}"?`,
+  removeTitle: (noun: string, name: string) => `Delete ${noun}${quoted(name)}?`,
   removeItemTitle: (name: string) => `Delete "${name}"?`,
-  unlink: 'Unlink',
   keep: 'Keep',
   all: 'All',
   allOf: (action: string) => `${action} all`,
@@ -104,24 +103,26 @@ export const TEXT = {
   deleteColumn: 'Delete column',
   deleteField: 'Delete field',
   deleteTable: 'Delete table',
-  deleteWholeTable: 'Delete removes the whole table',
   linksChanged: 'Links have changed. Check the list again.',
-  renameTitle: (noun: string, from: string, to: string) => `Rename ${noun} "${from}" to "${to}"?`,
-  namesFollow: 'Auto-generated names that can follow:',
-  changePkTitle: (table: string) => `Change primary key of "${table}"?`,
-  pkRecreated: (count: number) => `The key and ${count} linked ${counted('column', count)} will be recreated. Their current values will be lost.`,
+  renameTitle: (noun: string, from: string, to: string) => `Rename ${noun}${quoted(from)} to "${to}"?`,
+  changePkTitle: (table: string) => `Change primary key${quoted(table, ' of')}?`,
+  pkRecreated: 'Current values of the key and its linked columns will be lost.',
+  captioned: (caption: string, value: string) => `${caption}: ${value}`,
   renamed: (from: string, to: string) => `${from} → ${to}`,
   linkedTo: (name: string, parent: string) => `${name}, linked to ${parent}`,
-  changeColumnTitle: (column: string) => `Change column "${column}"?`,
-  m2mChangeTitle: (table: string) => `Change many-to-many of "${table}"?`,
+  changeColumnTitle: (column: string) => `Change column${quoted(column)}?`,
+  m2mChangeTitle: (table: string) => `Change many-to-many${quoted(table, ' of')}?`,
   removeAlone: (noun: string) => `The ${noun} will be deleted.`,
-  removeWith: (parts: string) => `This will also delete: ${parts}.`,
-  removeEntityWith: (count: string) => `The table and its ${count} will be deleted.`,
-  removeDtoWith: (count: string) => `The dto type and its ${count} will be deleted.`,
-  showNames: 'Show names',
-  hideNames: 'Hide names',
+  removeWith: 'This will also delete:',
+  show: 'Show',
+  hide: 'Hide',
+  namesOf: (action: string, kind: Entity) => `${action} ${lower(ENTITY[kind].many)}`,
   migrationMayFail: 'The migration may fail: some linked columns are NOT NULL and their tables may have rows.',
   removeItem: 'The item will be deleted.',
+}
+
+function quoted(name: string, before = ''): string {
+  return name === '' ? '' : `${before} "${name}"`
 }
 
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
@@ -135,8 +136,7 @@ export function noneLabel(kind: Entity): string {
 }
 
 export function actionTitle(action: string, kind = ''): string {
-  if (action === 'unlink') return TEXT.unlink
-  if (action === 'keep') return TEXT.keep
+  if (action === 'unlink' || action === 'keep') return TEXT.keep
   if (action === 'rename') return TEXT.rename
   if (kind === 'table') return TEXT.deleteTable
   if (kind === 'field') return TEXT.deleteField

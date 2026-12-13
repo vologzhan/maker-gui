@@ -58,7 +58,11 @@
 {#snippet content()}
   <RemovedSummary phrase={text} {parts} />
   {#if warning}
-    <Message text={warning} warning />
+    <div class="warnings">
+      {#each warning.split('\n') as line (line)}
+        <Message text={line} warning />
+      {/each}
+    </div>
   {/if}
   <ChoiceList {links} {choices} onchange={onchoices} />
   {#if requireName !== null}
@@ -69,3 +73,12 @@
 {/snippet}
 
 <Modal {title} {ready} {wide} {busy} {error} {confirmLabel} {confirmVariant} {start} {onconfirm} {oncancel} children={content} />
+
+<style>
+  .warnings {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0 0 12px;
+  }
+</style>

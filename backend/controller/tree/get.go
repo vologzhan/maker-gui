@@ -41,7 +41,7 @@ func newService(n *repository.ServiceNode) response.TreeService {
 	return response.TreeService{
 		Id:             n.Id,
 		Name:           n.Values.Name,
-		SavedName:      n.SavedName,
+		SavedName:      saved(n.Saved, func(v models.ServiceValues) string { return v.Name }),
 		Template:       n.Values.Template,
 		HasEntities:    n.Caps.Entities,
 		HasControllers: n.Caps.Controllers,
@@ -55,6 +55,15 @@ func newService(n *repository.ServiceNode) response.TreeService {
 		Draft:          n.Draft,
 		Errors:         newErrors(n.Errors),
 	}
+}
+
+// saved — строка значений узла на диске; "" — узел не записан.
+func saved[V any](v *V, get func(V) string) string {
+	if v == nil {
+		return ""
+	}
+
+	return get(*v)
 }
 
 func newErrors(errs models.FieldErrors) []response.TreeFieldError {
@@ -75,6 +84,7 @@ func newEntity(n *repository.EntityNode) response.TreeEntity {
 	return response.TreeEntity{
 		Id:          n.Id,
 		Name:        n.Values.Name,
+		SavedName:   saved(n.Saved, func(v models.EntityValues) string { return v.Name }),
 		M2m:         n.Values.M2m,
 		LinkColumns: append([]uuid.UUID{}, n.Values.LinkColumns...),
 		LinkTables:  n.Values.LinkTables,
@@ -112,6 +122,8 @@ func newAttribute(n *repository.AttributeNode) response.TreeAttribute {
 	return response.TreeAttribute{
 		Id:         n.Id,
 		NameDb:     v.NameDb,
+		SavedName:  saved(n.Saved, func(v models.AttributeValues) string { return v.NameDb }),
+		SavedType:  saved(n.Saved, func(v models.AttributeValues) string { return v.Type.Name }),
 		Type:       v.Type.Name,
 		Length:     v.Type.Length,
 		Default:    v.Default,
@@ -132,6 +144,7 @@ func newController(n *repository.ControllerNode) response.TreeController {
 	return response.TreeController{
 		Id:        n.Id,
 		Name:      n.Values.Name,
+		SavedName: saved(n.Saved, func(v models.ControllerValues) string { return v.Name }),
 		Path:      n.Values.Path,
 		Endpoints: mapSlice(n.Endpoints, newEndpoint),
 		Dtos:      mapSlice(n.Dtos, newDto),
@@ -142,38 +155,41 @@ func newController(n *repository.ControllerNode) response.TreeController {
 
 func newEndpoint(n *repository.EndpointNode) response.TreeEndpoint {
 	return response.TreeEndpoint{
-		Id:       n.Id,
-		Name:     n.Values.Name,
-		Method:   n.Values.Method,
-		Path:     n.Values.Path,
-		FullPath: n.FullPath,
-		Draft:    n.Draft,
-		Request:  mapSlice(n.Request, newField),
-		Response: mapSlice(n.Response, newField),
-		Errors:   newErrors(n.Errors),
+		Id:        n.Id,
+		Name:      n.Values.Name,
+		SavedName: saved(n.Saved, func(v models.EndpointValues) string { return v.Name }),
+		Method:    n.Values.Method,
+		Path:      n.Values.Path,
+		FullPath:  n.FullPath,
+		Draft:     n.Draft,
+		Request:   mapSlice(n.Request, newField),
+		Response:  mapSlice(n.Response, newField),
+		Errors:    newErrors(n.Errors),
 	}
 }
 
 func newDto(n *repository.DtoNode) response.TreeDto {
 	return response.TreeDto{
-		Id:     n.Id,
-		Name:   n.Values.Name,
-		Fields: mapSlice(n.Fields, newField),
-		Draft:  n.Draft,
-		Errors: newErrors(n.Errors),
+		Id:        n.Id,
+		Name:      n.Values.Name,
+		SavedName: saved(n.Saved, func(v models.DtoValues) string { return v.Name }),
+		Fields:    mapSlice(n.Fields, newField),
+		Draft:     n.Draft,
+		Errors:    newErrors(n.Errors),
 	}
 }
 
 func newField(n *repository.FieldNode) response.TreeField {
 	v := n.Values
 	return response.TreeField{
-		Id:       n.Id,
-		Name:     v.Name,
-		Type:     v.Type.Name,
-		Array:    v.Type.Array,
-		Optional: v.Type.Optional,
-		Source:   v.Source,
-		Draft:    n.Draft,
-		Errors:   newErrors(n.Errors),
+		Id:        n.Id,
+		Name:      v.Name,
+		SavedName: saved(n.Saved, func(v models.FieldValues) string { return v.Name }),
+		Type:      v.Type.Name,
+		Array:     v.Type.Array,
+		Optional:  v.Type.Optional,
+		Source:    v.Source,
+		Draft:     n.Draft,
+		Errors:    newErrors(n.Errors),
 	}
 }

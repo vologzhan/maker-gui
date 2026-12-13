@@ -1,20 +1,13 @@
-import { noun, plural, TEXT, type Entity, type ItemKind } from './dictionary'
-import type { TreeController, TreeEndpoint, TreeEntity, TreeService } from '../api/response/tree'
+import { noun, TEXT, type Entity, type ItemKind } from './dictionary'
+import { savedName, savedNodeName, type Named } from './savedName'
+import type { TreeController, TreeDto, TreeEndpoint, TreeService } from '../api/response/tree'
 import type { TreeNode } from './tree'
 import type { RemovedPart } from './ui/RemovedSummary.svelte'
 
 export type RemoveDialog = { title: string; text: string; parts?: RemovedPart[]; requireName?: string | null }
 
-function part(kind: Entity, names: string[]): RemovedPart[] {
-  return names.length > 0 ? [{ kind, names }] : []
-}
-
-function columnNames(entity: TreeEntity): string[] {
-  return entity.attributes.map((a) => a.name_db)
-}
-
-function fieldNames(endpoint: TreeEndpoint): string[] {
-  return [...endpoint.request, ...endpoint.response].map((f) => f.name)
+function part(kind: Entity, items: Named[]): RemovedPart[] {
+  return items.length > 0 ? [{ kind, names: items.map(savedName) }] : []
 }
 
 export function removedParts(node: TreeNode): RemovedPart[] {
@@ -22,33 +15,29 @@ export function removedParts(node: TreeNode): RemovedPart[] {
     case 'service': {
       const service = node.data as TreeService
       return [
-        ...part('controller', service.controllers.map((c) => c.name)),
-        ...part('endpoint', service.controllers.flatMap((c) => c.endpoints.map((e) => e.name))),
-        ...part('entity', service.entities.map((e) => e.name)),
+        ...part('controller', service.controllers),
+        ...part('endpoint', service.controllers.flatMap((c) => c.endpoints)),
+        ...part('entity', service.entities),
       ]
     }
     case 'controller': {
       const controller = node.data as TreeController
       return [
-        ...part('endpoint', controller.endpoints.map((e) => e.name)),
-        ...part('dto', controller.dtos.map((d) => d.name)),
+        ...part('endpoint', controller.endpoints),
+        ...part('dto', controller.dtos),
       ]
     }
-    case 'endpoint':
-      return part('field', fieldNames(node.data as TreeEndpoint))
-    case 'entity':
-      return part('column', columnNames(node.data as TreeEntity))
+    case 'endpoint': {
+      const endpoint = node.data as TreeEndpoint
+      return part('field', [...endpoint.request, ...endpoint.response])
+    }
     default:
       return []
   }
 }
 
 function sentence(kind: Entity, parts: RemovedPart[]): string {
-  const total = parts.reduce((sum, p) => sum + p.names.length, 0)
-  if (total === 0) return TEXT.removeAlone(noun(kind))
-  if (kind === 'entity') return TEXT.removeEntityWith(plural('column', total))
-  if (kind === 'dto') return TEXT.removeDtoWith(plural('field', total))
-  return TEXT.removeWith(parts.map((p) => plural(p.kind, p.names.length)).join(', '))
+  return parts.length > 0 ? TEXT.removeWith : TEXT.removeAlone(noun(kind))
 }
 
 function dialog(kind: ItemKind, name: string, parts: RemovedPart[] = [], requireName: string | null = null): RemoveDialog {
@@ -56,15 +45,14 @@ function dialog(kind: ItemKind, name: string, parts: RemovedPart[] = [], require
 }
 
 export function removeDialog(node: TreeNode): RemoveDialog {
-  const name = node.name
+  const name = savedNodeName(node)
   const parts = removedParts(node)
   switch (node.kind) {
-    case 'service': {
-      const realName = (node.data as TreeService).saved_name || name
-      return dialog('service', realName, parts, realName || null)
-    }
-    case 'controller':
+    case 'service':
+      return dialog('service', name, parts, name || null)
     case 'entity':
+      return { ...dialog('entity', name), text: '' }
+    case 'controller':
     case 'endpoint':
       return dialog(node.kind, name, parts)
     default:
@@ -72,14 +60,14 @@ export function removeDialog(node: TreeNode): RemoveDialog {
   }
 }
 
-export function columnRemoveDialog(name: string): RemoveDialog {
-  return dialog('column', name)
+export function columnRemoveDialog(column: Named): RemoveDialog {
+  return dialog('column', savedName(column))
 }
 
-export function fieldRemoveDialog(name: string): RemoveDialog {
-  return dialog('field', name)
+export function fieldRemoveDialog(field: Named): RemoveDialog {
+  return dialog('field', savedName(field))
 }
 
-export function dtoRemoveDialog(name: string, fieldNames: string[]): RemoveDialog {
-  return dialog('dto', name, part('field', fieldNames))
+export function dtoRemoveDialog(dto: TreeDto): RemoveDialog {
+  return dialog('dto', savedName(dto), part('field', dto.fields))
 }

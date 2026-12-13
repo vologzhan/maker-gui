@@ -51,7 +51,7 @@ func linkRequest(req request.AttributeUpdate) repository.LinkRequest {
 func linked(links repository.PkLinks) *response.AttributeLinked {
 	list := links.List
 	out := &response.AttributeLinked{
-		Version: list.Version(), Links: []response.AttributeLink{}, PkName: links.PkName, PkType: links.PkType,
+		Version: list.Version(), Links: []response.AttributeLink{}, PkName: links.Name.To, PkType: links.PkType,
 		Recreated: list.Warning.Recreated, NotNull: list.Warning.NotNull,
 	}
 	for _, l := range list.Links {

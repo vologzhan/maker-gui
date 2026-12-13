@@ -38,7 +38,7 @@ func pkEditWith(a *api, id string, body map[string]any, actions map[string]strin
 	return a.do("PUT", "/api/attribute/"+id, confirmed)
 }
 
-// pkKeep — PUT колонки id; пришёл список — повтор с Keep во всех строках.
+// pkKeep — PUT колонки id; пришёл список — повтор с Keep в строках ссылок, сам PK — Rename.
 func pkKeep(a *api, id string, body map[string]any) {
 	a.t.Helper()
 	linked := pkLinked(a, id, body)
@@ -47,7 +47,11 @@ func pkKeep(a *api, id string, body map[string]any) {
 	}
 	choices := []map[string]any{}
 	for _, l := range list(linked["links"]) {
-		choices = append(choices, map[string]any{"id": l["id"], "action": "keep"})
+		action := "keep"
+		if l["id"] == id {
+			action = "rename"
+		}
+		choices = append(choices, map[string]any{"id": l["id"], "action": action})
 	}
 	confirmed := map[string]any{"version": linked["version"], "choices": choices}
 	for k, v := range body {
@@ -70,7 +74,9 @@ func TestPkEditLinked(t *testing.T) {
 	linked := pkLinked(a, pkId, toUuid)
 	require.NotNil(t, linked)
 	rows := linkedRows(t, map[string]any{"linked": linked})
-	require.Len(t, rows, 1)
+	require.Len(t, rows, 2)
+	assert.Equal(t, "uuid", rows["user.id"]["new_name"])
+	assert.Equal(t, "rename", rows["user.id"]["default"])
 	assert.Equal(t, "user_uuid", rows["profile.user_id"]["new_name"])
 	assert.Equal(t, "uuid", linked["pk_name"])
 	assert.Equal(t, "uuid", linked["pk_type"])
@@ -102,7 +108,7 @@ func TestPkEditNewTable(t *testing.T) {
 
 	linked := pkLinked(a, attributeNamed(a, "user", "id")["id"].(string), toUuid)
 	require.NotNil(t, linked)
-	assert.Len(t, list(linked["links"]), 1)
+	assert.Len(t, list(linked["links"]), 2)
 	assert.Equal(t, float64(0), linked["recreated"])
 }
 
@@ -120,7 +126,7 @@ func TestPkRenameAfterTypeChange(t *testing.T) {
 	assert.NotNil(t, attributeNamed(a, "user", "key"))
 }
 
-// Все имена ручные — только предупреждение (№19); ссылок нет — сохранено сразу.
+// Имена ссылок ручные или ссылок нет — в списке только сам PK.
 func TestPkEditManualAndNoRefs(t *testing.T) {
 	dir := t.TempDir()
 	a, serviceId := userProfile(t, dir)
@@ -131,13 +137,19 @@ func TestPkEditManualAndNoRefs(t *testing.T) {
 
 	linked := pkLinked(a, attributeNamed(a, "user", "id")["id"].(string), toUuid)
 	require.NotNil(t, linked)
-	assert.Empty(t, list(linked["links"]))
+	assert.Len(t, list(linked["links"]), 1)
 	assert.Equal(t, float64(1), linked["recreated"])
 
 	tagId := uuid.New().String()
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": tagId, "name": "tag"})
-	out := a.ok("PUT", "/api/attribute/"+attributeNamed(a, "tag", "id")["id"].(string), toUuid)
-	assert.Nil(t, out["linked"])
+	tagPk := attributeNamed(a, "tag", "id")["id"].(string)
+	linked = pkLinked(a, tagPk, toUuid)
+	require.NotNil(t, linked)
+	assert.Len(t, list(linked["links"]), 1)
+	assert.Equal(t, float64(0), linked["recreated"])
+	code, out := pkEditWith(a, tagPk, toUuid, nil)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	assert.NotNil(t, attributeNamed(a, "tag", "uuid"))
 	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/tag.go")), "uuid.UUID")
 }
 
@@ -193,4 +205,47 @@ func TestPkEditDraftTable(t *testing.T) {
 	require.Equal(t, http.StatusOK, code, "%v", out)
 	assert.Equal(t, "user_uuid", attributeById(a, "profile", colId)["name_db"])
 	assert.Equal(t, "uuid", attributeById(a, "user", pkId)["type"])
+}
+
+// pkKeepOwn — PUT колонки id с Keep у самого PK: строк ссылок в выборе нет.
+func pkKeepOwn(a *api, id string, body map[string]any) {
+	a.t.Helper()
+	linked := pkLinked(a, id, body)
+	require.NotNil(a.t, linked)
+	confirmed := map[string]any{"version": linked["version"], "choices": []map[string]any{{"id": id, "action": "keep"}}}
+	for k, v := range body {
+		confirmed[k] = v
+	}
+	out := a.ok("PUT", "/api/attribute/"+id, confirmed)
+	require.Nil(a.t, out["linked"])
+	require.Empty(a.t, errorsOf(out))
+}
+
+// Keep у самого PK: тип меняется, имена PK и ссылок прежние.
+func TestPkEditKeepOwnName(t *testing.T) {
+	dir := t.TempDir()
+	a, _ := userProfile(t, dir)
+	pkId := attributeNamed(a, "user", "id")["id"].(string)
+	pkKeepOwn(a, pkId, toUuid)
+
+	pk := attributeNamed(a, "user", "id")
+	assert.Equal(t, "uuid", pk["type"])
+	assert.Equal(t, "gen_random_uuid()", pk["default"])
+	assert.Equal(t, "uuid", attributeNamed(a, "profile", "user_id")["fk_type"])
+	assert.Contains(t, readFile(t, filepath.Join(dir, "shop/entity/profile.go")), "fk=user|id")
+	goServiceBuild(t, filepath.Join(dir, "shop"))
+}
+
+// Keep у PK незаписанной таблицы: имя прежнее и в черновике, и после записи.
+func TestPkEditDraftKeepOwnName(t *testing.T) {
+	a := newAPI(t, t.TempDir())
+	serviceId := newShopService(t, a)
+	entityId, pkId := newDraftTable(a, serviceId)
+	pkKeepOwn(a, pkId, toUuid)
+
+	pk := list(entitiesOf(a, serviceId)[0]["attributes"])[0]
+	assert.Equal(t, "id", pk["name_db"])
+	assert.Equal(t, "uuid", pk["type"])
+	a.ok("PUT", "/api/entity/"+entityId, map[string]any{"name": "product"})
+	assert.Equal(t, "uuid", attributeNamed(a, "product", "id")["type"])
 }

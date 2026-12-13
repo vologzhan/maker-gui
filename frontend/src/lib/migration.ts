@@ -1,3 +1,4 @@
+import { savedNodeName } from './savedName'
 import { TEXT } from './dictionary'
 import { service } from '../api/controller/service'
 import type { TreeMigration, TreeService } from '../api/response/tree'
@@ -40,7 +41,7 @@ export async function applyMigration(serviceNode: TreeNode, fromMenu = false): P
     delete migrationBusy[id]
     if (hasDocker) void composeStore.load(id)
   }
-  if (fromMenu) notify(TEXT.migrationsApplied(serviceNode.name))
+  if (fromMenu) notify(TEXT.migrationsApplied(savedNodeName(serviceNode)))
   try {
     await treeStore.reload()
   } catch (error) {

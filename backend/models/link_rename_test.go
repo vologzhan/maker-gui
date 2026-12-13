@@ -1,6 +1,7 @@
 package models
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -131,7 +132,7 @@ func TestRenameIndependentParts(t *testing.T) {
 	b.table("invite", false, ref("inviter_id", "user"), ref("user_fk", "user"), draftLayer(ref("owner_id", "user"), "payer_id", "user"))
 	b.table("user", false)
 
-	list := PkEditLinks(b.g, gid("user"), "uuid", PkWarning{})
+	list := PkEditLinks(b.g, gid("user"), PkRename{From: "uuid", To: "uuid"}, PkWarning{})
 	assert.Equal(t, []string{"invite.inviter_id → inviter_uuid", "invite.owner_id → owner_uuid"}, renamesOf(list))
 	ops, ok := Resolve(list, choicesOf(list, nil))
 	require.True(t, ok)
@@ -151,7 +152,7 @@ func TestRenameKeepsNumber(t *testing.T) {
 	b.table("taken", false, ref("user_id_2", "user"), ref("user_pk_2", "profile"))
 	b.table("user", false)
 
-	assert.Equal(t, []string{"profile.user_id_2 → user_pk_2", "taken.user_id_2 → user_pk"}, renamesOf(PkEditLinks(b.g, gid("user"), "pk", PkWarning{})))
+	assert.Equal(t, []string{"profile.user_id_2 → user_pk_2", "taken.user_id_2 → user_pk"}, renamesOf(PkEditLinks(b.g, gid("user"), PkRename{From: "pk", To: "pk"}, PkWarning{})))
 	assert.Contains(t, renamesOf(RenameTableLinks(b.g, gid("user"), "people")), "profile.user_id_2 → people_id_2")
 }
 
@@ -161,18 +162,43 @@ func TestPkEditLinks(t *testing.T) {
 	b.table("order", false, ref("user_id", "user"), ref("buyer", "user"))
 	b.table("profile", false, ref("user_id", "user"))
 	b.table("user", false)
-	list := PkEditLinks(b.g, gid("user"), "uuid", PkWarning{Recreated: 3, NotNull: true})
+	list := PkEditLinks(b.g, gid("user"), PkRename{From: "uuid", To: "uuid"}, PkWarning{Recreated: 3, NotNull: true})
 	assert.Equal(t, []string{"order.user_id → user_uuid", "profile.user_id → user_uuid"}, renamesOf(list))
 	assert.Equal(t, PkWarning{Recreated: 3, NotNull: true}, list.Warning)
 
 	manual := &graphOf{}
 	manual.table("order", false, ref("buyer", "user"))
 	manual.table("user", false)
-	list = PkEditLinks(manual.g, gid("user"), "uuid", PkWarning{Recreated: 1})
+	list = PkEditLinks(manual.g, gid("user"), PkRename{From: "uuid", To: "uuid"}, PkWarning{Recreated: 1})
 	assert.Empty(t, list.Links)
 	assert.NotEmpty(t, list.Version(), "одно предупреждение — список непустой")
-	assert.Empty(t, PkEditLinks(manual.g, gid("user"), "uuid", PkWarning{}).Version())
-	assert.NotEqual(t, list.Version(), PkEditLinks(manual.g, gid("user"), "uuid", PkWarning{Recreated: 1, NotNull: true}).Version())
+	assert.Empty(t, PkEditLinks(manual.g, gid("user"), PkRename{From: "uuid", To: "uuid"}, PkWarning{}).Version())
+	assert.NotEqual(t, list.Version(), PkEditLinks(manual.g, gid("user"), PkRename{From: "uuid", To: "uuid"}, PkWarning{Recreated: 1, NotNull: true}).Version())
+}
+
+// Имя PK меняется вслед за типом: первая строка — сам PK, Keep у него убирает строки ссылок;
+// ссылок нет — остаётся его строка.
+func TestPkEditOwnRow(t *testing.T) {
+	b := &graphOf{}
+	b.table("order", false, ref("user_id", "user"))
+	b.table("user", false)
+	pk := PkRename{Id: gid("user.id"), From: "id", To: "uuid"}
+	list := PkEditLinks(b.g, gid("user"), pk, PkWarning{})
+	assert.Equal(t, []string{"user.id → uuid", "order.user_id → user_uuid"}, renamesOf(list))
+
+	ops, ok := Resolve(list, choicesOf(list, nil))
+	require.True(t, ok)
+	assert.Equal(t, []LinkOp{{OpRenamePk, pk.Id, "uuid"}, {OpRenameColumn, gid("order.user_id"), "user_uuid"}}, ops)
+	assert.Equal(t, "uuid", pk.NameBy(ops))
+
+	ops, ok = Resolve(list, []LinkChoice{{pk.Id, ActionKeep}})
+	require.True(t, ok)
+	assert.Empty(t, ops)
+	assert.Equal(t, "id", pk.NameBy(ops))
+
+	alone := &graphOf{}
+	alone.table("user", false)
+	assert.Equal(t, []string{"user.id → uuid"}, renamesOf(PkEditLinks(alone.g, gid("user"), pk, PkWarning{})))
 }
 
 func TestPkNameAfter(t *testing.T) {
@@ -183,4 +209,20 @@ func TestPkNameAfter(t *testing.T) {
 	assert.Equal(t, "key", PkNameAfter("id", intT, uuidT, "key", free), "имя меняется в этой правке")
 	assert.Equal(t, "code", PkNameAfter("code", intT, uuidT, "code", free), "ручное имя")
 	assert.Equal(t, "id", PkNameAfter("id", intT, uuidT, "id", func(string) bool { return false }), "занято")
+}
+
+// Автоимя не длиннее предела Postgres: у новой колонки обрезается имя таблицы, номер остаётся;
+// слишком длинное новое имя при переименовании не предлагается.
+func TestAutoNamesFitPostgres(t *testing.T) {
+	long := strings.Repeat("a", 61) + "_b"
+	name := FkName(long, "id", nil)
+	assert.Equal(t, strings.Repeat("a", 60)+"_id", name)
+	second := FkName(long, "id", []Named{{Name: name}})
+	assert.Equal(t, strings.Repeat("a", 58)+"_id", second[:61], "обрезка под номер")
+	assert.LessOrEqual(t, len(second), 63)
+
+	b := &graphOf{}
+	b.table("order", false, ref("user_id", "user"))
+	b.table("user", false)
+	assert.Empty(t, renamesOf(RenameTableLinks(b.g, gid("user"), long)))
 }

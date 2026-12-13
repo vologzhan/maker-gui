@@ -80,6 +80,7 @@
 
 <style>
   .m2m-row {
+    --select-max-width: 200px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;

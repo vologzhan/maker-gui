@@ -56,7 +56,7 @@ describe('actionTitle: полное название действия для с�
     expect(actionTitle('delete', 'column')).toBe('Delete column')
     expect(actionTitle('delete', 'table')).toBe('Delete table')
     expect(actionTitle('delete')).toBe('Delete')
-    expect(actionTitle('unlink', 'table')).toBe('Unlink')
+    expect(actionTitle('unlink', 'table')).toBe('Keep')
     expect(actionTitle('rename', 'column')).toBe('Rename')
     expect(actionTitle('keep', 'field')).toBe('Keep')
   })

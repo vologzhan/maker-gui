@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { windowLostFocus } from '../focusTrap'
+
   let {
     value = $bindable(''),
     label,
@@ -48,7 +50,9 @@
     value = e.currentTarget.value
     oninput?.(value)
   }}
-  onblur={(e) => onblur?.(e.currentTarget.value)}
+  onblur={(e) => {
+    if (!windowLostFocus(e.currentTarget)) onblur?.(e.currentTarget.value)
+  }}
   {onkeydown}
   {onpointerdown}
 />

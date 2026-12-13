@@ -25,13 +25,15 @@
 
   const known = $derived(options.includes(value) || groups.some((group) => group.options.some((option) => option.value === value)))
 
+  const title = $derived(groups.flatMap((group) => group.options).find((option) => option.value === value)?.label ?? (options.includes(value) ? optionLabel(value) : undefined))
+
   function change(next: string) {
     value = next
     onchange?.(next)
   }
 </script>
 
-<select aria-label={label} class:invalid class:grouped={groups.length > 0} {disabled} {value} onchange={(e) => change(e.currentTarget.value)}>
+<select aria-label={label} {title} class:invalid class:grouped={groups.length > 0} {disabled} {value} onchange={(e) => change(e.currentTarget.value)}>
   {#if !known}
     <option {value} disabled hidden></option>
   {/if}
@@ -48,7 +50,8 @@
 
 <style>
   select {
-    max-width: var(--field-max-width);
+    max-width: var(--select-max-width, var(--field-max-width));
+    text-overflow: ellipsis;
   }
   .grouped {
     padding-left: max(0px, 6px - 0.5em);

@@ -18,6 +18,7 @@ import { addProps, TEXT } from './dictionary'
 import { linkViews, type RawLink } from './linkedView'
 import { markLinkedGone, openLinked, type LinkChoice, type LinkedList, type Submit } from './linkedChange.svelte'
 import { Cancelled } from './autosave'
+import type { Named } from './savedName'
 import { removeDialog, type RemoveDialog } from './removeDialog'
 import type { NodeCreateKind, CreateRequest, CreateValues } from './createDialog'
 import { createDialog } from './createDialog.svelte'
@@ -203,14 +204,14 @@ export function writeEntity(body: EntityUpdate, dialog: (first: WriteResult['lin
 }
 
 export function renameEntity(d: TreeEntity, name: string): Promise<{ errors: FieldError[] }> {
-  return writeEntity(entityUpdate(d, { name }), () => renameTableDialog(d.name, name))
+  return writeEntity(entityUpdate(d, { name }), () => renameTableDialog(d, name))
 }
 
 export function writeM2m(d: TreeEntity, body: M2mBody): Promise<{ errors: FieldError[] }> {
-  return writeEntity({ ...body, version: '', choices: [] }, () => linkTableDialog(d.name, body.name))
+  return writeEntity({ ...body, version: '', choices: [] }, () => linkTableDialog(d, body.name))
 }
 
-export function writeAttribute(table: string, a: TreeAttribute, change: AttributeChange): Promise<{ errors: FieldError[] }> {
+export function writeAttribute(table: Named, a: TreeAttribute, change: AttributeChange): Promise<{ errors: FieldError[] }> {
   const body = attributeUpdate(a, change)
   return writeLinked(
     (version, choices) => attribute.update({ ...body, version, choices }),

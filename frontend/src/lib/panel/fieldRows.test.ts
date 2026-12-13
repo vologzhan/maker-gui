@@ -4,7 +4,7 @@ import { buildTree, flatten } from '../tree'
 import { createFieldBody, endpointDtoNames, fieldRows, hasFieldsOf } from './fieldRows'
 import { typeOptions } from '../fieldType'
 
-const plain: TreeField = { id: 'f1', name: 'title', type: 'string', array: false, optional: false, source: 'body', draft: false, errors: [], }
+const plain: TreeField = { id: 'f1', saved_name: '', name: 'title', type: 'string', array: false, optional: false, source: 'body', draft: false, errors: [], }
 const pathField: TreeField = { ...plain, id: 'p1', name: 'id', type: 'uuid', source: 'path' }
 
 describe('fieldRows', () => {
@@ -52,9 +52,9 @@ describe('endpointDtoNames', () => {
       id: 'svc', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
       has_fields: true, fixed: true, entities: [],
       controllers: [{ draft: false, errors: [], 
-        id: 'ctl', name: 'item', path: '/api/item',
-        dtos: [{ draft: false, errors: [], id: 'd1', name: 'ItemDto', fields: [] }],
-        endpoints: [{ id: 'ep', name: 'list', method: 'Get', path: '', full_path: '', draft: false, errors: [], request: [], response: [] }],
+        id: 'ctl', saved_name: '', name: 'item', path: '/api/item',
+        dtos: [{ draft: false, errors: [], id: 'd1', saved_name: '', name: 'ItemDto', fields: [] }],
+        endpoints: [{ id: 'ep', saved_name: '', name: 'list', method: 'Get', path: '', full_path: '', draft: false, errors: [], request: [], response: [] }],
       }],
     }],
   }

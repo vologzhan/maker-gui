@@ -7,7 +7,7 @@ function values(change: Partial<CreateValues> = {}): CreateValues {
 }
 
 function node(kind: TreeNode['kind'], name: string, children: TreeNode[] = [], draft = false): TreeNode {
-  return { key: `${kind}:${name}`, kind, id: name, name, path: [], menu: 'item', draft, errors: [], parent: null, children, data: null } as TreeNode
+  return { key: `${kind}:${name}`, kind, id: name, saved_name: '', name, path: [], menu: 'item', draft, errors: [], parent: null, children, data: null } as TreeNode
 }
 
 describe('окно создания (№11, №18)', () => {

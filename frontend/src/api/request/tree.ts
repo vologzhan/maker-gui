@@ -24,6 +24,7 @@ export type TreeService = {
 export type TreeEntity = {
   id: Uuid
   name: string
+  saved_name: string
   attributes: TreeAttribute[]
   m2m: boolean
   link_columns: Uuid[]
@@ -36,6 +37,8 @@ export type TreeEntity = {
 export type TreeAttribute = {
   id: Uuid
   name_db: string
+  saved_name: string
+  saved_type: string
   default: string
   fk_table: string
   fk_column: string
@@ -54,6 +57,7 @@ export type TreeAttribute = {
 export type TreeController = {
   id: Uuid
   name: string
+  saved_name: string
   path: string
   endpoints: TreeEndpoint[]
   dtos: TreeDto[]
@@ -64,6 +68,7 @@ export type TreeController = {
 export type TreeEndpoint = {
   id: Uuid
   name: string
+  saved_name: string
   method: string
   path: string
   full_path: string
@@ -76,6 +81,7 @@ export type TreeEndpoint = {
 export type TreeDto = {
   id: Uuid
   name: string
+  saved_name: string
   fields: TreeField[]
   draft: boolean
   errors: TreeFieldError[]
@@ -84,6 +90,7 @@ export type TreeDto = {
 export type TreeField = {
   id: Uuid
   name: string
+  saved_name: string
   type: string
   array: boolean
   optional: boolean

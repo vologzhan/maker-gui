@@ -17,7 +17,7 @@ const data: TreeGet = {
   services: [{
     draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'shop', template: 'maker', has_entities: true, has_controllers: false, has_fields: false, fixed: false,
-    entities: [{ draft: false, errors: [], id: 'post', name: 'post', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
+    entities: [{ draft: false, errors: [], id: 'post', saved_name: '', name: 'post', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
     controllers: [],
   }],
 }
@@ -79,18 +79,18 @@ describe('удаление таблицы через одно окно', () => {
 
   it('DTO, колонка, поле: после ошибки записи нет — только Cancel, запись есть — можно повторить', async () => {
     const column: TreeAttribute = {
-      id: 'col', name_db: 'title', default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false,
+      id: 'col', saved_name: '', saved_type: '', name_db: 'title', default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false,
       draft: false, type: 'int', length: 0, unique: false, link: false, pk_row: false, errors: [],
     }
-    const field = (id: string): TreeField => ({ id, name: id, type: 'string', array: false, optional: false, source: '', draft: false, errors: [] })
+    const field = (id: string): TreeField => ({ id, saved_name: '', name: id, type: 'string', array: false, optional: false, source: '', draft: false, errors: [] })
     const own = { draft: false, errors: [] }
     const full: TreeService = {
       ...data.services[0], has_controllers: true,
       entities: [{ ...data.services[0].entities[0], attributes: [column] }],
       controllers: [{
-        ...own, id: 'ctl', name: 'item', path: '/item',
-        dtos: [{ ...own, id: 'dto', name: 'tag', fields: [field('dtoField')] }],
-        endpoints: [{ ...own, id: 'ep', name: 'get', method: 'GET', path: '/', full_path: '/item', request: [field('req')], response: [field('res')] }],
+        ...own, id: 'ctl', saved_name: '', name: 'item', path: '/item',
+        dtos: [{ ...own, id: 'dto', saved_name: '', name: 'tag', fields: [field('dtoField')] }],
+        endpoints: [{ ...own, id: 'ep', saved_name: '', name: 'get', method: 'GET', path: '/', full_path: '/item', request: [field('req')], response: [field('res')] }],
       }],
     }
     const dialog = { title: 't', text: 'x', parts: [] }

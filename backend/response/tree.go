@@ -32,6 +32,7 @@ type TreeService struct {
 type TreeEntity struct {
 	Id          uuid.UUID        `json:"id"`
 	Name        string           `json:"name"`
+	SavedName   string           `json:"saved_name"`
 	Attributes  []TreeAttribute  `json:"attributes"`
 	M2m         bool             `json:"m2m"`
 	LinkColumns []uuid.UUID      `json:"link_columns"`
@@ -45,6 +46,8 @@ type TreeEntity struct {
 type TreeAttribute struct {
 	Id         uuid.UUID        `json:"id"`
 	NameDb     string           `json:"name_db"`
+	SavedName  string           `json:"saved_name"`
+	SavedType  string           `json:"saved_type"`
 	Default    string           `json:"default"`
 	FkTable    string           `json:"fk_table"`
 	FkColumn   string           `json:"fk_column"`
@@ -64,6 +67,7 @@ type TreeAttribute struct {
 type TreeController struct {
 	Id        uuid.UUID        `json:"id"`
 	Name      string           `json:"name"`
+	SavedName string           `json:"saved_name"`
 	Path      string           `json:"path"`
 	Endpoints []TreeEndpoint   `json:"endpoints"`
 	Dtos      []TreeDto        `json:"dtos"`
@@ -73,36 +77,39 @@ type TreeController struct {
 
 // dto
 type TreeEndpoint struct {
-	Id       uuid.UUID        `json:"id"`
-	Name     string           `json:"name"`
-	Method   string           `json:"method"`
-	Path     string           `json:"path"`
-	FullPath string           `json:"full_path"`
-	Draft    bool             `json:"draft"`
-	Request  []TreeField      `json:"request"`
-	Response []TreeField      `json:"response"`
-	Errors   []TreeFieldError `json:"errors"`
+	Id        uuid.UUID        `json:"id"`
+	Name      string           `json:"name"`
+	SavedName string           `json:"saved_name"`
+	Method    string           `json:"method"`
+	Path      string           `json:"path"`
+	FullPath  string           `json:"full_path"`
+	Draft     bool             `json:"draft"`
+	Request   []TreeField      `json:"request"`
+	Response  []TreeField      `json:"response"`
+	Errors    []TreeFieldError `json:"errors"`
 }
 
 // dto
 type TreeDto struct {
-	Id     uuid.UUID        `json:"id"`
-	Name   string           `json:"name"`
-	Fields []TreeField      `json:"fields"`
-	Draft  bool             `json:"draft"`
-	Errors []TreeFieldError `json:"errors"`
+	Id        uuid.UUID        `json:"id"`
+	Name      string           `json:"name"`
+	SavedName string           `json:"saved_name"`
+	Fields    []TreeField      `json:"fields"`
+	Draft     bool             `json:"draft"`
+	Errors    []TreeFieldError `json:"errors"`
 }
 
 // dto
 type TreeField struct {
-	Id       uuid.UUID        `json:"id"`
-	Name     string           `json:"name"`
-	Type     string           `json:"type"`
-	Array    bool             `json:"array"`
-	Optional bool             `json:"optional"`
-	Source   string           `json:"source"`
-	Draft    bool             `json:"draft"`
-	Errors   []TreeFieldError `json:"errors"`
+	Id        uuid.UUID        `json:"id"`
+	Name      string           `json:"name"`
+	SavedName string           `json:"saved_name"`
+	Type      string           `json:"type"`
+	Array     bool             `json:"array"`
+	Optional  bool             `json:"optional"`
+	Source    string           `json:"source"`
+	Draft     bool             `json:"draft"`
+	Errors    []TreeFieldError `json:"errors"`
 }
 
 // dto

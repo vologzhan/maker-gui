@@ -106,7 +106,7 @@ func TestTreeMaker(t *testing.T) {
 	req := list(create["request"])
 	require.NotEmpty(t, req)
 	assert.Equal(t, map[string]any{
-		"id": req[0]["id"], "name": "controller_id", "type": "uuid", "array": false, "optional": false,
+		"id": req[0]["id"], "name": "controller_id", "saved_name": "controller_id", "type": "uuid", "array": false, "optional": false,
 		"source": "path", "draft": false, "errors": []any{},
 	}, req[0])
 

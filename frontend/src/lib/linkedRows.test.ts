@@ -97,8 +97,8 @@ describe('summary: итог для скринридера', () => {
       row({ id: 'e', text: 'e', causes: ['a'] }),
     ]
     const choices = { a: 'delete', b: 'unlink', c: 'unlink', d: 'unlink', e: 'delete' }
-    expect(summary(shownRows(links, choices), choices)).toBe('3 unlink, 2 delete')
-    expect(summary(shownRows(links, { a: 'unlink' }), { a: 'unlink' })).toBe('1 unlink')
+    expect(summary(shownRows(links, choices), choices)).toBe('3 keep, 2 delete')
+    expect(summary(shownRows(links, { a: 'unlink' }), { a: 'unlink' })).toBe('1 keep')
   })
 })
 

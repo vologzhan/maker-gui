@@ -34,6 +34,12 @@ function currentHash(): string {
   return typeof location === 'undefined' ? '' : location.hash
 }
 
+function replaceHash(path: string[]): void {
+  if (typeof location === 'undefined' || typeof history === 'undefined') return
+  const hash = hashFromPath(path)
+  if (location.hash !== hash) history.replaceState(history.state, '', hash || location.pathname + location.search)
+}
+
 export class TreeStore {
   roots = $state.raw<TreeNode[]>([])
   templates = $state.raw<string[]>([])
@@ -59,6 +65,7 @@ export class TreeStore {
     this.selected = found && found.key !== prev.key ? this.enter(found) : found
     if (!this.selected) return
     this.lastPath = this.selected.path
+    replaceHash(this.lastPath)
     if (first) this.reveal(this.selected)
   }
 

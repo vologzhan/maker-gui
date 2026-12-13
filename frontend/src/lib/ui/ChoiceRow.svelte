@@ -1,9 +1,10 @@
 <script lang="ts">
   import { TEXT, actionTitle } from '../dictionary'
+  import type { LinkCell } from './ChoiceList.svelte'
 
   let {
     id,
-    label,
+    cells,
     marks = [],
     kind,
     depth = 0,
@@ -14,7 +15,7 @@
     onpick,
   }: {
     id: string
-    label: string
+    cells: LinkCell[]
     marks?: string[]
     kind: string
     depth?: number
@@ -24,20 +25,23 @@
     value: string
     onpick: (action: string) => void
   } = $props()
+
+  const label = $derived(cells.map((c) => (c.caption ? TEXT.captioned(c.caption, c.value) : c.value)).join(', '))
 </script>
 
 <div class="row" role="radiogroup" aria-label={parent === null ? label : TEXT.linkedTo(label, parent)} style:--depth={depth}>
-  <div class="text">
-    <div class="name">
-      <span class="label" title={label}>{label}</span>
-      {#each marks as mark (mark)}
-        <span class="mark">{mark}</span>
-      {/each}
+  {#each cells as cell, i (i)}
+    {@const last = i === cells.length - 1}
+    {@const marked = kind === 'table' ? i === 0 : last}
+    <div class="text" class:first={i === 0} class:whole={cells.length === 1 && kind !== 'column'} class:second={cells.length === 1 && kind === 'column'}>
+      <div class="name">
+        <span class="value" class:kept={last && value === 'keep'} title={cell.value}>{#if cell.caption}<span class="caption">{cell.caption}:</span>{' '}{/if}{cell.value}</span>
+        {#each marked ? marks : [] as mark (mark)}
+          <span class="mark">{mark}</span>
+        {/each}
+      </div>
     </div>
-    {#if kind === 'table' && value === 'delete'}
-      <span class="hint">{TEXT.deleteWholeTable}</span>
-    {/if}
-  </div>
+  {/each}
   {#each columns as action (action)}
     <label class="cell">
       <input
@@ -56,33 +60,43 @@
 <style>
   .row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(var(--cols), 88px);
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: center;
-    column-gap: 8px;
     min-height: var(--control-height);
-    padding-left: calc(var(--depth) * 16px);
   }
   .text {
     min-width: 0;
+  }
+  .first {
+    padding-left: calc(var(--depth) * 16px);
+  }
+  .whole {
+    grid-column: 1 / 3;
+  }
+  .second {
+    grid-column: 2;
   }
   .name {
     display: flex;
     align-items: baseline;
     gap: 6px;
   }
-  .label {
+  .value {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .mark {
-    flex: none;
-    font-size: var(--font-small);
+  .kept {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+  .caption {
     color: var(--muted);
   }
-  .hint {
-    display: block;
+  .mark {
+    flex: none;
     font-size: var(--font-small);
     color: var(--muted);
   }

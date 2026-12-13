@@ -4,17 +4,17 @@ import { nodeIssue, worst } from './issues'
 import { buildTree, flatten, type TreeNode } from './tree'
 
 const attr = (over: Partial<TreeAttribute> = {}): TreeAttribute => ({
-  id: 'a', name_db: 'title', default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false,
+  id: 'a', saved_name: '', saved_type: '', name_db: 'title', default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false,
   draft: false, errors: [], type: 'string', length: 0, unique: false, link: false, pk_row: false, ...over,
 })
 const relation = (over: Partial<TreeRelation> = {}): TreeRelation => ({
   id: 'r', name: 'Tags', kind: 'has-many', table: 'tag', join_from: 'id', join_to: 'x', placeholder: '', warn: '', errors: [], ...over,
 })
-const entity = (over: Partial<TreeEntity> = {}): TreeEntity => ({ draft: false, errors: [], id: 'e', name: 'product', attributes: [attr()], m2m: false, link_columns: [], link_tables: [], relations: [], ...over })
+const entity = (over: Partial<TreeEntity> = {}): TreeEntity => ({ draft: false, errors: [], id: 'e', saved_name: '', name: 'product', attributes: [attr()], m2m: false, link_columns: [], link_tables: [], relations: [], ...over })
 const endpoint = (over: Partial<TreeEndpoint> = {}): TreeEndpoint => ({
-  id: 'ep', name: 'list', method: 'get', path: '', full_path: '', draft: false, errors: [], request: [], response: [], ...over,
+  id: 'ep', saved_name: '', name: 'list', method: 'get', path: '', full_path: '', draft: false, errors: [], request: [], response: [], ...over,
 })
-const controller = (over: Partial<TreeController> = {}): TreeController => ({ draft: false, errors: [], id: 'c', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint()], ...over })
+const controller = (over: Partial<TreeController> = {}): TreeController => ({ draft: false, errors: [], id: 'c', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint()], ...over })
 
 function tree(entities: TreeEntity[], controllers: TreeController[], over: Partial<TreeService> = {}): TreeNode[] {
   const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 's', name: 'shop', template: 'go',
@@ -48,7 +48,7 @@ describe('nodeIssue: ошибки и предупреждения формы в 
     const taken = [{ name: 'name', message: "table 'product' already exists" }]
     expect(nodeIssue(byKind(tree([entity({ errors: taken })], []), 'entity')[0])).toBe('error')
     expect(nodeIssue(byKind(tree([], [controller({ errors: taken })]), 'controller')[0])).toBe('error')
-    expect(nodeIssue(byKind(tree([], [controller({ dtos: [{ id: 'd', name: 'tag', fields: [], draft: true, errors: taken }] })]), 'controller')[0])).toBe('error')
+    expect(nodeIssue(byKind(tree([], [controller({ dtos: [{ id: 'd', saved_name: '', name: 'tag', fields: [], draft: true, errors: taken }] })]), 'controller')[0])).toBe('error')
     expect(nodeIssue(byKind(tree([], [], { errors: taken }), 'service')[0])).toBe('error')
     expect(nodeIssue(byKind(tree([entity({ relations: [relation({ errors: [{ name: 'name', message: 'required' }] })] })], []), 'entity')[0])).toBe('error')
   })

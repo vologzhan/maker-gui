@@ -11,17 +11,17 @@ import {
 } from './tree'
 
 function field(id: string, name: string, draft = false): TreeField {
-  return { id, name, type: 'string', array: false, optional: false, source: 'json', draft, errors: draft ? [{ name: 'type', message: 'required' }] : [] }
+  return { id, saved_name: '', name, type: 'string', array: false, optional: false, source: 'json', draft, errors: draft ? [{ name: 'type', message: 'required' }] : [] }
 }
 
 function attribute(id: string, name: string): TreeAttribute {
-  return { id, name_db: name, type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+  return { id, saved_name: '', saved_type: '', name_db: name, type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
     nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
   }
 }
 
 function endpoint(id: string, name: string, request: TreeField[] = [], response: TreeField[] = []): TreeEndpoint {
-  return { id, name, method: 'Post', path: '/x', full_path: '/api/x/x', draft: false, errors: [], request, response }
+  return { id, saved_name: '', name, method: 'Post', path: '/x', full_path: '/api/x/x', draft: false, errors: [], request, response }
 }
 
 const goService: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
@@ -32,7 +32,7 @@ const goService: TreeService = { draft: false, errors: [], has_migrations: true,
   has_controllers: true,
   has_fields: false,
   fixed: false,
-  entities: [{ draft: false, errors: [], id: 'ent', name: 'product', attributes: [attribute('col', 'title')], m2m: false, link_columns: [], link_tables: [], relations: [] }],
+  entities: [{ draft: false, errors: [], id: 'ent', saved_name: '', name: 'product', attributes: [attribute('col', 'title')], m2m: false, link_columns: [], link_tables: [], relations: [] }],
   controllers: [],
 }
 
@@ -48,12 +48,12 @@ const makerService: TreeService = { draft: false, errors: [], has_migrations: fa
   controllers: [
     { draft: false, errors: [], 
       id: 'ctl',
-      name: 'field',
+      saved_name: '', name: 'field',
       path: '/api/field',
       endpoints: [
         endpoint('ep', 'create', [field('f1', 'name'), field('f2', 'kind', true)], [field('r1', 'id')]),
       ],
-      dtos: [{ draft: false, errors: [], id: 'dto', name: 'FieldItem', fields: [field('d1', 'value')] }],
+      dtos: [{ draft: false, errors: [], id: 'dto', saved_name: '', name: 'FieldItem', fields: [field('d1', 'value')] }],
     },
   ],
 }
@@ -219,7 +219,7 @@ describe('сегмент адреса — текущее имя, у пустог
     services: [{ draft: false, errors: [], id: 'svc', name: 'shop', template: 'go', has_migrations: false, has_docker: false, saved_name: '', migration: null,
       has_entities: true, has_controllers: false, has_fields: false, fixed: false, entities, controllers: [] }],
   })
-  const table = (id: string, name: string) => ({ draft: name === '', errors: [], id, name, attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] })
+  const table = (id: string, name: string) => ({ draft: name === '', errors: [], id, saved_name: '', name, attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] })
 
   it('два узла с одним именем: первый — имя, второй — id', () => {
     const tables = flatten(buildTree(svc([table('a', 'tag'), table('b', 'tag')]))).filter((n) => n.kind === 'entity')

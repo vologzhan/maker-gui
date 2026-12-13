@@ -7,6 +7,7 @@
   import { removePlain, saveForm, saveOrReport, writeAttribute } from '../actions'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
   import { FIELD, TEXT, removeLabel, noneLabel } from '../dictionary'
+  import type { Named } from '../savedName'
   import { columnRemoveDialog } from '../removeDialog'
   import { treeStore } from '../state.svelte'
   import Field from './Field.svelte'
@@ -25,20 +26,20 @@
     tables = [],
     section = null,
     entityId = '',
-    tableName = '',
-  }: { attributes: TreeAttribute[]; tables?: string[]; section?: TreeNode | null; entityId?: string; tableName?: string } = $props()
+    table = { name: '', saved_name: '' },
+  }: { attributes: TreeAttribute[]; tables?: string[]; section?: TreeNode | null; entityId?: string; table?: Named } = $props()
 
   const rows = $derived(columnRows(attributes))
 
   function save(a: TreeAttribute, change: AttributeChange) {
-    return saveForm(() => writeAttribute(tableName, a, change))
+    return saveForm(() => writeAttribute(table, a, change))
   }
 
-  function saveFkTable(a: TreeAttribute, table: string) {
-    if (table === '' || !fkNameFollows(a.name_db, a.fk_table, a.fk_column)) return save(a, { fk_table: table })
+  function saveFkTable(a: TreeAttribute, fkTable: string) {
+    if (fkTable === '' || !fkNameFollows(a.name_db, a.fk_table, a.fk_column)) return save(a, { fk_table: fkTable })
     return saveOrReport(async () => {
-      const { name } = await attribute.name({ entity_id: entityId, id: a.id, fk_table: table })
-      await writeAttribute(tableName, a, { fk_table: table, name_db: name })
+      const { name } = await attribute.name({ entity_id: entityId, id: a.id, fk_table: fkTable })
+      await writeAttribute(table, a, { fk_table: fkTable, name_db: name })
     })
   }
 
@@ -98,13 +99,13 @@
               label={TEXT.defaultAuto}
               title={suggested === '' ? TEXT.noDefault : TEXT.defaultValue(suggested)}
               disabled={row.isPk || suggested === '' || suggested === a.default}
-              onclick={() => saveOrReport(() => writeAttribute(tableName, a, { default: suggested }))}
+              onclick={() => saveOrReport(() => writeAttribute(table, a, { default: suggested }))}
             /></ControlSlot>
           </ControlRow>
         </td>
         <td class="actions">
           {#if canRemove(row)}
-            <RemoveConfirm label={removeLabel('column')} onclick={() => void removePlain(a.id, columnRemoveDialog(a.name_db), () => attribute.delete({ id: a.id }))} />
+            <RemoveConfirm label={removeLabel('column')} onclick={() => void removePlain(a.id, columnRemoveDialog(a), () => attribute.delete({ id: a.id }))} />
           {/if}
         </td>
       </tr>

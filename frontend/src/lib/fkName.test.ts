@@ -25,7 +25,7 @@ describe('списки целей с черновиками (№15)', () => {
   })
 
   it('типы DTO контроллера включают черновики', () => {
-    const controller = { dtos: [{ id: 'd1', name: 'tag', draft: false, errors: [], fields: [] }, { id: 'd2', name: '', draft: true, errors: [], fields: [] }] } as unknown as TreeController
+    const controller = { dtos: [{ id: 'd1', saved_name: '', name: 'tag', draft: false, errors: [], fields: [] }, { id: 'd2', saved_name: '', name: '', draft: true, errors: [], fields: [] }] } as unknown as TreeController
     expect(dtoNamesOfController(controller)).toEqual(['tag', 'd2'])
   })
 

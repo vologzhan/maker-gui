@@ -11,9 +11,16 @@ import (
 
 // FkName — имя новой FK-колонки на таблицу table с PK pk: <таблица>_<pk>, занятое — следующий
 // свободный номер (FreeName). Имена сравниваются в Go-написании: в taken и имена колонок, и имена
-// связей bun (TakenColumnNames).
+// связей bun (TakenColumnNames). Длиннее maxDbName — имя таблицы в нём обрезается.
 func FkName(table, pk string, taken []Named) string {
-	return FreeName(table+"_"+pk, taken, goName)
+	for {
+		name := FreeName(table+"_"+pk, taken, goName)
+		over := len(name) - maxDbName
+		if over <= 0 || over >= len(table) {
+			return name
+		}
+		table = strings.TrimRight(table[:len(table)-over], "_")
+	}
 }
 
 // TakenColumnNames — имена, занятые для новой колонки таблицы: её колонки и ручные имена связей

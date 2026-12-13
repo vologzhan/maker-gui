@@ -52,6 +52,10 @@ export function focusOrigin(): HTMLElement | null {
   return active instanceof HTMLElement && active !== document.body ? active : origin
 }
 
+export function windowLostFocus(blurred: HTMLElement): boolean {
+  return document.activeElement === blurred
+}
+
 const RESTORE_FRAMES = 60
 
 export function focusWhenEnabled(el: HTMLElement | null, frames = RESTORE_FRAMES) {

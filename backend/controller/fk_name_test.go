@@ -41,7 +41,7 @@ func TestLinkColumnNameFollowsTargetPk(t *testing.T) {
 		a.ok("POST", "/api/entity/service/"+sid, map[string]any{"id": uuid.New().String(), "name": name})
 	}
 	pkId := attributeNamed(a, "post", "id")["id"].(string)
-	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
+	pkKeep(a, pkId, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
 	a.ok("POST", "/api/entity/service/"+sid, map[string]any{"id": uuid.New().String(), "name": "post_tag", "link_tables": []string{"post", "tag"}})
 	a.ok("POST", "/api/entity/service/"+sid, map[string]any{"id": uuid.New().String(), "name": "post_post", "link_tables": []string{"post", "post"}})
 

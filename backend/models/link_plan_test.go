@@ -100,9 +100,9 @@ func blogGraph() LinkGraph {
 func TestDeleteTableLinks(t *testing.T) {
 	list := DeleteTableLinks(blogGraph(), gid("post"))
 
-	assert.Equal(t, []string{"comment.post_id: unlink", "log.post_tag_id: unlink", "post_tag: delete"}, rowsOf(list))
-	assert.Equal(t, []string{"comment.post_id", "log.post_tag_id", "post_tag"}, visibleOf(list, nil))
-	assert.Equal(t, []string{"comment.post_id", "post_tag"}, visibleOf(list, map[string]LinkAction{"post_tag": ActionUnlink}))
+	assert.Equal(t, []string{"comment.post_id: unlink", "log.post_tag_id: unlink", "post_tag: unlink"}, rowsOf(list))
+	assert.Equal(t, []string{"comment.post_id", "log.post_tag_id", "post_tag"}, visibleOf(list, map[string]LinkAction{"post_tag": ActionDelete}))
+	assert.Equal(t, []string{"comment.post_id", "post_tag"}, visibleOf(list, nil))
 	tag := list.Links[2]
 	assert.Equal(t, KindTable, tag.Kind)
 	assert.True(t, tag.M2m)
@@ -119,10 +119,10 @@ func TestDeleteTableLinksOwner(t *testing.T) {
 	b.table("tag", false)
 	list := DeleteTableLinks(b.g, gid("post"))
 
-	assert.Equal(t, []string{"post_tag: delete", "post_tag.source_post_id: unlink"}, rowsOf(list))
+	assert.Equal(t, []string{"post_tag: unlink", "post_tag.source_post_id: unlink"}, rowsOf(list))
 	assert.Equal(t, gid("post_tag"), list.Links[1].Owner)
-	assert.Equal(t, []string{"post_tag"}, visibleOf(list, nil))
-	assert.Equal(t, []string{"post_tag", "post_tag.source_post_id"}, visibleOf(list, map[string]LinkAction{"post_tag": ActionUnlink}))
+	assert.Equal(t, []string{"post_tag"}, visibleOf(list, map[string]LinkAction{"post_tag": ActionDelete}))
+	assert.Equal(t, []string{"post_tag", "post_tag.source_post_id"}, visibleOf(list, nil))
 }
 
 // Связки, ссылающиеся друг на друга, раскрываются по разу; строка видна, пока сработала хоть одна причина.
@@ -132,7 +132,7 @@ func TestDeleteTableLinksNested(t *testing.T) {
 	b.table("b_link", true, linkRef("post_id", "post"), linkRef("a_link_id", "a_link"))
 	b.table("post", false)
 	list := DeleteTableLinks(b.g, gid("post"))
-	assert.Equal(t, []string{"a_link: delete", "b_link: delete"}, rowsOf(list))
+	assert.Equal(t, []string{"a_link: unlink", "b_link: unlink"}, rowsOf(list))
 	assert.ElementsMatch(t, []uuid.UUID{gid("post"), gid("b_link")}, list.Links[0].Causes)
 
 	b = &graphOf{}
@@ -143,9 +143,9 @@ func TestDeleteTableLinksNested(t *testing.T) {
 	b.table("post_tag", true, linkRef("post_id", "post"), linkRef("tag_id", "tag"))
 	b.table("tag", false)
 	list = DeleteTableLinks(b.g, gid("post"))
-	assert.Equal(t, []string{"note: delete", "post_cat: delete", "post_tag: delete"}, rowsOf(list))
-	assert.Equal(t, []string{"note", "post_cat", "post_tag"}, visibleOf(list, map[string]LinkAction{"post_tag": ActionUnlink}))
-	assert.Equal(t, []string{"post_cat", "post_tag"}, visibleOf(list, map[string]LinkAction{"post_tag": ActionUnlink, "post_cat": ActionUnlink}))
+	assert.Equal(t, []string{"note: unlink", "post_cat: unlink", "post_tag: unlink"}, rowsOf(list))
+	assert.Equal(t, []string{"note", "post_cat", "post_tag"}, visibleOf(list, map[string]LinkAction{"post_cat": ActionDelete}))
+	assert.Equal(t, []string{"post_cat", "post_tag"}, visibleOf(list, nil))
 }
 
 // Связка на одну таблицу дважды — одна строка; Unlink разрывает обе связующие колонки.
@@ -154,7 +154,7 @@ func TestDeleteTableLinksSelfLink(t *testing.T) {
 	b.table("user", false, ref("parent_id", "user"))
 	b.table("user_user", true, linkRef("user_id", "user"), linkRef("user_id_2", "user"))
 	list := DeleteTableLinks(b.g, gid("user"))
-	assert.Equal(t, []string{"user_user: delete"}, rowsOf(list), "ссылка удаляемой таблицы на себя не входит")
+	assert.Equal(t, []string{"user_user: unlink"}, rowsOf(list), "ссылка удаляемой таблицы на себя не входит")
 
 	ops, ok := Resolve(list, choicesOf(list, map[string]LinkAction{"user_user": ActionUnlink}))
 	require.True(t, ok)
@@ -164,7 +164,7 @@ func TestDeleteTableLinksSelfLink(t *testing.T) {
 func TestResolve(t *testing.T) {
 	list := DeleteTableLinks(blogGraph(), gid("post"))
 
-	ops, ok := Resolve(list, choicesOf(list, nil))
+	ops, ok := Resolve(list, choicesOf(list, map[string]LinkAction{"post_tag": ActionDelete}))
 	require.True(t, ok)
 	assert.Equal(t, []LinkOp{{OpUnlinkColumn, gid("comment.post_id"), ""}, {OpUnlinkColumn, gid("log.post_tag_id"), ""}, {OpDeleteTable, gid("post_tag"), ""}}, ops)
 
@@ -172,7 +172,7 @@ func TestResolve(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, []LinkOp{{OpDeleteColumn, gid("comment.post_id"), ""}, {OpUnlinkColumn, gid("post_tag.post_id"), ""}, {OpUnlinkTable, gid("post_tag"), ""}}, ops)
 
-	all := choicesOf(list, nil)
+	all := choicesOf(list, map[string]LinkAction{"post_tag": ActionDelete})
 	_, ok = Resolve(list, all[:2])
 	assert.False(t, ok, "неполный выбор")
 	_, ok = Resolve(list, choicesOf(list, map[string]LinkAction{"post_tag": ActionUnlink, "log.post_tag_id": ActionUnlink}))

@@ -6,9 +6,9 @@ import { buildTree, flatten, type TreeNode } from './tree'
 const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
   id: 'svc', name: 'maker-gui', template: 'maker', has_entities: true, has_controllers: true,
   has_fields: true, fixed: false,
-  entities: [{ draft: false, errors: [], id: 'ent', name: 'user', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
-  controllers: [{ draft: false, errors: [], id: 'ctl', name: 'item', path: '/api/item', dtos: [],
-    endpoints: [{ id: 'ep', name: 'list', method: 'GET', path: '', full_path: '/api/item', draft: false, errors: [], request: [], response: [] }],
+  entities: [{ draft: false, errors: [], id: 'ent', saved_name: '', name: 'user', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
+  controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', dtos: [],
+    endpoints: [{ id: 'ep', saved_name: '', name: 'list', method: 'GET', path: '', full_path: '/api/item', draft: false, errors: [], request: [], response: [] }],
   }],
 }
 const data: TreeGet = { templates: [], field_types: [], column_types: [], services: [svc] }
@@ -26,22 +26,22 @@ function nodeIn(service: TreeService, kind: TreeNode['kind']): TreeNode {
 }
 
 const endpoint = (name: string, request: TreeField[] = [], response: TreeField[] = []): TreeEndpoint =>
-  ({ id: name, name, method: 'GET', path: '', full_path: '', draft: false, errors: [], request, response })
+  ({ id: name, saved_name: '', name, method: 'GET', path: '', full_path: '', draft: false, errors: [], request, response })
 
 const controller = (name: string, endpoints: TreeEndpoint[], dtos: TreeDto[] = []): TreeController =>
-  ({ id: name, name, path: '', dtos, endpoints, draft: false, errors: [] })
+  ({ id: name, saved_name: '', name, path: '', dtos, endpoints, draft: false, errors: [] })
 
 const table = (name: string, attributes: TreeAttribute[] = []): TreeEntity =>
-  ({ id: name, name, attributes, m2m: false, link_columns: [], link_tables: [], relations: [], draft: false, errors: [] })
+  ({ id: name, saved_name: '', name, attributes, m2m: false, link_columns: [], link_tables: [], relations: [], draft: false, errors: [] })
 
 const attr = (name: string, extra: Partial<TreeAttribute> = {}): TreeAttribute => ({
-  id: name, name_db: name, default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false,
+  id: name, saved_name: '', saved_type: '', name_db: name, default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false,
   draft: false, type: 'int', length: 0, unique: false, link: false, pk_row: false, errors: [], ...extra,
 })
 
-const field = (name: string): TreeField => ({ id: name, name, type: 'string', array: false, optional: false, source: '', draft: false, errors: [] })
+const field = (name: string): TreeField => ({ id: name, saved_name: '', name, type: 'string', array: false, optional: false, source: '', draft: false, errors: [] })
 
-const dto = (name: string, fields: TreeField[] = []): TreeDto => ({ id: name, name, fields, draft: false, errors: [] })
+const dto = (name: string, fields: TreeField[] = []): TreeDto => ({ id: name, saved_name: '', name, fields, draft: false, errors: [] })
 
 const empty: TreeService = { ...svc, entities: [], controllers: [] }
 
@@ -50,7 +50,7 @@ describe('removeDialog', () => {
     const dlg = removeDialog(nodeOf('service'))
     expect(dlg.requireName).toBe('maker-gui')
     expect(dlg.title).toContain('Delete service')
-    expect(dlg.text).toBe('This will also delete: 1 controller, 1 endpoint, 1 table.')
+    expect(dlg.text).toBe('This will also delete:')
   })
 
   it('сервис с незаписанным именем: подтверждение по имени на диске', () => {
@@ -70,7 +70,7 @@ describe('removeDialog', () => {
   it('контроллер: состав — endpoint (FAQ 12, 14)', () => {
     const dlg = removeDialog(nodeOf('controller'))
     expect(dlg.title).toContain('Delete controller')
-    expect(dlg.text).toBe('This will also delete: 1 endpoint.')
+    expect(dlg.text).toBe('This will also delete:')
     expect(dlg.requireName).toBeNull()
   })
 
@@ -81,18 +81,45 @@ describe('removeDialog', () => {
   })
 
   it('колонка, поле и тип DTO: заголовок с именем (FAQ 7)', () => {
-    expect(columnRemoveDialog('title').title).toBe('Delete column "title"?')
-    expect(fieldRemoveDialog('query').title).toBe('Delete field "query"?')
-    expect(dtoRemoveDialog('tag', ['a', 'b'])).toMatchObject({ title: 'Delete dto type "tag"?', requireName: null })
-    expect(columnRemoveDialog('title').text).toBe('The column will be deleted.')
-    expect(fieldRemoveDialog('query').text).toBe('The field will be deleted.')
+    expect(columnRemoveDialog(attr('title')).title).toBe('Delete column "title"?')
+    expect(fieldRemoveDialog(field('query')).title).toBe('Delete field "query"?')
+    expect(dtoRemoveDialog(dto('tag', [field('a'), field('b')]))).toMatchObject({ title: 'Delete dto type "tag"?', requireName: null })
+    expect(columnRemoveDialog(attr('title')).text).toBe('The column will be deleted.')
+    expect(fieldRemoveDialog(field('query')).text).toBe('The field will be deleted.')
   })
 
-  it('тип DTO: фраза со своим числом полей, без полей — только заголовок фразы', () => {
-    expect(dtoRemoveDialog('tag', ['a', 'b']).text).toBe('The dto type and its 2 fields will be deleted.')
-    expect(dtoRemoveDialog('tag', ['a']).text).toBe('The dto type and its 1 field will be deleted.')
-    expect(dtoRemoveDialog('tag', []).text).toBe('The dto type will be deleted.')
-    expect(dtoRemoveDialog('tag', []).parts).toEqual([])
+  it('тип DTO: состав — поля, без полей — фраза только о самом типе', () => {
+    expect(dtoRemoveDialog(dto('tag', [field('a'), field('b')])).text).toBe('This will also delete:')
+    expect(dtoRemoveDialog(dto('tag', [field('a'), field('b')])).parts).toEqual([{ kind: 'field', names: ['a', 'b'] }])
+    expect(dtoRemoveDialog(dto('tag')).text).toBe('The dto type will be deleted.')
+    expect(dtoRemoveDialog(dto('tag')).parts).toEqual([])
+  })
+})
+
+describe('имя стёрто или изменено в черновике — в окне имя на диске', () => {
+  const erased = { name: '', saved_name: 'old' }
+
+  it('колонка, поле и тип DTO', () => {
+    expect(columnRemoveDialog(attr('', { saved_name: 'title' })).title).toBe('Delete column "title"?')
+    expect(fieldRemoveDialog({ ...field(''), saved_name: 'query' }).title).toBe('Delete field "query"?')
+    expect(dtoRemoveDialog({ ...dto(''), ...erased }).title).toBe('Delete dto type "old"?')
+  })
+
+  it('таблица, контроллер, endpoint и состав удаляемого', () => {
+    const ctl = { ...controller('', [{ ...endpoint(''), saved_name: 'list' }]), ...erased }
+    const shop = { ...svc, entities: [{ ...table('', [attr('', { saved_name: 'title' })]), ...erased }], controllers: [ctl] }
+    expect(removeDialog(nodeIn(shop, 'entity')).title).toBe('Delete table "old"?')
+    expect(removeDialog(nodeIn(shop, 'service')).parts).toEqual([
+      { kind: 'controller', names: ['old'] },
+      { kind: 'endpoint', names: ['list'] },
+      { kind: 'entity', names: ['old'] },
+    ])
+    expect(removeDialog(nodeIn(shop, 'controller')).title).toBe('Delete controller "old"?')
+    expect(removeDialog(nodeIn(shop, 'endpoint')).title).toBe('Delete endpoint "list"?')
+  })
+
+  it('незаписанное без имени — заголовок без пустых кавычек', () => {
+    expect(columnRemoveDialog(attr('')).title).toBe('Delete column?')
   })
 })
 
@@ -104,7 +131,7 @@ describe('removedParts: состав удаляемого по узлу', () => 
       entities: [table('user'), table('post'), table('tag')],
     }
     const dlg = removeDialog(nodeIn(big, 'service'))
-    expect(dlg.text).toBe('This will also delete: 2 controllers, 5 endpoints, 3 tables.')
+    expect(dlg.text).toBe('This will also delete:')
     expect(removedParts(nodeIn(big, 'service')).map((p) => [p.kind, p.names.length])).toEqual([
       ['controller', 2],
       ['endpoint', 5],
@@ -120,21 +147,16 @@ describe('removedParts: состав удаляемого по узлу', () => 
 
   it('контроллер: endpoint и DTO', () => {
     const node = nodeIn({ ...svc, controllers: [controller('item', [endpoint('list')], [dto('tag')])] }, 'controller')
-    expect(removeDialog(node).text).toBe('This will also delete: 1 endpoint, 1 dto type.')
+    expect(removeDialog(node).parts).toEqual([{ kind: 'endpoint', names: ['list'] }, { kind: 'dto', names: ['tag'] }])
   })
 
   it('endpoint: поля запроса и ответа', () => {
     const node = nodeIn({ ...svc, controllers: [controller('item', [endpoint('list', [field('q')], [field('a'), field('b')])])] }, 'endpoint')
-    expect(removeDialog(node).text).toBe('This will also delete: 3 fields.')
+    expect(removeDialog(node).parts).toEqual([{ kind: 'field', names: ['q', 'a', 'b'] }])
   })
 
-  it('таблица: колонки', () => {
-    const m2m = table('post_tag', [attr('id', { pk_row: true, primary_key: true }), attr('post_id'), attr('tag_id')])
-    expect(removeDialog(nodeIn({ ...svc, entities: [m2m] }, 'entity')).text).toBe('The table and its 3 columns will be deleted.')
-    expect(removedParts(nodeIn({ ...svc, entities: [m2m] }, 'entity'))).toEqual([{ kind: 'column', names: ['id', 'post_id', 'tag_id'] }])
-  })
-
-  it('таблица без колонок: только фраза о самой таблице', () => {
-    expect(removeDialog(nodeIn({ ...svc, entities: [table('user')] }, 'entity')).text).toBe('The table will be deleted.')
+  it('таблица: ни фразы, ни состава — только заголовок', () => {
+    const dlg = removeDialog(nodeIn({ ...svc, entities: [table('user', [attr('id'), attr('title')])] }, 'entity'))
+    expect(dlg).toMatchObject({ title: 'Delete table "user"?', text: '', parts: [] })
   })
 })

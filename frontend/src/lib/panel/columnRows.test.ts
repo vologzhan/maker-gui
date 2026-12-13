@@ -3,7 +3,7 @@ import type { TreeAttribute } from '../../api/response/tree'
 import { canRemove, hasColumn, timestampColumnBody, timestampColumns, columnRows, createColumnBody, fkTableOptions, rowTypeLabel, rowTypeOptions, typeLabel, typeLocked } from './columnRows'
 
 function column(name: string, type: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
-  return { id: name, name_db: name, type, length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+  return { id: name, saved_name: '', saved_type: '', name_db: name, type, length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
     nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
     ...extra,
   }

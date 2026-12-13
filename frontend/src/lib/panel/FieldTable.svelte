@@ -67,7 +67,7 @@
         {/if}
         <td class="actions">
           {#if row.removable}
-            <RemoveConfirm label={removeLabel('field')} onclick={() => void removePlain(f.id, fieldRemoveDialog(f.name), () => field.delete({ id: f.id }))} />
+            <RemoveConfirm label={removeLabel('field')} onclick={() => void removePlain(f.id, fieldRemoveDialog(f), () => field.delete({ id: f.id }))} />
           {/if}
         </td>
       </tr>

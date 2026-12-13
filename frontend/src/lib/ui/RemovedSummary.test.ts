@@ -9,12 +9,15 @@ describe('RemovedSummary', () => {
     expect(html).not.toContain('aria-expanded')
   })
 
-  it('с составом — имена свёрнуты, кнопка Show names с aria-expanded=false', () => {
+  it('с составом — каждый вид своей строкой со своей кнопкой Show, имена свёрнуты', () => {
     const html = render(RemovedSummary, {
-      props: { phrase: 'This will also delete: 1 endpoint.', parts: [{ kind: 'endpoint', names: ['list'] }] },
+      props: { phrase: 'This will also delete:', parts: [{ kind: 'controller', names: ['item', 'tag'] }, { kind: 'endpoint', names: ['list'] }] },
     }).body
-    expect(html).toContain('Show names')
-    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain('2 controllers')
+    expect(html).toContain('1 endpoint')
+    expect(html).toContain('aria-label="Show controllers"')
+    expect(html).toContain('aria-label="Show endpoints"')
+    expect(html.match(/aria-expanded="false"/g)).toHaveLength(2)
     expect(html).not.toContain('>list<')
   })
 })

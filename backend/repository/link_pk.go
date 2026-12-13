@@ -9,10 +9,10 @@ import (
 // confirmType — ошибка черновика смены типа PK, который записался бы сам, но у правки есть список (Р1).
 const confirmType = "Linked columns need confirmation: switch the type back, then choose it again."
 
-// PkLinks — список правки PK и итоговые имя и тип PK.
+// PkLinks — список правки PK, его имя в ней и итоговый тип.
 type PkLinks struct {
 	List   models.LinkList
-	PkName string
+	Name   models.PkRename
 	PkType string
 }
 
@@ -24,9 +24,11 @@ func (r *Repository) UpdateAttribute(id uuid.UUID, v models.AttributeValues, req
 	if err != nil {
 		return nil, nil, err
 	}
+	asked := v.NameDb
 	v = r.attributeValues(parentId, id, v)
-	put := func() (models.FieldErrors, error) { return r.PutAttribute(parentId, id, v, PutUpdate) }
-	g, links, err := r.pkEditLinks(parentId, id, v)
+	// v уже с ролями и итоговым именем: PutAttribute снова вывел бы имя PK из типа
+	put := func() (models.FieldErrors, error) { return put(r, r.attributeKind(), parentId, id, v, PutUpdate) }
+	g, links, err := r.pkEditLinks(parentId, id, asked, v)
 	if err != nil || links.List.Version() == "" {
 		if err != nil {
 			return nil, nil, err
@@ -40,6 +42,7 @@ func (r *Repository) UpdateAttribute(id uuid.UUID, v models.AttributeValues, req
 	}
 	if _, written := r.attributes[id]; !written {
 		r.renameDrafts(g, ops)
+		v.NameDb = links.Name.NameBy(ops)
 		errs, err := put()
 		return errs, nil, err
 	}
@@ -47,9 +50,9 @@ func (r *Repository) UpdateAttribute(id uuid.UUID, v models.AttributeValues, req
 	return nil, nil, confirmedPut(r, &r.attrDrafts, confirmedLinks{id, links.List.Version(), req.Choices}, put)
 }
 
-// pkEditLinks — список правки строки PK id таблицы parentId значениями v. Пуст, если это не
-// строка PK (записанная или незаписанной таблицы) или у значений есть ошибки.
-func (r *Repository) pkEditLinks(parentId, id uuid.UUID, v models.AttributeValues) (models.LinkGraph, PkLinks, error) {
+// pkEditLinks — список правки строки PK id таблицы parentId значениями v; asked — имя, заданное в
+// правке. Пуст, если это не строка PK (записанная или незаписанной таблицы) или у значений есть ошибки.
+func (r *Repository) pkEditLinks(parentId, id uuid.UUID, asked string, v models.AttributeValues) (models.LinkGraph, PkLinks, error) {
 	a, written := r.attributes[id]
 	_, tableWritten := r.entities[parentId]
 	if !v.PkRow || tableWritten && !written {
@@ -63,21 +66,21 @@ func (r *Repository) pkEditLinks(parentId, id uuid.UUID, v models.AttributeValue
 	if err != nil {
 		return models.LinkGraph{}, PkLinks{}, err
 	}
-	links := PkLinks{PkName: v.NameDb, PkType: v.Type.Name}
+	links := PkLinks{Name: models.PkRename{Id: id, From: asked, To: v.NameDb, Draft: !written}, PkType: v.Type.Name}
 	// тип меняет эта правка, а не прежняя в той же миграции (UX §3)
 	var warning models.PkWarning
 	if written {
 		prev := a.Values()
-		links.PkName = models.PkNameAfter(prev.NameDb, prev.Type, v.Type, v.NameDb, func(name string) bool {
+		links.Name.To = models.PkNameAfter(prev.NameDb, prev.Type, v.Type, v.NameDb, func(name string) bool {
 			return a.Entity().CheckAttributeNameFree(name, id) == nil
 		})
 		if v.Type.Name != prev.Type.Name {
-			if warning, err = r.pkWarning(a.Entity(), links.PkName, v); err != nil {
+			if warning, err = r.pkWarning(a.Entity(), links.Name.To, v); err != nil {
 				return models.LinkGraph{}, PkLinks{}, err
 			}
 		}
 	}
-	links.List = models.PkEditLinks(g, parentId, links.PkName, warning)
+	links.List = models.PkEditLinks(g, parentId, links.Name, warning)
 
 	return g, links, nil
 }
@@ -103,7 +106,7 @@ func (r *Repository) pkWarning(e *models.Entity, name string, v models.Attribute
 // updateAttribute изменяет записанную колонку attr таблицы e; у строки PK — с автоименами ссылок
 // по выбору из put (Р1) в той же правке таблиц, затем черновики.
 func (r *Repository) updateAttribute(e *models.Entity, attr *models.Attribute, v models.AttributeValues) error {
-	g, links, err := r.pkEditLinks(e.Id(), attr.Id(), v)
+	g, links, err := r.pkEditLinks(e.Id(), attr.Id(), v.NameDb, v)
 	if err != nil {
 		return err
 	}
@@ -113,6 +116,9 @@ func (r *Repository) updateAttribute(e *models.Entity, attr *models.Attribute, v
 			return models.FieldErrors{{Name: "type", Message: confirmType}}
 		}
 		return models.FieldErrors{{Name: "name_db", Message: confirmLinked}}
+	}
+	if links.List.Version() != "" {
+		v.NameDb = links.Name.NameBy(ops)
 	}
 	err = r.ChangeTables(e.Service(), func() error {
 		if err := e.ResolveFk(&v); err != nil {

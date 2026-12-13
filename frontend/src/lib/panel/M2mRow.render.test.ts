@@ -4,14 +4,14 @@ import type { TreeAttribute, TreeEntity } from '../../api/response/tree'
 import M2mRow from './M2mRow.svelte'
 
 function attr(name: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
-  return { id: name, name_db: name, type: 'int', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+  return { id: name, saved_name: '', saved_type: '', name_db: name, type: 'int', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
     nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
     ...extra,
   }
 }
 
 function entity(attributes: TreeAttribute[], m2m: boolean): TreeEntity {
-  return { draft: false, errors: [], id: 'ent', name: 'item', attributes, m2m, link_columns: [], link_tables: [], relations: [] }
+  return { draft: false, errors: [], id: 'ent', saved_name: '', name: 'item', attributes, m2m, link_columns: [], link_tables: [], relations: [] }
 }
 
 const plain = entity([attr('id', { pk_row: true, primary_key: true }), attr('title')], false)

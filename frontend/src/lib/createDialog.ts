@@ -2,6 +2,7 @@ import { addLabel } from './dictionary'
 import { HTTP_METHODS } from './panel/requests'
 import type { TablePart } from './panel/fieldRows'
 import { CONTROLLER_PATH, ENDPOINT_PATH, followed, type FollowRule } from './follow'
+import { savedNodeName } from './savedName'
 import { refName, typeOptions } from './fieldType'
 import { followTableName } from './tableName'
 import type { TreeNode } from './tree'
@@ -46,5 +47,5 @@ export function createTitle(kind: CreateKind): string {
 }
 
 export function linkTableOptions(anchor: TreeNode): string[] {
-  return anchor.children.filter((n) => n.kind === 'entity').map((n) => refName(n.name, n.id))
+  return anchor.children.filter((n) => n.kind === 'entity').map((n) => refName(savedNodeName(n), n.id))
 }

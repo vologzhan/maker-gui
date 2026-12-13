@@ -1,4 +1,5 @@
 import { ENTITY } from './dictionary'
+import { savedName } from './savedName'
 import type {
   TreeController,
   TreeEndpoint,
@@ -60,7 +61,7 @@ export function errorMessage(errors: TreeFieldError[], name: string): string {
 
 function segmentOf(kind: NodeKind, id: string, name: string, parent: TreeNode | null): string {
   if (isVirtual(kind)) return kind
-  const taken = parent?.children.some((c) => !isVirtual(c.kind) && c.name === name) ?? false
+  const taken = parent?.children.some((c) => !isVirtual(c.kind) && c.path.at(-1) === name) ?? false
   return name === '' || taken ? id : name
 }
 
@@ -73,7 +74,7 @@ function makeNode(
   data: NodeData,
   extra: Extra = NO_EXTRA,
 ): TreeNode {
-  const segment = segmentOf(kind, id, name, parent)
+  const segment = segmentOf(kind, id, data ? savedName(data) : name, parent)
   const path = kind === 'services' ? [] : parent ? [...parent.path, segment] : [segment]
   const node: TreeNode = {
     key: `${kind}:${id}`,

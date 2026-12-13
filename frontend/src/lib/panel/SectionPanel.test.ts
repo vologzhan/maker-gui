@@ -6,7 +6,7 @@ import { buildTree, flatten, type TreeNode } from '../tree'
 import SectionPanel from './SectionPanel.svelte'
 
 function entitiesSection(): TreeNode {
-  const ent: TreeEntity = { draft: false, errors: [], id: 'ent', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
+  const ent: TreeEntity = { draft: false, errors: [], id: 'ent', saved_name: '', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
   const svc: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
     id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false,
     has_fields: false, fixed: false, entities: [ent], controllers: [],
@@ -30,11 +30,11 @@ function controllersSection(): TreeNode {
 
 describe('SectionPanel: контроллеры с редактируемыми endpoint', () => {
   it('у контроллера поля name и path, справа значок перехода и корзина; endpoint — строки таблицы с name, method, префиксом и path, затем переход и корзина; под ними «+ Endpoint»', () => {
-    const ep = { id: 'ep', name: 'list', method: 'post', path: '/list', full_path: '/api/item/list', draft: false, errors: [], request: [], response: [] }
+    const ep = { id: 'ep', saved_name: '', name: 'list', method: 'post', path: '/list', full_path: '/api/item/list', draft: false, errors: [], request: [], response: [] }
     const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
       id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
       has_fields: false, fixed: false, entities: [],
-      controllers: [{ draft: false, errors: [], id: 'ctl', name: 'item', path: '/api/item', dtos: [], endpoints: [ep] }],
+      controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [ep] }],
     }
     const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controllers')
     if (!section) throw new Error('нет раздела контроллеров')
@@ -94,13 +94,13 @@ describe('SectionHeader: действия сразу за заголовком, 
 
 describe('SectionPanel: блок на каждый контроллер', () => {
   it('у каждого контроллера свой сворачиваемый блок с таблицей своих endpoint', () => {
-    const ep = (id: string, name: string) => ({ id, name, method: 'get', path: '', full_path: '', draft: false, errors: [], request: [], response: [] })
+    const ep = (id: string, name: string) => ({ id, saved_name: '', name, method: 'get', path: '', full_path: '', draft: false, errors: [], request: [], response: [] })
     const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
       id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
       has_fields: false, fixed: false, entities: [],
       controllers: [
-        { draft: false, errors: [], id: 'c1', name: 'item', path: '/api/item', dtos: [], endpoints: [ep('e1', 'list')] },
-        { draft: false, errors: [], id: 'c2', name: 'user', path: '/api/user', dtos: [], endpoints: [ep('e2', 'get')] },
+        { draft: false, errors: [], id: 'c1', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [ep('e1', 'list')] },
+        { draft: false, errors: [], id: 'c2', saved_name: '', name: 'user', path: '/api/user', dtos: [], endpoints: [ep('e2', 'get')] },
       ],
     }
     const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controllers')
@@ -161,7 +161,7 @@ describe('SectionPanel: список сервисов', () => {
 
   it('шаблон — select: активен у пустого сервиса, заблокирован у фиксированного и непустого', () => {
     const select = (services: TreeService[]) => /<select[^>]*>/.exec(home(services))?.[0] ?? ''
-    const ent: TreeEntity = { draft: true, errors: [], id: 'e', name: '', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
+    const ent: TreeEntity = { draft: true, errors: [], id: 'e', saved_name: '', name: '', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
     expect(select([homeService({ has_entities: true })])).toContain('aria-label="Template"')
     expect(select([homeService({ has_entities: true })])).not.toContain('disabled')
     expect(select([homeService({ fixed: true, template: 'maker' })])).toContain('disabled')

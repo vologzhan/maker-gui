@@ -12,10 +12,10 @@ import { cancelLinked, confirmLinked, linkedChange } from './linkedChange.svelte
 import { TEXT } from './dictionary'
 import { HttpError } from '../api/http'
 
-const table: TreeEntity = { draft: false, errors: [], id: 'post', name: 'post', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
+const table: TreeEntity = { draft: false, errors: [], id: 'post', saved_name: '', name: 'post', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
 
 const column: TreeAttribute = {
-  id: 'pk', name_db: 'id', default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: true,
+  id: 'pk', saved_name: '', saved_type: '', name_db: 'id', default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: true,
   draft: false, type: 'int', length: 0, unique: false, link: false, pk_row: true, errors: [],
 }
 
@@ -85,14 +85,14 @@ describe('правка через одну обёртку', () => {
     await expect(done).rejects.toBeInstanceOf(Cancelled)
   })
 
-  it('смена типа PK — окно с числом пересоздаваемых связей и предупреждением NOT NULL', async () => {
+  it('смена типа PK — окно с предупреждением о потере значений и предупреждением NOT NULL', async () => {
     mocks.attrUpdate
       .mockResolvedValueOnce({ errors: [], linked: { version: 'v1', links: [], pk_name: 'id', pk_type: 'uuid', recreated: 2, not_null: true } })
       .mockResolvedValueOnce({ errors: [], linked: null })
-    const done = writeAttribute('post', column, { type: 'uuid' })
+    const done = writeAttribute(table, column, { type: 'uuid' })
     await vi.waitFor(() => expect(linkedChange.active).not.toBeNull())
     expect(linkedChange.active?.title).toBe(TEXT.changePkTitle('post'))
-    expect(linkedChange.active?.warning).toContain('The key and 2 linked columns will be recreated.')
+    expect(linkedChange.active?.warning).toContain(TEXT.pkRecreated)
     expect(linkedChange.active?.warning).toContain('The migration may fail')
     await confirmLinked()
     await expect(done).resolves.toEqual({ errors: [] })
@@ -103,11 +103,11 @@ describe('правка через одну обёртку', () => {
     mocks.attrUpdate
       .mockResolvedValueOnce({ errors: [], linked })
       .mockResolvedValueOnce({ errors: [], linked: { ...linked, version: 'v2', recreated: 1 } })
-    const done = writeAttribute('post', column, { type: 'uuid' })
+    const done = writeAttribute(table, column, { type: 'uuid' })
     await vi.waitFor(() => expect(linkedChange.active).not.toBeNull())
     expect(linkedChange.active?.warning).toBe('')
     await confirmLinked()
-    expect(linkedChange.active?.warning).toBe('The key and 1 linked column will be recreated. Their current values will be lost.')
+    expect(linkedChange.active?.warning).toBe(TEXT.pkRecreated)
     cancelLinked()
     await expect(done).rejects.toBeInstanceOf(Cancelled)
   })
@@ -121,7 +121,7 @@ describe('правка через одну обёртку', () => {
       mocks.attrUpdate
         .mockResolvedValueOnce({ errors: [], linked: { version: 'v1', links: [link], pk_name: 'id', pk_type: 'uuid', recreated: 0, not_null: false } })
         .mockRejectedValueOnce(new HttpError('conflict', 409))
-      for (const write of [() => renameEntity(table, 'article'), () => writeAttribute('post', column, { type: 'uuid' })]) {
+      for (const write of [() => renameEntity(table, 'article'), () => writeAttribute(table, column, { type: 'uuid' })]) {
         const done = write()
         await vi.waitFor(() => expect(linkedChange.active).not.toBeNull())
         await confirmLinked()

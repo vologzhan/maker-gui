@@ -19,10 +19,10 @@ function service(ctlId: string, epId: string): TreeService {
     controllers: [
       { draft: false, errors: [], 
         id: ctlId,
-        name: 'field',
+        saved_name: '', name: 'field',
         path: '/api/field',
         dtos: [],
-        endpoints: [{ id: epId, name: 'create', method: 'Post', path: '/', full_path: '/api/field', draft: false, errors: [], request: [], response: [] }],
+        endpoints: [{ id: epId, saved_name: '', name: 'create', method: 'Post', path: '/', full_path: '/api/field', draft: false, errors: [], request: [], response: [] }],
       },
     ],
   }
@@ -49,6 +49,40 @@ describe('TreeStore.reload', () => {
 
     expect(store.selected?.id).toBe('e2')
     expect(store.selected?.name).toBe('create')
+  })
+
+  it('сбой записи: id новые, в имени — черновик — страница та же, по имени на диске', async () => {
+    const store = new TreeStore()
+    get.mockResolvedValueOnce(response(service('c1', 'e1')))
+    await store.reload()
+    store.selected = store.roots[0].children[0].children[0].children[0].children[0]
+
+    const next = service('c2', 'e2')
+    Object.assign(next.controllers[0], { name: 'draft_parent', saved_name: 'field' })
+    Object.assign(next.controllers[0].endpoints[0], { name: 'draft_name', saved_name: 'create' })
+    get.mockResolvedValueOnce(response(next))
+    await store.reload()
+
+    expect(store.selected?.id).toBe('e2')
+    expect(store.selected?.name).toBe('draft_name')
+    expect(store.selected?.path).toEqual(['maker-gui', 'controllers', 'field', 'create'])
+  })
+
+  it('переименование записано — адрес в браузере новый, без записи в истории', async () => {
+    const replaceState = vi.fn()
+    vi.stubGlobal('location', { hash: '#maker-gui/controllers/field', pathname: '/', search: '' })
+    vi.stubGlobal('history', { state: null, replaceState })
+    const store = new TreeStore()
+    get.mockResolvedValueOnce(response(service('c1', 'e1')))
+    await store.reload()
+    expect(replaceState).not.toHaveBeenCalled()
+
+    const next = service('c1', 'e1')
+    next.controllers[0].name = 'renamed'
+    get.mockResolvedValueOnce(response(next))
+    await store.reload()
+    expect(replaceState).toHaveBeenCalledWith(null, '', '#maker-gui/controllers/renamed')
+    vi.unstubAllGlobals()
   })
 
   it('если узла нет, выбирается ближайший существующий родитель', async () => {
@@ -169,7 +203,7 @@ describe('TreeStore: порядок списков', () => {
       id,
       name,
       endpoints: endpoints.map(([epId, epName]) => ({ ...ep, id: epId + id, name: epName })),
-      dtos: endpoints.map(([dtoId, dtoName]) => ({ id: dtoId + id, name: dtoName, fields: [], draft: false, errors: [] })),
+      dtos: endpoints.map(([dtoId, dtoName]) => ({ id: dtoId + id, saved_name: '', name: dtoName, fields: [], draft: false, errors: [] })),
     }))
     return response(s)
   }

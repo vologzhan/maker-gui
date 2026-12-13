@@ -1,7 +1,9 @@
 <script module lang="ts">
   import type { LinkRow } from '../linkedRows'
 
-  export type LinkView = LinkRow & { label: string; marks: string[] }
+  export type LinkCell = { caption: string; value: string }
+
+  export type LinkView = LinkRow & { cells: LinkCell[]; marks: string[] }
 </script>
 
 <script lang="ts">
@@ -32,7 +34,7 @@
       {#each shown as s (s.row.id)}
         <ChoiceRow
           id={s.row.id}
-          label={s.row.label}
+          cells={s.row.cells}
           marks={s.row.marks}
           kind={s.row.kind}
           depth={s.depth}
@@ -73,6 +75,10 @@
     font-size: var(--font-small);
   }
   .rows {
+    display: grid;
+    grid-template-columns: fit-content(180px) minmax(0, 1fr) repeat(var(--cols), 88px);
+    column-gap: 8px;
+    align-content: start;
     overflow-y: auto;
     min-height: 0;
   }

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { tableTarget } from './goTo'
+import { linkTables } from './linkTables'
 import type { TreeNode } from '../tree'
 
 function node(kind: TreeNode['kind'], name: string, children: TreeNode[] = []): TreeNode {
-  return { key: `${kind}:${name}`, kind, id: name, name, path: [], menu: 'item', draft: false, errors: [], parent: null, children, data: null } as TreeNode
+  return { key: `${kind}:${name}`, kind, id: name, saved_name: '', name, path: [], menu: 'item', draft: false, errors: [], parent: null, children, data: null } as TreeNode
 }
 
 describe('tableTarget: кнопка «Перейти к таблице» (TASK 1, №15)', () => {
@@ -20,5 +21,11 @@ describe('tableTarget: кнопка «Перейти к таблице» (TASK 1
 
   it('имя существующей таблицы раздела — переход с подписью «Перейти к таблице»', () => {
     expect(tableTarget(section, 'post')).toMatchObject({ label: 'Go to table', go: expect.any(Function) })
+  })
+
+  it('имя таблицы стёрто в черновике — ссылка находит её по имени на диске', () => {
+    const erased = { ...node('entity', ''), data: { name: '', saved_name: 'post' } } as TreeNode
+    expect(tableTarget(node('entities', 'Tables', [erased]), 'post')).toMatchObject({ label: 'Go to table' })
+    expect(linkTables(node('entities', 'Tables', [erased]))).toEqual(['post'])
   })
 })

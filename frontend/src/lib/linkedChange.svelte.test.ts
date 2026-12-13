@@ -4,7 +4,7 @@ import { cancelLinked, confirmLinked, linkedChange, markLinkedGone, openLinked, 
 import { TEXT } from './dictionary'
 
 const link = (id: string, actions = ['unlink', 'delete']): LinkView => ({
-  id, text: id, label: id, marks: [], kind: 'table', actions, default: 'unlink', causes: ['root'], owner: null,
+  id, text: id, cells: [{ caption: '', value: id }], marks: [], kind: 'table', actions, default: 'unlink', causes: ['root'], owner: null,
 })
 
 const first = { version: 'v1', links: [link('a'), link('b')] }

@@ -71,6 +71,25 @@ func snake(name, value string) FieldErrors {
 	return bad(name, "'%s' must be snake_case (a-z, 0-9, _), e.g. get_active", value)
 }
 
+// maxFileName — длина имени, которое становится именем файла или папки: предел файловой системы —
+// 255 байт, остаток — на расширение и окончания из шаблона.
+const maxFileName = 240
+
+func fileName(name, value string) FieldErrors { return maxLength(name, value, maxFileName) }
+
+// maxDbName — длина имени таблицы и колонки: длиннее Postgres молча обрезает.
+const maxDbName = 63
+
+func dbName(name, value string) FieldErrors { return maxLength(name, value, maxDbName) }
+
+func maxLength(name, value string, limit int) FieldErrors {
+	if len(value) <= limit {
+		return nil
+	}
+
+	return bad(name, "name is too long: %d characters, at most %d allowed", len(value), limit)
+}
+
 // requiredSnake — обязательное имя в snake_case.
 func requiredSnake(name, value string) FieldErrors {
 	if value == "" {
@@ -110,7 +129,7 @@ func (v ServiceValues) Validate() FieldErrors {
 	if v.Name == "" {
 		return required("name")
 	}
-	return kebab("name", v.Name)
+	return append(kebab("name", v.Name), fileName("name", v.Name)...)
 }
 
 // EntityValues — значения таблицы. Связующая пара связки m2m — LinkColumns (FK-колонки таблицы) и
@@ -124,7 +143,7 @@ type EntityValues struct {
 }
 
 func (v EntityValues) Validate() FieldErrors {
-	return append(requiredSnake("name", v.Name), v.linkPairErrors()...)
+	return slices.Concat(requiredSnake("name", v.Name), dbName("name", v.Name), v.linkPairErrors())
 }
 
 // linkPairErrors — связующая пара (FAQ 11, 13, 18): без галочки m2m колонок нет, с ней — пусто или
@@ -151,7 +170,7 @@ type ControllerValues struct {
 }
 
 func (v ControllerValues) Validate() FieldErrors {
-	return append(requiredSnake("name", v.Name), path(v.Path)...)
+	return slices.Concat(requiredSnake("name", v.Name), fileName("name", v.Name), path(v.Path))
 }
 
 // DtoValues — значения DTO-типа.
@@ -182,7 +201,7 @@ type AttributeValues struct {
 
 // Validate — ошибки колонки: имя, тип, fk_table, связующая колонка и правила строки PK (FAQ 2, 8).
 func (v AttributeValues) Validate() FieldErrors {
-	errs := requiredSnake("name_db", v.NameDb)
+	errs := append(requiredSnake("name_db", v.NameDb), dbName("name_db", v.NameDb)...)
 	if v.Type.Name == "" {
 		errs = append(errs, required("type")...)
 	}
@@ -229,7 +248,7 @@ type EndpointValues struct {
 }
 
 func (v EndpointValues) Validate() FieldErrors {
-	errs := requiredSnake("name", v.Name)
+	errs := append(requiredSnake("name", v.Name), fileName("name", v.Name)...)
 	if v.Method == "" {
 		errs = append(errs, required("method")...)
 	} else {

@@ -344,7 +344,7 @@ func TestDeleteTableDraftLink(t *testing.T) {
 	require.Contains(t, rows, "post_tag")
 	assert.Equal(t, true, rows["post_tag"]["draft"])
 	assert.Equal(t, "table", rows["post_tag"]["kind"])
-	assert.Equal(t, "delete", rows["post_tag"]["default"])
+	assert.Equal(t, "unlink", rows["post_tag"]["default"])
 
 	code, out := deleteWith(a, entityIdNamed(a, "post"), map[string]string{"post_tag": "delete", "post.user_id": "unlink"})
 	require.Equal(t, http.StatusOK, code, "%v", out)

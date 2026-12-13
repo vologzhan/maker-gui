@@ -1,5 +1,5 @@
-import { TEXT } from './dictionary'
-import type { LinkView } from './ui/ChoiceList.svelte'
+import { ENTITY, FIELD, TEXT } from './dictionary'
+import type { LinkCell, LinkView } from './ui/ChoiceList.svelte'
 
 export type RawLink = {
   id: string
@@ -14,11 +14,26 @@ export type RawLink = {
   draft: boolean
 }
 
+function cellsOf(l: RawLink): LinkCell[] {
+  const value = (text: string) => (l.new_name ? TEXT.renamed(text, l.new_name) : text)
+  const dot = l.text.lastIndexOf('.')
+  if (l.kind === 'table') {
+    const table = { caption: ENTITY.entity.one, value: l.text }
+    return l.new_name ? [table, { caption: FIELD.name, value: value(l.text) }] : [table]
+  }
+  if (l.kind !== 'column' || dot < 0) return [{ caption: '', value: value(l.text) }]
+
+  return [
+    { caption: ENTITY.entity.one, value: l.text.slice(0, dot) },
+    { caption: ENTITY.column.one, value: value(l.text.slice(dot + 1)) },
+  ].filter((c) => c.value !== '')
+}
+
 export function linkViews(links: RawLink[]): LinkView[] {
   return links.map((l) => ({
     id: l.id,
     text: l.text,
-    label: l.new_name ? TEXT.renamed(l.text, l.new_name) : l.text,
+    cells: cellsOf(l),
     marks: [l.m2m ? TEXT.m2mMark : '', l.draft ? TEXT.draftMark : ''].filter((m) => m !== ''),
     kind: l.kind,
     actions: l.actions,

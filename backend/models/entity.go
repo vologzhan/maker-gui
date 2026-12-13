@@ -154,6 +154,18 @@ const LinkSlots = 2
 // Признак связки (M2m) не проверяется.
 func (e *Entity) Links() []*Attribute { return e.attributesByIds(e.pair) }
 
+// LinkIds — id колонок связующей пары в порядке выбора; после чтения из файлов — в порядке файла.
+func (e *Entity) LinkIds() []uuid.UUID {
+	var out []uuid.UUID
+	for _, id := range e.pair {
+		if stdslices.ContainsFunc(e.attributes, func(a *Attribute) bool { return a.Id() == id }) {
+			out = append(out, id)
+		}
+	}
+
+	return out
+}
+
 // attributesByIds — прочитанные колонки с ids в порядке файла.
 func (e *Entity) attributesByIds(ids []uuid.UUID) []*Attribute {
 	var out []*Attribute

@@ -97,7 +97,7 @@ func TestRenameFkNameParts(t *testing.T) {
 	body := map[string]any{"name_db": "id", "type": "uuid", "primary_key": true}
 	out := a.ok("PUT", "/api/attribute/"+pk, body)
 	rows := linkedRows(t, out)
-	require.Len(t, rows, 2)
+	require.Len(t, rows, 3)
 	assert.Equal(t, "user_uuid", rows["profile.user_id"]["new_name"])
 	assert.Equal(t, "inviter_uuid", rows["profile.inviter_id"]["new_name"])
 	choices := []map[string]any{}

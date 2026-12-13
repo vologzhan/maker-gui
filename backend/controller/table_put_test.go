@@ -80,14 +80,13 @@ func TestDraftTablePkEdit(t *testing.T) {
 	serviceId := newShopService(t, a)
 	entityId, pkId := newDraftTable(a, serviceId)
 
-	out := a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
-	assert.Equal(t, []string{}, errorsOf(out))
+	pkKeep(a, pkId, toUuid)
 	pk := list(entitiesOf(a, serviceId)[0]["attributes"])[0]
 	assert.Equal(t, "uuid", pk["name_db"])
 	assert.Equal(t, "gen_random_uuid()", pk["default"])
 	code, _ := a.do("DELETE", "/api/attribute/"+pkId, nil)
 	assert.Equal(t, http.StatusConflict, code)
-	out = a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "uuid", "type": "uuid", "primary_key": false})
+	out := a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "uuid", "type": "uuid", "primary_key": false})
 	assert.Equal(t, []string{"primary_key: flag can not be changed"}, errorsOf(out))
 	a.ok("PUT", "/api/attribute/"+pkId, map[string]any{"name_db": "uuid", "type": "uuid", "primary_key": true})
 

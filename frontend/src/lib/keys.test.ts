@@ -8,10 +8,10 @@ function service(): TreeService {
     id: 's', name: 'svc', template: 'maker', has_entities: false, has_controllers: true,
     has_fields: false, fixed: true, entities: [],
     controllers: [
-      { draft: false, errors: [], id: 'c1', name: 'a', path: '/a', dtos: [], endpoints: [
-        { id: 'e1', name: 'one', method: 'Get', path: '/', full_path: '/a', draft: false, errors: [], request: [], response: [] },
+      { draft: false, errors: [], id: 'c1', saved_name: '', name: 'a', path: '/a', dtos: [], endpoints: [
+        { id: 'e1', saved_name: '', name: 'one', method: 'Get', path: '/', full_path: '/a', draft: false, errors: [], request: [], response: [] },
       ] },
-      { draft: false, errors: [], id: 'c2', name: 'b', path: '/b', dtos: [], endpoints: [] },
+      { draft: false, errors: [], id: 'c2', saved_name: '', name: 'b', path: '/b', dtos: [], endpoints: [] },
     ],
   }
 }

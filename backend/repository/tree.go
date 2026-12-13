@@ -18,17 +18,17 @@ type Tree struct {
 }
 
 // Node — общее у узлов дерева: id, эффективные значения, есть ли незаписанные значения, ошибки.
+// Saved — значения на диске, без учёта черновика; nil — узел не записан.
 type Node[V models.DraftValues] struct {
 	Id     uuid.UUID
 	Values V
 	Draft  bool
 	Errors models.FieldErrors
+	Saved  *V
 }
 
 type ServiceNode struct {
 	Node[models.ServiceValues]
-	// SavedName — имя на диске, без учёта черновика; "" — сервис не записан
-	SavedName string
 	Fixed     bool
 	Caps      models.ServiceCaps
 	HasDocker bool
@@ -217,7 +217,7 @@ func (r *Repository) registerFields(lists ...func() ([]*models.Field, error)) er
 func (b *treeBuilder) service(root *models.Root, s *models.Service) (*ServiceNode, error) {
 	v := models.ServiceValues{Template: root.Name(), Name: strcase.ToKebab(s.Name())}
 	node := &ServiceNode{
-		Node: effective(&b.r.serviceDrafts, s.Id(), v), SavedName: v.Name, Fixed: root.Fixed(), Caps: root.ServiceCaps(),
+		Node: effective(&b.r.serviceDrafts, s.Id(), v), Fixed: root.Fixed(), Caps: root.ServiceCaps(),
 		HasDocker: models.HasCompose(s.Dir()), Migration: b.r.Migration(s.Id()),
 		Entities: []*EntityNode{}, Controllers: []*ControllerNode{},
 	}
@@ -324,6 +324,10 @@ func (b *treeBuilder) entity(s *models.Service, e *models.Entity, rels []models.
 		return nil, err
 	}
 	node.Values.LinkTables = b.r.linkTableNames(node.Values)
+	// пара выбрана и записана — её порядок, как выбрал пользователь, а не как в файле
+	if node.Values.M2m && len(node.Values.LinkColumns)+len(node.Values.LinkTables) == 0 {
+		node.Values.LinkColumns = e.LinkIds()
+	}
 	for _, a := range attrs {
 		attr, err := b.attribute(e.Id(), a)
 		if err != nil {
@@ -528,14 +532,16 @@ func ptr[T any](v T) *T { return &v }
 // effective — узел с id: значения черновика, если он есть, иначе значения с диска.
 func effective[V models.DraftValues](store *drafts[V], id uuid.UUID, disk V) Node[V] {
 	if d := store.find(id); d != nil {
-		return draftNode(d)
+		node := draftNode(d)
+		node.Saved = &disk
+		return node
 	}
-	return Node[V]{id, disk, false, nil}
+	return Node[V]{id, disk, false, nil, &disk}
 }
 
 // draftNode — узел со значениями черновика и ошибками его последней записи.
 func draftNode[V models.DraftValues](d *Draft[V]) Node[V] {
-	return Node[V]{d.Id, d.Values, true, slices.Clone(d.WriteErrors)}
+	return Node[V]{Id: d.Id, Values: d.Values, Draft: true, Errors: slices.Clone(d.WriteErrors)}
 }
 
 // check записывает ошибки узла перед ошибками записи (пустой список, а не nil) или

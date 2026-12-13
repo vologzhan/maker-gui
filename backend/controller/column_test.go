@@ -49,14 +49,14 @@ func TestNewTableHasIdColumn(t *testing.T) {
 	assert.Contains(t, readFile(t, file), "maker:type_db=serial")
 
 	attrId := id["id"].(string)
-	a.ok("PUT", "/api/attribute/"+attrId, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
+	pkKeep(a, attrId, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
 	id = attributeNamed(a, "product", "uuid") // имя по типу (id → uuid)
 	assert.Equal(t, "uuid", id["type"])
 	assert.Equal(t, "gen_random_uuid()", id["default"])
 	assert.Contains(t, readFile(t, file), "maker:type_db=uuid,default=gen_random_uuid()")
 	assert.Contains(t, readFile(t, file), "uuid.UUID")
 
-	a.ok("PUT", "/api/attribute/"+attrId, map[string]any{"name_db": "uuid", "type": "int", "primary_key": true})
+	pkKeep(a, attrId, map[string]any{"name_db": "uuid", "type": "int", "primary_key": true})
 	id = attributeNamed(a, "product", "id")
 	assert.Equal(t, "", id["default"], "возврат на int сбрасывает default")
 	assert.Contains(t, readFile(t, file), "maker:type_db=serial\n")
@@ -156,7 +156,7 @@ func TestForeignKeyDerivedFromTargetPrimaryKey(t *testing.T) {
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "product"})
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": uuid.New().String(), "name": "user"})
 	userIdAttr := attributeNamed(a, "user", "id")["id"].(string)
-	a.ok("PUT", "/api/attribute/"+userIdAttr, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
+	pkKeep(a, userIdAttr, map[string]any{"name_db": "id", "type": "uuid", "primary_key": true})
 	entityId := uuid.New().String()
 	a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": "review"})
 

@@ -1,6 +1,7 @@
 import type { FieldCreate } from '../../api/request/field'
 import type { TreeController, TreeField, TreeService } from '../../api/response/tree'
 import { defaultSource, fieldLocks, refName, type FieldLocks, type FieldPart } from '../fieldType'
+import { savedName } from '../savedName'
 import type { TreeNode } from '../tree'
 
 export type TablePart = FieldPart
@@ -24,7 +25,7 @@ export function createFieldBody(parentId: string, part: TablePart, id: string, t
 }
 
 export function dtoNamesOfController(controller: TreeController): string[] {
-  return controller.dtos.map((d) => refName(d.name, d.id))
+  return controller.dtos.map((d) => refName(savedName(d), d.id))
 }
 
 export function endpointDtoNames(node: TreeNode): string[] {

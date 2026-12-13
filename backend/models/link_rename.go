@@ -23,15 +23,43 @@ func RenameTableLinks(g LinkGraph, root uuid.UUID, newName string) LinkList {
 }
 
 // PkEditLinks — список при правке PK таблицы root: ссылки с именем PK в окончании по новому имени newPk
-// (итоговое имя — PkNameAfter) и предупреждение о смене типа warning (№15, №24).
-func PkEditLinks(g LinkGraph, root uuid.UUID, newPk string, warning PkWarning) LinkList {
+// (итоговое имя — PkNameAfter) и предупреждение о смене типа warning (№15, №24). Имя PK меняется вслед
+// за типом — первой идёт строка самого PK, остальные зависят от неё: PK оставляет имя — их нет.
+func PkEditLinks(g LinkGraph, root uuid.UUID, pk PkRename, warning PkWarning) LinkList {
 	r := newRenamer(g)
 	target, _ := g.table(root)
-	r.renameColumns(target, newPk)
+	r.renameColumns(target, pk.To)
 	list := r.rows.list(root, g, false)
 	list.Warning = warning
+	if pk.From == pk.To {
+		return list
+	}
+	for i := range list.Links {
+		list.Links[i].Causes = []uuid.UUID{pk.Id}
+	}
+	list.Links = slices.Insert(list.Links, 0, Link{
+		Id: pk.Id, Text: target.Name + "." + pk.From, NewName: pk.To, Draft: pk.Draft, Kind: KindColumn,
+		Actions: []LinkAction{ActionRename, ActionKeep}, Default: ActionRename, Causes: []uuid.UUID{root},
+		renames: []layerRename{{kind: OpRenamePk, from: pk.From, to: pk.To}},
+	})
 
 	return list
+}
+
+// PkRename — имя строки PK Id в правке: From — заданное в ней, To — итоговое (PkNameAfter).
+type PkRename struct {
+	Id       uuid.UUID
+	From, To string
+	Draft    bool
+}
+
+// NameBy — имя строки PK по выбору ops: без переименования — From.
+func (pk PkRename) NameBy(ops []LinkOp) string {
+	if slices.ContainsFunc(ops, func(op LinkOp) bool { return op.Kind == OpRenamePk && op.Id == pk.Id }) {
+		return pk.To
+	}
+
+	return pk.From
 }
 
 // renamer — строки списка переименований и имена, уже выданные строкам: они заняты для следующих.
@@ -61,7 +89,7 @@ func (r *renamer) newTableName(t GraphTable) string {
 }
 
 // renameColumns — строки колонок, ссылающихся на target, в чьём имени есть меняющаяся часть — имя
-// таблицы или PK (newPk); новое имя равно старому — строки нет. Слои колонки проверяются порознь:
+// таблицы или PK (newPk); новое имя равно старому или длиннее maxDbName — строки нет. Слои колонки проверяются порознь:
 // имя слоя — по цели этого же слоя; в строке — первый переименованный.
 func (r *renamer) renameColumns(target GraphTable, newPk string) {
 	from := FkParts{Table: target.Name, Pk: target.PkName}
@@ -102,7 +130,7 @@ func (r *renamer) layerRenames(c GraphColumn, target uuid.UUID, from, to FkParts
 		if FreeName(name, taken, goName) != name {
 			name = FreeName(base, taken, goName)
 		}
-		if name == l.Name {
+		if name == l.Name || len(name) > maxDbName {
 			continue
 		}
 		kind := OpRenameColumn
@@ -146,7 +174,7 @@ func (r *renamer) renameLinkTables(root uuid.UUID, target GraphTable) []uuid.UUI
 			continue
 		}
 		name, ok := r.linkTableName(link, target)
-		if !ok || name == link.Name {
+		if !ok || name == link.Name || len(name) > maxDbName {
 			continue
 		}
 		r.tableNames[link.Id] = name

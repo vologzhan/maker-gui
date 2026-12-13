@@ -175,7 +175,6 @@ func (e *Entity) PrimaryKeyName() (string, error) {
 
 func (a *Attribute) Update(v AttributeValues) error {
 	prev := a.Values().Type
-	a.pkNameByType(prev, &v)
 	if err := a.entity.CheckAttributeNameFree(v.NameDb, a.Id()); err != nil {
 		return err
 	}
@@ -185,16 +184,6 @@ func (a *Attribute) Update(v AttributeValues) error {
 
 // pkNames — имя PK по типу: id у int (serial), uuid у uuid.
 var pkNames = map[string]string{"int": "id", "uuid": "uuid"}
-
-// pkNameByType — имя строки PK после правки v (PkNameAfter); свободно — не занято другой колонкой.
-func (a *Attribute) pkNameByType(prev typeconv.ColumnType, v *AttributeValues) {
-	if !a.pkRow() {
-		return
-	}
-	v.NameDb = PkNameAfter(a.NameDb(), prev, v.Type, v.NameDb, func(name string) bool {
-		return a.entity.CheckAttributeNameFree(name, a.Id()) == nil
-	})
-}
 
 // PkNameAfter — итоговое имя строки PK: PK с именем по прежнему типу (id/uuid), имя которого в
 // правке не меняется (name == prevName), при смене типа получает имя по новому типу, если оно

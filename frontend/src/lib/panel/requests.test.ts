@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeRelation, TreeService } from '../../api/response/tree'
 import { attributeUpdate, controllerUpdate, endpointUpdate, entityUpdate, fieldUpdate, httpMethod, relationUpdate, serviceUpdate } from './requests'
 
-const column: TreeAttribute = { id: 'col', name_db: 'title', type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+const column: TreeAttribute = { id: 'col', saved_name: '', saved_type: '', name_db: 'title', type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
   nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
 }
 
@@ -67,13 +67,13 @@ describe('attributeUpdate', () => {
 
 describe('entityUpdate', () => {
   it('переименование связки шлёт галочку m2m и пустую пару — связка и пара не меняются', () => {
-    const link: TreeEntity = { draft: false, errors: [], id: 'pt', name: 'post_tag', m2m: true, link_columns: [], link_tables: [], attributes: [], relations: [] }
+    const link: TreeEntity = { draft: false, errors: [], id: 'pt', saved_name: '', name: 'post_tag', m2m: true, link_columns: [], link_tables: [], attributes: [], relations: [] }
     expect(entityUpdate(link, { name: 'tag_post' })).toEqual({ id: 'pt', name: 'tag_post', m2m: true, link_columns: [], link_tables: [], version: '', choices: [] })
     expect(entityUpdate({ ...link, m2m: false }, { name: 'x' })).toEqual({ id: 'pt', name: 'x', m2m: false, link_columns: [], link_tables: [], version: '', choices: [] })
   })
 })
 
-const controller: TreeController = { draft: false, errors: [], id: 'ctl', name: 'field', path: '/api/field', endpoints: [], dtos: [] }
+const controller: TreeController = { draft: false, errors: [], id: 'ctl', saved_name: '', name: 'field', path: '/api/field', endpoints: [], dtos: [] }
 
 describe('controllerUpdate', () => {
   it('переименование шлёт текущий путь: следует ли он за именем, решает бэкенд (FAQ 15)', () => {
@@ -88,7 +88,7 @@ describe('controllerUpdate', () => {
 })
 
 const endpoint: TreeEndpoint = { 
-  id: 'ep', name: 'create', method: 'Post', path: '/create', full_path: '/api/field/create',
+  id: 'ep', saved_name: '', name: 'create', method: 'Post', path: '/create', full_path: '/api/field/create',
   draft: false, errors: [], request: [], response: [],
 }
 
@@ -102,7 +102,7 @@ describe('endpointUpdate', () => {
   })
 })
 
-const bodyField: TreeField = { id: 'f', name: 'title', type: 'string', array: false, optional: false, source: 'body', draft: false, errors: [] }
+const bodyField: TreeField = { id: 'f', saved_name: '', name: 'title', type: 'string', array: false, optional: false, source: 'body', draft: false, errors: [] }
 
 describe('fieldUpdate', () => {
   it('меняет тип, остальное берётся из текущих данных', () => {

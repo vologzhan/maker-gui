@@ -30,7 +30,7 @@
     <ControlRow gap="large">
       <NameField name={d.name} message={fieldMessage(d.errors, 'name')} onsave={(name) => saveForm(() => dto.update({ id: d.id, name }))} />
       <ControlSlot labeled>
-        <RemoveConfirm label={removeLabel('dto')} onclick={() => void removeDto(d.id, dtoRemoveDialog(d.name, d.fields.map((f) => f.name)))} />
+        <RemoveConfirm label={removeLabel('dto')} onclick={() => void removeDto(d.id, dtoRemoveDialog(d))} />
       </ControlSlot>
     </ControlRow>
   </div>
