@@ -19,7 +19,7 @@
   --ok-bg: #d4f2da;
   --muted: #7a8294;
   --label: #4a5263;
-  --content-width: 96rem;
+  --content-width: min(96rem, max(80%, 60rem));
   --control-height: 1.625rem;
   --label-gap: 0.25rem;
   --checkbox-size: 1rem;

@@ -44,7 +44,7 @@
 <style>
   .dtos {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 35rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 31rem), 1fr));
     column-gap: 2rem;
     align-items: start;
   }

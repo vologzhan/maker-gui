@@ -41,10 +41,10 @@
 
 <style>
   .panel {
-    container: panel / inline-size;
     padding: 1rem;
   }
   .page {
+    container: page / inline-size;
     margin: 0 -0.5rem;
     padding: 0 0.5rem 0.5rem;
     border-radius: 6px;

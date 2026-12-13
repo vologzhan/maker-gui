@@ -16,7 +16,7 @@
     column-gap: 2rem;
     align-items: start;
   }
-  @container panel (min-width: 72rem) {
+  @container page (min-width: 64rem) {
     .even {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

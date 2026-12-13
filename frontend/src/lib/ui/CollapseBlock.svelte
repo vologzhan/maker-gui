@@ -123,7 +123,7 @@
     min-width: 0;
     color: var(--muted);
   }
-  @container panel (max-width: 40rem) {
+  @container page (max-width: 40rem) {
     .summary-details {
       display: none;
     }
