@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import { TEXT } from '../dictionary'
   import type { TreeNode } from '../tree'
   import RemoveNodeButton from './RemoveNodeButton.svelte'
   import SectionHeader from './SectionHeader.svelte'
@@ -16,7 +17,7 @@
 </script>
 
 <div class="page-header">
-  <SectionHeader heading={node.name} {meta}>
+  <SectionHeader heading={node.name || TEXT.noName} {meta}>
     {#snippet actions()}
       {#if extra}{@render extra()}{/if}
       <RemoveNodeButton {node} />

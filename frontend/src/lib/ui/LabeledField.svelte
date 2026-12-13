@@ -14,7 +14,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--label-gap);
-    margin-bottom: 12px;
+    margin-bottom: 0.75rem;
   }
   .title {
     color: var(--label);

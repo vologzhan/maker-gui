@@ -9,8 +9,9 @@
 <style>
   .list-add {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-    margin: 4px 0 12px;
+    gap: 0.75rem;
+    margin: 0.25rem 0 0.75rem;
   }
 </style>

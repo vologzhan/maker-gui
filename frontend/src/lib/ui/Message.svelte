@@ -12,6 +12,7 @@
   .message {
     display: block;
     margin: 0;
+    overflow-wrap: anywhere;
     font-size: var(--font-small);
     color: var(--danger);
   }

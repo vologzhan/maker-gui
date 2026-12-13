@@ -19,7 +19,7 @@
   .control-line {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 0.25rem;
     min-height: var(--control-height);
   }
 </style>

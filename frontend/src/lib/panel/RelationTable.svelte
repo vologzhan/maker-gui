@@ -19,7 +19,7 @@
   }
 </script>
 
-<EditTable heads={[FIELD.name, FIELD.type, FIELD.table, FIELD.joinFrom, FIELD.joinTo]} empty={relations.length === 0} emptyText={noneLabel('relation')}>
+<EditTable heads={[FIELD.name, FIELD.type, FIELD.table, FIELD.joinFrom, FIELD.joinTo]} widths={['', 'var(--col-type)', '', '', '']} minWidth="44rem" empty={relations.length === 0} emptyText={noneLabel('relation')}>
     {#each relations as r (r.id)}
       <tr>
         <td>
@@ -44,11 +44,3 @@
       </tr>
     {/each}
 </EditTable>
-
-<style>
-  td :global(input[type='text']),
-  td :global(select) {
-    width: var(--input-width);
-    max-width: var(--input-width);
-  }
-</style>

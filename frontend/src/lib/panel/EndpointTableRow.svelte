@@ -47,12 +47,3 @@
     <RowActions goTo={nodeTarget(node, TEXT.goToEndpoint)}><RemoveNodeButton {node} /></RowActions>
   </td>
 </tr>
-
-<style>
-  td :global(input[type='text']:not(:disabled)) {
-    width: var(--input-width);
-  }
-  td.method :global(select) {
-    width: var(--input-width-narrow);
-  }
-</style>

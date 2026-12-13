@@ -50,11 +50,11 @@
 
 <style>
   select {
-    max-width: var(--select-max-width, var(--field-max-width));
+    max-width: var(--field-max-width);
     text-overflow: ellipsis;
   }
   .grouped {
-    padding-left: max(0px, 6px - 0.5em);
+    padding-left: max(0px, 0.375rem - 0.5em);
   }
   .invalid {
     background: var(--danger-bg);

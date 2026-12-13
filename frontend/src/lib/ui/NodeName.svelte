@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT } from '../dictionary'
   import { treeIssues } from '../issues.svelte'
   import type { TreeNode } from '../tree'
 
@@ -7,7 +8,7 @@
   const issue = $derived(treeIssues.of(node.key))
 </script>
 
-<span class="name" class:draft={node.draft} class:issue-error={issue === 'error'} class:issue-warning={issue === 'warning'}>{node.name}</span>
+<span class="name" class:draft={node.draft} class:issue-error={issue === 'error'} class:issue-warning={issue === 'warning'}>{node.name || TEXT.noName}</span>
 
 <style>
   .issue-error,

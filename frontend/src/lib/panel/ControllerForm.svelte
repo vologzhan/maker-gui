@@ -11,6 +11,7 @@
   import EndpointTable from './EndpointTable.svelte'
   import DtoBlock from './DtoBlock.svelte'
   import ControllerFields from '../ui/ControllerFields.svelte'
+  import FormRow from '../ui/FormRow.svelte'
   import PageHeader from './PageHeader.svelte'
   import { dtoNamesOfController, hasFieldsOf } from './fieldRows'
 
@@ -25,15 +26,29 @@
 
 <div>
   <PageHeader {node} />
-  <ControllerFields {node} />
+  <FormRow><ControllerFields {node} /></FormRow>
   <SectionHeader level="h3" heading={ENTITY.endpoint.many} />
   <EndpointTable controller={node} />
   {#if withFields}
     <SectionHeader level="h3" heading={ENTITY.dto.many} />
-    {#each d.dtos as t (t.id)}
-      <DtoBlock dto={t} {dtoNames} />
-    {/each}
+    <div class="dtos">
+      {#each d.dtos as t (t.id)}
+        <DtoBlock dto={t} {dtoNames} />
+      {/each}
+    </div>
     {#if d.dtos.length === 0}<p class="hint">{noneLabel('dto')}</p>{/if}
     <ListAdd><ActionButton action={dtoAction(node)} /></ListAdd>
   {/if}
 </div>
+
+<style>
+  .dtos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 35rem), 1fr));
+    column-gap: 2rem;
+    align-items: start;
+  }
+  .dtos > :global(*) {
+    min-width: 0;
+  }
+</style>

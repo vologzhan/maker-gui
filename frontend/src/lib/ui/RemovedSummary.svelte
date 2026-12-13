@@ -39,19 +39,19 @@
 
 <style>
   p {
-    margin: 0 0 12px;
+    margin: 0 0 0.75rem;
   }
   .lead {
-    margin-bottom: 4px;
+    margin-bottom: 0.25rem;
   }
   .parts {
-    margin: 0 0 12px;
+    margin: 0 0 0.75rem;
   }
   .row {
     display: flex;
     align-items: baseline;
-    gap: 8px;
-    padding: 2px 0;
+    gap: 0.5rem;
+    padding: 0.125rem 0;
   }
   .toggle {
     padding: 0;
@@ -65,7 +65,7 @@
   ul {
     max-height: 30vh;
     overflow-y: auto;
-    margin: 0 0 8px;
-    padding-left: 18px;
+    margin: 0 0 0.5rem;
+    padding-left: 1.125rem;
   }
 </style>

@@ -7,6 +7,7 @@
   import EndpointForm from './EndpointForm.svelte'
   import { backLink } from './backLink'
   import Message from '../ui/Message.svelte'
+  import { TEXT } from '../dictionary'
   import { servicesRoot } from '../tree'
 
   const emptyRoot = servicesRoot()
@@ -17,7 +18,7 @@
   <div class="header">
     {#if node.kind !== 'services'}
       {@const back = backLink(node)}
-      <button class="link back" onclick={() => treeStore.select(back.node)}>← {back.label}</button>
+      <button class="link back" title={back.label || undefined} onclick={() => treeStore.select(back.node)}>← {back.label || TEXT.noName}</button>
     {/if}
   </div>
   <div class="page">
@@ -40,11 +41,12 @@
 
 <style>
   .panel {
-    padding: 16px;
+    container: panel / inline-size;
+    padding: 1rem;
   }
   .page {
-    margin: 0 -8px;
-    padding: 0 8px 8px;
+    margin: 0 -0.5rem;
+    padding: 0 0.5rem 0.5rem;
     border-radius: 6px;
     max-width: var(--content-width);
   }
@@ -52,11 +54,14 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 1rem;
     height: var(--header-height);
-    margin-bottom: 8px;
+    margin-bottom: 0.5rem;
   }
   .back {
-    flex: none;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

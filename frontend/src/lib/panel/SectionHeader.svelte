@@ -24,11 +24,16 @@
   .section-header {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 0.5rem;
+  }
+  .section-header > :global(h2),
+  .section-header > :global(h3) {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 0.5rem;
   }
 </style>

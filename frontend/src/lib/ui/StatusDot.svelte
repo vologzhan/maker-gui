@@ -14,12 +14,12 @@
     flex: none;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 0.3125rem;
   }
   .dot {
     box-sizing: border-box;
-    width: 11px;
-    height: 11px;
+    width: 0.6875rem;
+    height: 0.6875rem;
     border-radius: 50%;
     border: 2px solid currentColor;
     background: currentColor;

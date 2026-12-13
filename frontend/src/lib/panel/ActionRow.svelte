@@ -14,7 +14,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    margin: 4px 0 8px;
+    gap: 0.5rem;
+    margin: 0.25rem 0 0.5rem;
   }
 </style>

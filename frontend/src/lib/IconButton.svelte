@@ -35,9 +35,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 0.25rem;
     flex: none;
-    padding: 2px;
+    padding: 0.125rem;
     border: none;
     border-radius: 3px;
     background: none;

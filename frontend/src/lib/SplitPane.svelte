@@ -60,6 +60,7 @@
     flex: none;
     width: var(--split-width);
     min-width: var(--split-min-width);
+    max-width: 50%;
   }
   .right {
     flex: 1;

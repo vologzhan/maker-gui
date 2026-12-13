@@ -61,7 +61,7 @@
   data-key={node.key}
   class:selected
   class:menu-open={menuOpen}
-  style:--indent={`calc(${depth} * var(--tree-indent) + 4px)`}
+  style:--indent={`calc(${depth} * var(--tree-indent) + 0.25rem)`}
   role="treeitem"
   tabindex="-1"
   aria-selected={selected}
@@ -84,7 +84,7 @@
   {:else}
     <button class="label" onclick={() => onselect(node)}>
       {#if kindIcon}<span class="kind-icon"><Icon icon={kindIcon} strokeWidth={2} /></span>{/if}
-      <NodeName {node} />
+      <span class="node-name" title={node.name}><NodeName {node} /></span>
       {#if template}<span class="badge">{template}</span>{/if}
       {#if m2m}<span class="m2m-mark">{TEXT.m2mMark}</span>{/if}
       {#if docker}<StatusDot {...docker} />{/if}
@@ -101,6 +101,10 @@
     align-items: center;
     min-height: var(--tree-row-height);
     white-space: nowrap;
+  }
+  .row > :global(input) {
+    flex: 1;
+    min-width: 0;
   }
   .row.selected {
     background: var(--selected);
@@ -130,13 +134,25 @@
   .chevron.open :global(svg) {
     transform: rotate(90deg);
   }
+  .node-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-bottom: 0.25rem;
+    margin-bottom: -0.25rem;
+  }
+  .label > :global(:not(.node-name)) {
+    flex: none;
+  }
   .label {
+    min-width: 0;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.375rem;
     border: none;
     background: none;
-    padding: 2px 4px 2px 2px;
+    padding: 0.125rem 0.25rem 0.125rem 0.125rem;
     font: inherit;
     color: inherit;
     cursor: pointer;
@@ -144,12 +160,12 @@
   }
   .kind-icon {
     display: inline-flex;
-    margin-right: -2px;
+    margin-right: -0.125rem;
     color: var(--muted);
   }
   .badge {
     font-size: var(--font-small);
-    padding: 0 5px;
+    padding: 0 0.3125rem;
     border-radius: 3px;
     background: var(--badge);
   }
@@ -157,7 +173,11 @@
     font-size: var(--font-small);
     color: var(--muted);
   }
-  .draft-mark {
+  .label > .draft-mark {
+    flex: 0 1000 auto;
+    min-width: 1rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: var(--font-small);
     color: var(--warn);
   }

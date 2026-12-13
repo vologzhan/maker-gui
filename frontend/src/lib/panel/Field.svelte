@@ -137,7 +137,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--label-gap);
-    margin-bottom: var(--field-gap, 12px);
+    margin-bottom: var(--field-gap, 0.75rem);
   }
   .title {
     color: var(--label);

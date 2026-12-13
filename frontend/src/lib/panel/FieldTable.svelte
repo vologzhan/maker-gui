@@ -37,7 +37,7 @@
   const heads = $derived([FIELD.name, FIELD.type, FIELD.array, FIELD.optional, ...(hasSource ? [FIELD.source] : []), ''])
 </script>
 
-<EditTable heads={heads} empty={rows.length === 0} emptyText={noneLabel('field')}>
+<EditTable heads={heads} widths={['', '', 'var(--col-check)', 'var(--col-check)', ...(hasSource ? ['var(--col-source)'] : []), 'var(--col-action)']} minWidth="34rem" empty={rows.length === 0} emptyText={noneLabel('field')}>
     {#each rows as row (row.field.id)}
       {@const f = row.field}
       <tr data-row={f.id}>
@@ -73,7 +73,3 @@
       </tr>
     {/each}
 </EditTable>
-
-
-<style>
-</style>

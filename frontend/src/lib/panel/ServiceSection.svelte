@@ -27,7 +27,8 @@
 
 <style>
   .service-section {
-    margin: 8px 0 12px;
+    overflow-wrap: anywhere;
+    margin: 0.5rem 0 0.75rem;
     font-size: var(--font-large);
   }
 </style>

@@ -12,7 +12,7 @@
   const endpoints = $derived(controller.children.filter((c) => c.kind === 'endpoint'))
 </script>
 
-<EditTable heads={[FIELD.name, FIELD.method, FIELD.path, '']} empty={endpoints.length === 0} emptyText={noneLabel('endpoint')}>
+<EditTable heads={[FIELD.name, FIELD.method, FIELD.path, '']} widths={['30%', 'var(--col-method)', '', 'var(--col-actions)']} minWidth="36rem" empty={endpoints.length === 0} emptyText={noneLabel('endpoint')}>
   {#each endpoints as endpoint (endpoint.key)}
     <EndpointTableRow node={endpoint} />
   {/each}

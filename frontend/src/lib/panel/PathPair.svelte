@@ -14,8 +14,24 @@
 </script>
 
 <ControlRow>
-  <ControlSlot><TextInput disabled value={prefix} label={FIELD.groupPath} width={`calc(${prefix.length}ch + var(--input-chrome))`} /></ControlSlot>
+  <span class="prefix"><TextInput disabled value={prefix} label={FIELD.groupPath} width={`calc(${prefix.length}ch + var(--input-chrome))`} /></span>
   <div class="suffix">
     <Field hideLabel label={FIELD.path} {value} {message} onsave={(v) => onsave(v as string)} />
   </div>
 </ControlRow>
+
+<style>
+  .prefix {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 50%;
+  }
+  .prefix :global(input:disabled) {
+    max-width: 100%;
+    text-overflow: ellipsis;
+  }
+  .suffix {
+    flex: 1;
+    min-width: 0;
+  }
+</style>

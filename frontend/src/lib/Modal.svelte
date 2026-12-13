@@ -87,30 +87,33 @@
   }
   .dialog {
     font-size: var(--font-base);
-    width: var(--dialog-width);
-    padding: 16px;
+    box-sizing: border-box;
+    width: min(var(--dialog-width), calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    padding: 1rem;
     background: var(--surface);
     border-radius: 6px;
     box-shadow: var(--shadow-dialog);
   }
   .dialog.wide {
-    width: var(--dialog-width-wide);
-    max-width: calc(100vw - 32px);
+    width: min(var(--dialog-width-wide), calc(100vw - 2rem));
   }
   h3 {
-    margin: 0 0 8px;
+    margin: 0 0 0.5rem;
   }
   .error {
-    margin: 0 0 12px;
+    margin: 0 0 0.75rem;
   }
   .actions {
     display: flex;
     justify-content: flex-end;
-    gap: 8px;
+    gap: 0.5rem;
   }
   .actions button {
     font: inherit;
-    padding: 4px 12px;
+    padding: 0.25rem 0.75rem;
     cursor: pointer;
   }
   .primary {

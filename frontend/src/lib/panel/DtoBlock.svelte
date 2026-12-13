@@ -42,6 +42,13 @@
 <style>
   .dto {
     border-top: 1px solid var(--border);
-    padding: 8px 0 12px;
+    padding: 0.5rem 0 0.75rem;
+  }
+  .head :global(.field) {
+    flex: 0 1 var(--field-max-width);
+    min-width: 0;
+  }
+  .head :global(input) {
+    width: 100%;
   }
 </style>

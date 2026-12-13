@@ -55,14 +55,14 @@
     max-height: 50vh;
     display: flex;
     flex-direction: column;
-    margin: 0 0 8px;
+    margin: 0 0 0.5rem;
   }
   .head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(var(--cols), 88px);
-    column-gap: 8px;
+    grid-template-columns: minmax(0, 1fr) repeat(var(--cols), 5.5rem);
+    column-gap: 0.5rem;
     align-items: end;
-    padding-bottom: 4px;
+    padding-bottom: 0.25rem;
   }
   .col {
     display: flex;
@@ -71,13 +71,13 @@
     font-size: var(--font-small);
   }
   .all {
-    padding: 0 6px;
+    padding: 0 0.375rem;
     font-size: var(--font-small);
   }
   .rows {
     display: grid;
-    grid-template-columns: fit-content(180px) minmax(0, 1fr) repeat(var(--cols), 88px);
-    column-gap: 8px;
+    grid-template-columns: fit-content(11.25rem) minmax(0, 1fr) repeat(var(--cols), 5.5rem);
+    column-gap: 0.5rem;
     align-content: start;
     overflow-y: auto;
     min-height: 0;

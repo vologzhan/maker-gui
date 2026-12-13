@@ -45,7 +45,7 @@
 
 </script>
 
-<EditTable heads={[FIELD.name, FIELD.type, FIELD.fkTable, FIELD.length, FIELD.unique, FIELD.nullable, FIELD.default, '']} empty={rows.length === 0} emptyText={noneLabel('column')}>
+<EditTable heads={[FIELD.name, FIELD.type, FIELD.fkTable, FIELD.length, FIELD.unique, FIELD.nullable, FIELD.default, '']} widths={['', 'var(--col-type)', 'var(--col-fk)', 'var(--col-length)', 'var(--col-check)', 'var(--col-check)', '', 'var(--col-action)']} minWidth="52rem" empty={rows.length === 0} emptyText={noneLabel('column')}>
     {#each rows as row (row.attribute.id)}
       {@const a = row.attribute}
       {@const suggested = typeDefault(a.type, a.nullable)}
@@ -111,20 +111,3 @@
       </tr>
     {/each}
 </EditTable>
-
-
-<style>
-  td :global(input[type='text']),
-  td :global(select) {
-    width: var(--input-width);
-    max-width: var(--input-width);
-  }
-  td.type :global(select) {
-    width: var(--input-width-narrow);
-    max-width: var(--input-width-narrow);
-  }
-  td.default :global(input[type='text']) {
-    width: var(--input-width-wide);
-    max-width: var(--input-width-wide);
-  }
-</style>

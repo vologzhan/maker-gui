@@ -60,7 +60,9 @@
   .menu {
     position: fixed;
     min-width: var(--menu-min-width);
-    padding: 4px 0;
+    max-width: min(24rem, calc(100vw - 1rem));
+    overflow-wrap: anywhere;
+    padding: 0.25rem 0;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 4px;
@@ -73,7 +75,7 @@
     border: none;
     border-radius: 0;
     background: none;
-    padding: 6px 12px;
+    padding: 0.375rem 0.75rem;
     text-align: left;
     font: inherit;
     cursor: pointer;
@@ -86,15 +88,15 @@
     cursor: default;
   }
   .empty {
-    padding: 6px 12px;
+    padding: 0.375rem 0.75rem;
     color: var(--muted);
   }
   .separator {
-    margin: 4px 0;
+    margin: 0.25rem 0;
     border-top: 1px solid var(--border);
   }
   .title {
-    padding: 4px 12px 2px;
+    padding: 0.25rem 0.75rem 0.125rem;
     font-size: var(--font-small);
     color: var(--muted);
   }

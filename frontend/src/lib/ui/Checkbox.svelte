@@ -33,7 +33,7 @@
   .checkbox {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.375rem;
   }
   input {
     width: var(--checkbox-size);

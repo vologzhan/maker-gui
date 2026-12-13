@@ -78,7 +78,7 @@
   .warnings {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    margin: 0 0 12px;
+    gap: 0.25rem;
+    margin: 0 0 0.75rem;
   }
 </style>

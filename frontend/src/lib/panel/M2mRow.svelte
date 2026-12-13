@@ -80,11 +80,16 @@
 
 <style>
   .m2m-row {
-    --select-max-width: 200px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    margin: 8px 0;
+    gap: 0.5rem;
+    margin: 0.5rem 0;
+  }
+  .m2m-row > :global(.control-row) {
+    min-width: 0;
+  }
+  .m2m-row :global(select) {
+    min-width: 0;
   }
 </style>

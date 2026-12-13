@@ -32,7 +32,7 @@
 
 <style>
   .sql + .sql {
-    margin-top: 6px;
+    margin-top: 0.375rem;
   }
   .label {
     font-size: var(--font-small);
@@ -42,9 +42,10 @@
   }
   pre {
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font-size: var(--font-small);
-    margin: 2px 0 0;
-    padding: 6px 8px;
+    margin: 0.125rem 0 0;
+    padding: 0.375rem 0.5rem;
     border-radius: 4px;
     background: var(--badge);
   }

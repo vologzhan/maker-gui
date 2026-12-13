@@ -138,7 +138,7 @@
 
 <style>
   .tree {
-    padding: 8px 4px;
+    padding: 0.5rem 0.25rem;
     outline: none;
     font-size: var(--font-large);
   }

@@ -19,19 +19,20 @@
 <style>
   .toasts {
     position: fixed;
-    right: 16px;
-    bottom: 16px;
+    right: 1rem;
+    bottom: 1rem;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 0.5rem;
     z-index: 10;
   }
   .toast {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
-    max-width: var(--dialog-width);
-    padding: 8px 10px;
+    gap: 0.5rem;
+    max-width: min(var(--dialog-width), calc(100vw - 2rem));
+    overflow-wrap: anywhere;
+    padding: 0.5rem 0.625rem;
     border-radius: 4px;
     background: var(--ok);
     color: var(--on-fill);

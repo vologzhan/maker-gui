@@ -12,6 +12,7 @@
   import FieldTable from './FieldTable.svelte'
   import PathPair from './PathPair.svelte'
   import ControlRow from '../ui/ControlRow.svelte'
+  import SplitColumns from '../ui/SplitColumns.svelte'
   import PageHeader from './PageHeader.svelte'
   import SectionHeader from './SectionHeader.svelte'
   import ActionButton from '../ui/ActionButton.svelte'
@@ -50,17 +51,25 @@
     </div>
   </ControlRow>
   {#if withFields}
-    <SectionHeader level="h3" heading={FIELD.request} />
-    <FieldTable part="request" fields={d.request} {dtoNames} />
-    <ListAdd><ActionButton action={fieldAction(node, 'request')} /></ListAdd>
-    <SectionHeader level="h3" heading={FIELD.response} />
-    <FieldTable part="response" fields={d.response} {dtoNames} />
-    <ListAdd><ActionButton action={fieldAction(node, 'response')} /></ListAdd>
+    <SplitColumns>
+      {#snippet first()}
+        <SectionHeader level="h3" heading={FIELD.request} />
+        <FieldTable part="request" fields={d.request} {dtoNames} />
+        <ListAdd><ActionButton action={fieldAction(node, 'request')} /></ListAdd>
+      {/snippet}
+      {#snippet second()}
+        <SectionHeader level="h3" heading={FIELD.response} />
+        <FieldTable part="response" fields={d.response} {dtoNames} />
+        <ListAdd><ActionButton action={fieldAction(node, 'response')} /></ListAdd>
+      {/snippet}
+    </SplitColumns>
   {/if}
 </div>
 
 <style>
   .path-pair {
+    flex: 0 1 45rem;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: var(--label-gap);

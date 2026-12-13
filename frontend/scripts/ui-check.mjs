@@ -302,7 +302,7 @@ async function shoot(page, base, out, svc, self, /** @type {Set<string> | null} 
   const clickRowEnd = async (/** @type {import('playwright').Locator} */ row) => {
     const box = await row.boundingBox()
     if (!box) throw new Error('строка блока не видна')
-    await row.click({ position: { x: box.width - 4, y: 10 } })
+    await row.click({ position: { x: box.width - 120, y: 10 } })
   }
   const expandRows = async () => {
     const closed = page.locator('.collapse-row .chevron[aria-expanded=false]')

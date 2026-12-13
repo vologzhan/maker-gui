@@ -10,6 +10,7 @@
   import type { TreeNode } from '../tree'
   import ComposeBlock from './ComposeBlock.svelte'
   import MigrationBlock from './MigrationBlock.svelte'
+  import SplitColumns from '../ui/SplitColumns.svelte'
   import PageHeader from './PageHeader.svelte'
   import SectionLinks from './SectionLinks.svelte'
   import TemplateField from './TemplateField.svelte'
@@ -27,15 +28,21 @@
   <PageHeader {node}>
     {#snippet meta()}<div class="template"><ControlRow><TemplateField {node} /></ControlRow></div>{/snippet}
   </PageHeader>
-  <NameField
-    name={data.name}
-    disabled={fixed}
-    message={fieldMessage(node.errors, 'name')}
-    onsave={(name) => saveForm(() => service.update(serviceUpdate(data, { name })))}
-  />
-  <SectionLinks service={node} />
-  <ComposeBlock {node} />
-  <MigrationBlock {node} />
+  <SplitColumns ratio="aside">
+    {#snippet first()}
+      <NameField
+        name={data.name}
+        disabled={fixed}
+        message={fieldMessage(node.errors, 'name')}
+        onsave={(name) => saveForm(() => service.update(serviceUpdate(data, { name })))}
+      />
+      <SectionLinks service={node} />
+      <ComposeBlock {node} />
+    {/snippet}
+    {#snippet second()}
+      <MigrationBlock {node} />
+    {/snippet}
+  </SplitColumns>
 </div>
 
 <style>

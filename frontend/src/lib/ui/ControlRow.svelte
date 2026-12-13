@@ -15,10 +15,10 @@
     align-items: flex-start;
   }
   .small {
-    gap: 4px;
+    gap: 0.25rem;
   }
   .large {
-    gap: 12px;
+    gap: 0.75rem;
   }
   .wrap {
     flex-wrap: wrap;

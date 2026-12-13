@@ -44,6 +44,7 @@
   {value}
   placeholder={placeholder || undefined}
   {disabled}
+  title={disabled && value !== '' ? value : undefined}
   style:width
   use:focus
   oninput={(e) => {
@@ -60,6 +61,9 @@
 <style>
   input {
     max-width: var(--field-max-width);
+  }
+  input:disabled {
+    text-overflow: ellipsis;
   }
   .invalid {
     background: var(--danger-bg);

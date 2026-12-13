@@ -19,7 +19,7 @@
   .row-actions {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 0.25rem;
   }
   .slot {
     display: inline-flex;

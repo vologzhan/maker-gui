@@ -47,8 +47,8 @@
     display: grid;
     grid-template-columns: subgrid;
     align-items: center;
-    padding: 2px 4px;
-    margin: 0 -4px;
+    padding: 0.125rem 0.25rem;
+    margin: 0 -0.25rem;
     border-radius: 4px;
     cursor: pointer;
   }
@@ -56,6 +56,8 @@
     background: var(--badge);
   }
   .name {
+    min-width: 0;
+    overflow-wrap: anywhere;
     justify-self: start;
     text-decoration: none;
     user-select: text;
@@ -65,7 +67,7 @@
     grid-column: -2;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 0.25rem;
     cursor: default;
   }
 </style>

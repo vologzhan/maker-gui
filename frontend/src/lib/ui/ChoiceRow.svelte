@@ -69,7 +69,7 @@
     min-width: 0;
   }
   .first {
-    padding-left: calc(var(--depth) * 16px);
+    padding-left: calc(var(--depth) * 1rem);
   }
   .whole {
     grid-column: 1 / 3;
@@ -80,7 +80,7 @@
   .name {
     display: flex;
     align-items: baseline;
-    gap: 6px;
+    gap: 0.375rem;
   }
   .value {
     min-width: 0;

@@ -21,7 +21,7 @@
     flex: none;
     font: inherit;
     font-size: var(--font-small);
-    padding: 2px 6px;
+    padding: 0.125rem 0.375rem;
     border: 1px solid var(--border);
     border-radius: 3px;
     background: var(--surface);

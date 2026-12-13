@@ -57,14 +57,14 @@
         {#if open}
           {@render head()}
         {:else}
-          <ControlSlot>
-            <span class="summary-name" title={node.name}><NodeName {node} /></span>
+          <div class="summary">
+            <span class="summary-name" class:wide={summary.details === null} title={node.name}><NodeName {node} /></span>
             <span class="summary-mark">{summary.mark}</span>
             {#if summary.details !== null}<span class="summary-details" title={summary.details}>{summary.details}</span>{/if}
-            <span class="summary-count">{summary.count}</span>
-          </ControlSlot>
+            <span class="summary-count" title={summary.count}>{summary.count}</span>
+          </div>
         {/if}
-        {#if actions}<ControlSlot>{@render actions()}</ControlSlot>{/if}
+        {#if actions}<div class="actions"><ControlSlot>{@render actions()}</ControlSlot></div>{/if}
       </ControlRow>
     </div>
     {#if open}
@@ -77,7 +77,19 @@
 
 <style>
   .collapse-row.open {
-    margin-bottom: 8px;
+    margin-bottom: 0.5rem;
+  }
+  .actions {
+    flex: none;
+    margin-left: auto;
+  }
+  .summary {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: var(--control-height);
   }
   .summary-name,
   .summary-mark,
@@ -88,34 +100,49 @@
     white-space: nowrap;
   }
   .summary-name {
-    width: 200px;
-    padding: 4px 0;
+    flex: 0 1000 var(--field-max-width);
+    min-width: 3rem;
+    padding: 0.25rem 0;
     font-weight: 600;
   }
+  .summary-name.wide {
+    flex-basis: 28rem;
+  }
   .summary-mark {
-    width: 40px;
+    flex: none;
+    width: 2.5rem;
     font-size: var(--font-small);
     color: var(--muted);
   }
   .summary-details {
-    width: 240px;
+    flex: 1 1 0;
+    min-width: 0;
   }
   .summary-count {
-    width: 150px;
+    flex: 0 1 9.5rem;
+    min-width: 0;
     color: var(--muted);
   }
+  @container panel (max-width: 40rem) {
+    .summary-details {
+      display: none;
+    }
+  }
   .collapse-block {
-    width: max-content;
-    margin: 0 -8px;
-    padding: 4px 8px;
+    margin: 0 -0.5rem;
+    padding: 0.25rem 0.5rem;
     border-radius: 6px;
     font-size: var(--font-base);
   }
   .collapse-head {
     cursor: pointer;
   }
+  .collapse-head :global(.field) {
+    flex: 0 1 var(--field-max-width);
+    min-width: 0;
+  }
   .collapse-head :global(input[type='text']) {
-    width: var(--input-width);
+    width: 100%;
   }
   .chevron {
     flex: none;
@@ -137,17 +164,17 @@
     transform: rotate(90deg);
   }
   .collapse-body {
-    margin: 4px 0 0 calc(var(--icon-base) + 4px);
-    padding-left: 12px;
+    margin: 0.25rem 0 0 calc(var(--icon-base) + 0.25rem);
+    padding-left: 0.75rem;
     border-left: 2px solid var(--badge);
     --field-gap: 0;
   }
   .collapse-body :global(.list-add) {
-    margin: 2px 0 4px;
+    margin: 0.125rem 0 0.25rem;
   }
   .collapse-body :global(th),
   .collapse-body :global(td) {
-    padding-top: 2px;
-    padding-bottom: 2px;
+    padding-top: 0.125rem;
+    padding-bottom: 0.125rem;
   }
 </style>
