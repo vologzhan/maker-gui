@@ -5,11 +5,11 @@
   import InlineRename from './InlineRename.svelte'
   import type { TreeEntity, TreeService } from '../api/response/tree'
   import type { TreeNode } from './tree'
+  import NodeName from './ui/NodeName.svelte'
   import StatusDot from './ui/StatusDot.svelte'
   import { composeStore } from './compose.svelte'
   import { migrationError, migrationOf } from './migration'
   import { dockerStatus } from './panel/compose'
-  import { treeIssues } from './issues.svelte'
 
   let {
     node,
@@ -49,7 +49,6 @@
     endpoint: icons.letterC,
   }
   const kindIcon = $derived(KIND_ICON[node.kind])
-  const issue = $derived(treeIssues.of(node.key))
   const service = $derived(node.kind === 'service' ? (node.data as TreeService) : null)
   const docker = $derived(service?.has_docker ? dockerStatus(composeStore.of(node.id)) : null)
   const migration = $derived(service ? migrationOf(node) : null)
@@ -85,7 +84,7 @@
   {:else}
     <button class="label" onclick={() => onselect(node)}>
       {#if kindIcon}<span class="kind-icon"><Icon icon={kindIcon} strokeWidth={2} /></span>{/if}
-      <span class="name" class:draft={node.draft} class:issue-error={issue === 'error'} class:issue-warning={issue === 'warning'}>{node.name}</span>
+      <NodeName {node} />
       {#if template}<span class="badge">{template}</span>{/if}
       {#if m2m}<span class="m2m-mark">{TEXT.m2mMark}</span>{/if}
       {#if docker}<StatusDot {...docker} />{/if}
@@ -147,25 +146,6 @@
     display: inline-flex;
     margin-right: -2px;
     color: var(--muted);
-  }
-  .issue-error,
-  .issue-warning {
-    text-decoration-line: underline;
-    text-decoration-skip-ink: none;
-    text-underline-offset: 3px;
-  }
-  .issue-error {
-    text-decoration-style: wavy;
-    text-decoration-color: var(--danger);
-  }
-  .issue-warning {
-    text-decoration-style: dotted;
-    text-decoration-thickness: 2px;
-    text-decoration-color: var(--warn-line);
-  }
-  .draft {
-    font-style: italic;
-    opacity: 0.7;
   }
   .badge {
     font-size: var(--font-small);

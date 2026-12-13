@@ -4,6 +4,12 @@ import { render } from 'svelte/server'
 import type { TreeEntity, TreeService } from '../../api/response/tree'
 import { buildTree, flatten, type TreeNode } from '../tree'
 import SectionPanel from './SectionPanel.svelte'
+import { openRows } from './openRows.svelte'
+
+function opened(section: TreeNode): TreeNode {
+  for (const child of section.children) openRows.set(child, true)
+  return section
+}
 
 function entitiesSection(): TreeNode {
   const ent: TreeEntity = { draft: false, errors: [], id: 'ent', saved_name: '', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
@@ -38,7 +44,7 @@ describe('SectionPanel: контроллеры с редактируемыми e
     }
     const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controllers')
     if (!section) throw new Error('нет раздела контроллеров')
-    const html = strip(render(SectionPanel, { props: { node: section } }).body)
+    const html = strip(render(SectionPanel, { props: { node: opened(section) } }).body)
     expect(html).toMatch(/<div class="collapse-head[^"]*"[^>]*>[\s\S]*?<button class="chevron[^"]*"[^>]*aria-label="Collapse"[\s\S]*?value="item"[\s\S]*?value="\/api\/item"[\s\S]*?aria-label="Go to controller"[\s\S]*?aria-label="Delete controller"/)
     const table = html.slice(html.indexOf('<table'), html.indexOf('</table>'))
     expect(table).toMatch(/<th[^>]*>Name<\/th>\s*<th[^>]*>Method<\/th>\s*<th[^>]*>Path<\/th>/)
@@ -57,7 +63,7 @@ describe('SectionPanel: заголовок раздела групп контр�
 
 describe('SectionPanel: список детей, плюсы под списком и удаление в строке (FAQ 5, 11)', () => {
   it('показывает таблицы, корзину в строке, «+ Таблица» под списком, без «+ Таблица m2m»; в строке — галочка many-to-many', () => {
-    const html = render(SectionPanel, { props: { node: entitiesSection() } }).body
+    const html = render(SectionPanel, { props: { node: opened(entitiesSection()) } }).body
     expect(html).toContain('value="product"')
     expect(html).toContain('aria-label="Delete table"')
     const end = html.lastIndexOf('Add column')
@@ -67,14 +73,14 @@ describe('SectionPanel: список детей, плюсы под списко�
   })
 
   it('строка таблицы — сворачивание, поле имени со значком перехода к таблице и корзина', () => {
-    const html = strip(render(SectionPanel, { props: { node: entitiesSection() } }).body)
+    const html = strip(render(SectionPanel, { props: { node: opened(entitiesSection()) } }).body)
     expect(html).toMatch(/<div class="collapse-head[^"]*"[^>]*>[\s\S]*?<button class="chevron[^"]*"[^>]*aria-label="Collapse"[\s\S]*?value="product"[\s\S]*?aria-label="Go to table"[\s\S]*?aria-label="Delete table"/)
   })
 })
 
 describe('SectionPanel: блок колонок под каждой таблицей', () => {
-  it('под строкой таблицы — таблица колонок как на странице таблицы, без заголовка «Columns» и без «Relations», раскрыт по умолчанию', () => {
-    const html = strip(render(SectionPanel, { props: { node: entitiesSection() } }).body)
+  it('под строкой таблицы — таблица колонок как на странице таблицы, без заголовка «Columns» и без «Relations»', () => {
+    const html = strip(render(SectionPanel, { props: { node: opened(entitiesSection()) } }).body)
     const row = html.indexOf('value="product"')
     expect(row).toBeGreaterThan(-1)
     expect(html.indexOf('>Name</th>')).toBeGreaterThan(row)
@@ -105,7 +111,7 @@ describe('SectionPanel: блок на каждый контроллер', () => 
     }
     const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controllers')
     if (!section) throw new Error('нет раздела контроллеров')
-    const html = strip(render(SectionPanel, { props: { node: section } }).body)
+    const html = strip(render(SectionPanel, { props: { node: opened(section) } }).body)
     const blocks = html.split('<div class="collapse-block').slice(1)
     expect(blocks).toHaveLength(2)
     expect(blocks[0]).toContain('value="item"')
@@ -137,7 +143,7 @@ const homeServices = () => [
   homeService({ id: 'm', name: 'maker-gui', template: 'maker', fixed: true }),
 ]
 
-const home = (services: TreeService[]) => strip(render(SectionPanel, { props: { node: servicesNode(services) } }).body)
+const home = (services: TreeService[]) => strip(render(SectionPanel, { props: { node: opened(servicesNode(services)) } }).body)
 
 describe('SectionPanel: список сервисов', () => {
   it('«+ Service» под списком', () => {

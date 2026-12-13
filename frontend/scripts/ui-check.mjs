@@ -304,6 +304,10 @@ async function shoot(page, base, out, svc, self, /** @type {Set<string> | null} 
     if (!box) throw new Error('строка блока не видна')
     await row.click({ position: { x: box.width - 4, y: 10 } })
   }
+  const expandRows = async () => {
+    const closed = page.locator('.collapse-row .chevron[aria-expanded=false]')
+    while ((await closed.count()) > 0) await closed.first().click()
+  }
   const hover = async (/** @type {import('playwright').Locator} */ trash, /** @type {string} */ file) => {
     await trash.hover()
     await page.waitForTimeout(100)
@@ -359,6 +363,8 @@ async function shoot(page, base, out, svc, self, /** @type {Set<string> | null} 
   await page.keyboard.press('Escape')
 
   await open(page, base, [svc, 'controllers'])
+  await shot('09a-page-controllers-collapsed')
+  await expandRows()
   await shot('09-page-controllers')
   await hover(page.locator('.collapse-head').first().getByRole('button', { name: 'Delete controller' }), '09b-hover-remove-controller')
   await hover(page.locator('tbody tr').first().getByRole('button', { name: 'Delete endpoint' }), '09c-hover-remove-endpoint')
@@ -423,6 +429,8 @@ async function shoot(page, base, out, svc, self, /** @type {Set<string> | null} 
   await pathInput.fill('')
   await pathInput.blur()
   await open(page, base, [svc, 'entities'])
+  await shot('12a-page-entities-collapsed')
+  await expandRows()
   await shot('12-page-entities')
   await page.getByRole('button', { name: 'Delete table' }).first().hover()
   await shot('12c-hover-remove-entity')
