@@ -13,7 +13,7 @@ description: Скриншоты интерфейса maker-gui на одинак
 
 ```bash
 cd frontend   # из корня репозитория maker-gui
-npm run ui-check -- <абсолютный путь папки для скриншотов> [кадр...]
+npm run ui-check -- <папка для скриншотов, путь относительно frontend/> [кадр...]
 # или: node scripts/ui-check.mjs <папка> [кадр...]
 ```
 
