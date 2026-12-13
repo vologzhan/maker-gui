@@ -15,7 +15,7 @@
   }: {
     icon: IconDef
     label: string
-    variant: 'add' | 'danger' | 'neutral'
+    variant: 'add' | 'muted' | 'danger' | 'neutral'
     size?: IconSize
     strokeWidth?: number
     text?: string
@@ -54,6 +54,12 @@
   .icon-button.add {
     color: var(--add);
   }
+  .icon-button.muted {
+    color: var(--muted);
+  }
+  .icon-button.muted:is(:hover, :focus-visible):not(:disabled) {
+    color: var(--add);
+  }
   .icon-button.danger {
     color: var(--danger);
   }
@@ -61,6 +67,6 @@
     color: var(--accent);
   }
   .text {
-    font-size: var(--font-large);
+    font-size: var(--font-base);
   }
 </style>

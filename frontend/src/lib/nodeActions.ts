@@ -85,7 +85,7 @@ export function columnActions(node: TreeNode): RunAction[] {
     add(addProps('column'), node, () => addColumn(node.id)),
     ...timestampColumns
       .filter((c) => !hasColumn(attributes, c.name))
-      .map((c) => add(addProps('column', c.name), node, () => addTimestampColumn(node.id, c))),
+      .map((c): RunAction => ({ ...add(addProps('column', c.name), node, () => addTimestampColumn(node.id, c)), style: 'add-muted' })),
   ]
 }
 

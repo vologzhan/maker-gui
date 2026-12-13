@@ -30,7 +30,7 @@ type Text = { label: string; text: string }
 
 export type MenuItem =
   | (Text & { op: 'create'; request: CreateRequest })
-  | (Text & { op: 'run'; style: 'add' | 'plain'; page: TreeNode | null; disabled?: boolean; run: () => unknown })
+  | (Text & { op: 'run'; style: 'add' | 'add-muted' | 'plain'; page: TreeNode | null; disabled?: boolean; run: () => unknown })
   | (Text & { op: 'rename'; node: TreeNode })
   | (Text & { op: 'delete'; node: TreeNode })
 

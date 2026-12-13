@@ -28,6 +28,8 @@ describe('EntityForm: «+ created_at», «+ updated_at», «+ deleted_at» по�
     expect(at('updated_at')).toBeGreaterThan(html.indexOf('aria-label="Add column"'))
     expect(at('deleted_at')).toBeGreaterThan(at('updated_at'))
     expect(html).not.toMatch(/<button[^>]*disabled[^>]*aria-label="Add column/)
+    expect(html).toMatch(/<button class="icon-button add[^>]*aria-label="Add column"/)
+    expect(html).toMatch(/<button class="icon-button muted[^>]*aria-label="Add column updated_at"/)
   })
 })
 
