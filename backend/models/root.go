@@ -45,7 +45,7 @@ func (r *Root) Services() ([]*Service, error) {
 				continue
 			}
 
-			_ = newService(node, r, nil, nil)
+			_ = newService(node, r, r.apiOnDisk(name))
 		}
 	}
 

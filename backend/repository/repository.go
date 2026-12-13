@@ -6,10 +6,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
-	models2 "github.com/vologzhan/maker-gui/backend/models"
+	models2 "github.com/vologzhan/maker-gui/models"
 )
 
-type Repository struct {
+type Repositories struct {
 	roots      []*models2.Root
 	services   map[uuid.UUID]*models2.Service
 	entities   map[uuid.UUID]*models2.Entity
@@ -17,6 +17,7 @@ type Repository struct {
 
 	controllers map[uuid.UUID]*models2.Controller
 	endpoints   map[uuid.UUID]*models2.Endpoint
+	files       map[uuid.UUID]*models2.DtoFile
 	dtos        map[uuid.UUID]*models2.Dto
 	fields      map[uuid.UUID]*models2.Field
 
@@ -27,6 +28,7 @@ type Repository struct {
 	attrDrafts       drafts[models2.AttributeValues]
 	controllerDrafts drafts[models2.ControllerValues]
 	endpointDrafts   drafts[models2.EndpointValues]
+	fileDrafts       drafts[models2.DtoFileValues]
 	dtoDrafts        drafts[models2.DtoValues]
 	fieldDrafts      drafts[models2.FieldValues]
 	reloadLinks      map[string][]draftLink
@@ -39,13 +41,13 @@ type Repository struct {
 	migrations map[uuid.UUID]*migration
 }
 
-func New(sets ...models2.TemplateSet) *Repository {
+func New(sets ...models2.TemplateSet) *Repositories {
 	roots := make([]*models2.Root, len(sets))
 	for i, set := range sets {
 		roots[i] = models2.NewRoot(set)
 	}
 
-	r := &Repository{roots: roots, reloadLinks: map[string][]draftLink{}}
+	r := &Repositories{roots: roots, reloadLinks: map[string][]draftLink{}}
 	r.clear()
 
 	for _, root := range roots {
@@ -58,19 +60,20 @@ func New(sets ...models2.TemplateSet) *Repository {
 
 // clear забывает прочитанные модели и текущие миграции: после перечитывания исходников их
 // идентификаторы больше не действительны.
-func (r *Repository) clear() {
+func (r *Repositories) clear() {
 	r.services = make(map[uuid.UUID]*models2.Service)
 	r.entities = make(map[uuid.UUID]*models2.Entity)
 	r.attributes = make(map[uuid.UUID]*models2.Attribute)
 	r.controllers = make(map[uuid.UUID]*models2.Controller)
 	r.endpoints = make(map[uuid.UUID]*models2.Endpoint)
+	r.files = make(map[uuid.UUID]*models2.DtoFile)
 	r.dtos = make(map[uuid.UUID]*models2.Dto)
 	r.fields = make(map[uuid.UUID]*models2.Field)
 	r.migrations = make(map[uuid.UUID]*migration)
 }
 
 // Reload перечитывает исходники всех наборов шаблонов.
-func (r *Repository) Reload() error {
+func (r *Repositories) Reload() error {
 	for _, root := range r.roots {
 		if err := root.Reload(); err != nil {
 			return err
@@ -81,12 +84,12 @@ func (r *Repository) Reload() error {
 }
 
 // Roots — наборы шаблонов в порядке подключения; первый — основной.
-func (r *Repository) Roots() []*models2.Root {
+func (r *Repositories) Roots() []*models2.Root {
 	return r.roots
 }
 
 // Root — набор шаблонов по имени; пустое имя — основной набор.
-func (r *Repository) Root(name string) (*models2.Root, error) {
+func (r *Repositories) Root(name string) (*models2.Root, error) {
 	for _, root := range r.roots {
 		if name == "" || root.Name() == name {
 			return root, nil
@@ -96,7 +99,7 @@ func (r *Repository) Root(name string) (*models2.Root, error) {
 	return nil, notFound("repository: template set '%s' not found", name)
 }
 
-func (r *Repository) Service(id uuid.UUID) (*models2.Service, error) {
+func (r *Repositories) Service(id uuid.UUID) (*models2.Service, error) {
 	s, ok := r.services[id]
 	if !ok {
 		return nil, notFound("repository: service '%s' not found", id)
@@ -105,14 +108,14 @@ func (r *Repository) Service(id uuid.UUID) (*models2.Service, error) {
 	return s, nil
 }
 
-func (r *Repository) CreateService(s *models2.Service) {
+func (r *Repositories) CreateService(s *models2.Service) {
 	if _, ok := r.services[s.Id()]; !ok {
 		r.services[s.Id()] = s
 		r.adoptDraftLinks(s.Id())
 	}
 }
 
-func (r *Repository) Entity(id uuid.UUID) (*models2.Entity, error) {
+func (r *Repositories) Entity(id uuid.UUID) (*models2.Entity, error) {
 	e, ok := r.entities[id]
 	if !ok {
 		return nil, notFound("repository: entity '%s' not found", id)
@@ -121,7 +124,7 @@ func (r *Repository) Entity(id uuid.UUID) (*models2.Entity, error) {
 	return e, nil
 }
 
-func (r *Repository) CreateEntity(e *models2.Entity) {
+func (r *Repositories) CreateEntity(e *models2.Entity) {
 	if _, ok := r.entities[e.Id()]; !ok {
 		r.entities[e.Id()] = e
 		r.adoptDraftLinks(e.Id())
@@ -129,7 +132,7 @@ func (r *Repository) CreateEntity(e *models2.Entity) {
 }
 
 // DeleteEntity забывает таблицу e и её колонки.
-func (r *Repository) DeleteEntity(e *models2.Entity) {
+func (r *Repositories) DeleteEntity(e *models2.Entity) {
 	for id, a := range r.attributes {
 		if a.Entity() == e {
 			delete(r.attributes, id)
@@ -138,7 +141,7 @@ func (r *Repository) DeleteEntity(e *models2.Entity) {
 	delete(r.entities, e.Id())
 }
 
-func (r *Repository) Attribute(id uuid.UUID) (*models2.Attribute, error) {
+func (r *Repositories) Attribute(id uuid.UUID) (*models2.Attribute, error) {
 	a, ok := r.attributes[id]
 	if !ok {
 		return nil, notFound("repository: attribute '%s' not found", id)
@@ -147,18 +150,18 @@ func (r *Repository) Attribute(id uuid.UUID) (*models2.Attribute, error) {
 	return a, nil
 }
 
-func (r *Repository) CreateAttribute(a *models2.Attribute) {
+func (r *Repositories) CreateAttribute(a *models2.Attribute) {
 	if _, ok := r.attributes[a.Id()]; !ok {
 		r.attributes[a.Id()] = a
 		r.adoptDraftLinks(a.Id())
 	}
 }
 
-func (r *Repository) DeleteAttribute(a *models2.Attribute) {
+func (r *Repositories) DeleteAttribute(a *models2.Attribute) {
 	delete(r.attributes, a.Id())
 }
 
-func (r *Repository) Controller(id uuid.UUID) (*models2.Controller, error) {
+func (r *Repositories) Controller(id uuid.UUID) (*models2.Controller, error) {
 	c, ok := r.controllers[id]
 	if !ok {
 		return nil, notFound("repository: controller '%s' not found", id)
@@ -167,26 +170,21 @@ func (r *Repository) Controller(id uuid.UUID) (*models2.Controller, error) {
 	return c, nil
 }
 
-func (r *Repository) CreateController(c *models2.Controller) {
+func (r *Repositories) CreateController(c *models2.Controller) {
 	if _, ok := r.controllers[c.Id()]; !ok {
 		r.controllers[c.Id()] = c
 		r.adoptDraftLinks(c.Id())
 	}
 }
 
-func (r *Repository) DeleteController(c *models2.Controller) {
+func (r *Repositories) DeleteController(c *models2.Controller) {
 	for _, e := range c.MustEndpoints() {
 		r.DeleteEndpoint(e)
-	}
-	for _, d := range r.dtos {
-		if d.Controller() == c {
-			r.DeleteDto(d)
-		}
 	}
 	delete(r.controllers, c.Id())
 }
 
-func (r *Repository) Endpoint(id uuid.UUID) (*models2.Endpoint, error) {
+func (r *Repositories) Endpoint(id uuid.UUID) (*models2.Endpoint, error) {
 	e, ok := r.endpoints[id]
 	if !ok {
 		return nil, notFound("repository: endpoint '%s' not found", id)
@@ -195,23 +193,44 @@ func (r *Repository) Endpoint(id uuid.UUID) (*models2.Endpoint, error) {
 	return e, nil
 }
 
-func (r *Repository) CreateEndpoint(e *models2.Endpoint) {
+func (r *Repositories) CreateEndpoint(e *models2.Endpoint) {
 	if _, ok := r.endpoints[e.Id()]; !ok {
 		r.endpoints[e.Id()] = e
 		r.adoptDraftLinks(e.Id())
 	}
 }
 
-func (r *Repository) DeleteEndpoint(e *models2.Endpoint) {
-	for id, f := range r.fields {
-		if f.Endpoint() == e {
-			delete(r.fields, id)
-		}
-	}
+func (r *Repositories) DeleteEndpoint(e *models2.Endpoint) {
 	delete(r.endpoints, e.Id())
 }
 
-func (r *Repository) Dto(id uuid.UUID) (*models2.Dto, error) {
+func (r *Repositories) DtoFile(id uuid.UUID) (*models2.DtoFile, error) {
+	f, ok := r.files[id]
+	if !ok {
+		return nil, notFound("repository: file '%s' not found", id)
+	}
+
+	return f, nil
+}
+
+func (r *Repositories) CreateDtoFile(f *models2.DtoFile) {
+	if _, ok := r.files[f.Id()]; !ok {
+		r.files[f.Id()] = f
+		r.adoptDraftLinks(f.Id())
+	}
+}
+
+// DeleteDtoFile забывает файл f и его Dto.
+func (r *Repositories) DeleteDtoFile(f *models2.DtoFile) {
+	for _, d := range r.dtos {
+		if d.File() == f {
+			r.DeleteDto(d)
+		}
+	}
+	delete(r.files, f.Id())
+}
+
+func (r *Repositories) Dto(id uuid.UUID) (*models2.Dto, error) {
 	d, ok := r.dtos[id]
 	if !ok {
 		return nil, notFound("repository: dto '%s' not found", id)
@@ -220,14 +239,14 @@ func (r *Repository) Dto(id uuid.UUID) (*models2.Dto, error) {
 	return d, nil
 }
 
-func (r *Repository) CreateDto(d *models2.Dto) {
+func (r *Repositories) CreateDto(d *models2.Dto) {
 	if _, ok := r.dtos[d.Id()]; !ok {
 		r.dtos[d.Id()] = d
 		r.adoptDraftLinks(d.Id())
 	}
 }
 
-func (r *Repository) DeleteDto(d *models2.Dto) {
+func (r *Repositories) DeleteDto(d *models2.Dto) {
 	for id, f := range r.fields {
 		if f.Dto() == d {
 			delete(r.fields, id)
@@ -236,7 +255,7 @@ func (r *Repository) DeleteDto(d *models2.Dto) {
 	delete(r.dtos, d.Id())
 }
 
-func (r *Repository) Field(id uuid.UUID) (*models2.Field, error) {
+func (r *Repositories) Field(id uuid.UUID) (*models2.Field, error) {
 	f, ok := r.fields[id]
 	if !ok {
 		return nil, notFound("repository: field '%s' not found", id)
@@ -245,19 +264,19 @@ func (r *Repository) Field(id uuid.UUID) (*models2.Field, error) {
 	return f, nil
 }
 
-func (r *Repository) CreateField(f *models2.Field) {
+func (r *Repositories) CreateField(f *models2.Field) {
 	if _, ok := r.fields[f.Id()]; !ok {
 		r.fields[f.Id()] = f
 		r.adoptDraftLinks(f.Id())
 	}
 }
 
-func (r *Repository) DeleteField(f *models2.Field) {
+func (r *Repositories) DeleteField(f *models2.Field) {
 	delete(r.fields, f.Id())
 }
 
 // DeleteService забывает сервис и всё прочитанное в нём.
-func (r *Repository) DeleteService(s *models2.Service) {
+func (r *Repositories) DeleteService(s *models2.Service) {
 	for id, e := range r.entities {
 		if e.Service() == s {
 			delete(r.entities, id)
@@ -278,14 +297,9 @@ func (r *Repository) DeleteService(s *models2.Service) {
 			delete(r.endpoints, id)
 		}
 	}
-	for id, d := range r.dtos {
-		if d.Controller().Service() == s {
-			delete(r.dtos, id)
-		}
-	}
-	for id, f := range r.fields {
-		if f.Controller().Service() == s {
-			delete(r.fields, id)
+	for _, f := range r.files {
+		if f.Service() == s {
+			r.DeleteDtoFile(f)
 		}
 	}
 

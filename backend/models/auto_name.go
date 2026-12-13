@@ -152,6 +152,51 @@ func linkTableParts(name string, targets [LinkSlots]string) ([LinkSlots]string, 
 	return [LinkSlots]string{}, false
 }
 
+// DtoParts — имена, из которых составлено автоимя Dto, выбранного у endpoint (№25).
+type DtoParts struct{ Controller, Endpoint string }
+
+// empty — у черновика нет имени: автоимя из одной части не отличить от ручного.
+func (p DtoParts) empty() bool { return p.Controller == "" || p.Endpoint == "" }
+
+func (p DtoParts) base() string { return SnakeName(p.Controller + "_" + p.Endpoint) }
+
+// DtoAutoName — свободное имя Dto для endpoint: <контроллер>_<endpoint>, занятое — с номером от 2.
+// taken — имена Dto раздела; имена их фабрик тоже заняты (CheckDtoNameFree).
+func DtoAutoName(controller, endpoint string, taken []string) string {
+	return freeDtoName(DtoParts{controller, endpoint}.base(), taken)
+}
+
+func freeDtoName(base string, taken []string) string {
+	var names []Named
+	for _, name := range taken {
+		names = append(names, Named{Name: name}, Named{Name: factoryPrefix + name})
+		if dto, ok := strings.CutPrefix(name, factoryPrefix); ok {
+			names = append(names, Named{Name: dto})
+		}
+	}
+
+	return SnakeName(FreeName(base, names, SnakeName))
+}
+
+// RenamedDtoName — имя Dto с автоименем name, когда контроллер или endpoint переименован: номер
+// сохраняется, а если такое имя занято (taken — остальные Dto раздела) — берётся свободный. false —
+// имя ручное или не меняется (№29).
+func RenamedDtoName(name string, from, to DtoParts, taken []string) (string, bool) {
+	if from.empty() || to.empty() {
+		return "", false
+	}
+	// номер без подчёркивания: user_create2 (SnakeName)
+	number, ok := strings.CutPrefix(name, from.base())
+	if !ok || number != "" && !numbered(from.base()+"_"+number, from.base()) || from.base() == to.base() {
+		return "", false
+	}
+	if renamed := to.base() + number; freeDtoName(renamed, taken) == renamed {
+		return renamed, true
+	}
+
+	return freeDtoName(to.base(), taken), true
+}
+
 // numbered — name равно base или base_N, где N от 2 (номера FreeName).
 func numbered(name, base string) bool {
 	if name == base {

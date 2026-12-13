@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import type { TreeAttribute, TreeEndpoint, TreeField, TreeGet, TreeService } from '../api/response/tree'
+import type { TreeAttribute, TreeDto, TreeDtoFile, TreeEndpoint, TreeField, TreeGet, TreeService } from '../api/response/tree'
 import {
   buildTree,
+  dtoUsages,
   flatten,
   hashFromPath,
   pathFromHash,
   resolveLegacyPath,
   resolveSelection,
   type TreeNode,
+  usageLabel,
 } from './tree'
 
-function field(id: string, name: string, draft = false): TreeField {
-  return { id, saved_name: '', name, type: 'string', array: false, optional: false, source: 'json', draft, errors: draft ? [{ name: 'type', message: 'required' }] : [] }
+function field(id: string, name: string, draft = false, dtoId: string | null = null): TreeField {
+  return { id, saved_name: '', name, type: 'string', array: false, optional: false, header: '', draft, errors: draft ? [{ name: 'type', message: 'required' }] : [],
+    from_path: false, from_header: false, from_body: true, from_query: false, dto_id: dtoId }
 }
 
 function attribute(id: string, name: string): TreeAttribute {
@@ -20,8 +23,16 @@ function attribute(id: string, name: string): TreeAttribute {
   }
 }
 
-function endpoint(id: string, name: string, request: TreeField[] = [], response: TreeField[] = []): TreeEndpoint {
-  return { id, saved_name: '', name, method: 'Post', path: '/x', full_path: '/api/x/x', draft: false, errors: [], request, response }
+function dto(id: string, name: string, fields: TreeField[] = []): TreeDto {
+  return { id, saved_name: '', name, fields, draft: false, errors: [] }
+}
+
+function file(id: string, name: string, dtos: TreeDto[]): TreeDtoFile {
+  return { id, saved_name: '', name, dtos, draft: false, errors: [] }
+}
+
+function endpoint(id: string, name: string, requestId: string | null = null, responseId: string | null = null, method = 'Post'): TreeEndpoint {
+  return { id, saved_name: '', name, method, path: '/x', full_path: '/api/x/x', draft: false, errors: [], request_id: requestId, response_id: responseId }
 }
 
 const goService: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
@@ -29,11 +40,12 @@ const goService: TreeService = { draft: false, errors: [], has_migrations: true,
   name: 'shop',
   template: 'go',
   has_entities: true,
-  has_controllers: true,
-  has_fields: false,
+  has_api: false,
   fixed: false,
   entities: [{ draft: false, errors: [], id: 'ent', saved_name: '', name: 'product', attributes: [attribute('col', 'title')], m2m: false, link_columns: [], link_tables: [], relations: [] }],
   controllers: [],
+  requests: [],
+  responses: [],
 }
 
 const makerService: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
@@ -41,21 +53,16 @@ const makerService: TreeService = { draft: false, errors: [], has_migrations: fa
   name: 'maker-gui',
   template: 'maker',
   has_entities: false,
-  has_controllers: true,
-  has_fields: true,
+  has_api: true,
   fixed: true,
   entities: [],
   controllers: [
-    { draft: false, errors: [], 
-      id: 'ctl',
-      saved_name: '', name: 'field',
-      path: '/api/field',
-      endpoints: [
-        endpoint('ep', 'create', [field('f1', 'name'), field('f2', 'kind', true)], [field('r1', 'id')]),
-      ],
-      dtos: [{ draft: false, errors: [], id: 'dto', saved_name: '', name: 'FieldItem', fields: [field('d1', 'value')] }],
+    { draft: false, errors: [], id: 'ctl', saved_name: '', name: 'field', path: '/api/field',
+      endpoints: [endpoint('ep', 'create', 'req', 'res', 'GET')],
     },
   ],
+  requests: [file('fr', 'field', [dto('req', 'FieldCreate', [field('f1', 'name'), field('f2', 'kind', true), field('f3', 'owner', false, 'res')])])],
+  responses: [file('fs', 'field', [dto('res', 'FieldItem', [field('d1', 'value')])])],
 }
 
 const data: TreeGet = { templates: ['go', 'maker'], field_types: [], column_types: [], services: [goService, makerService] }
@@ -75,39 +82,52 @@ describe('buildTree', () => {
     expect(roots[0].children[0].path).toEqual(['shop'])
   })
 
-  it('сервис go получает разделы «Контроллеры» и «Таблицы»', () => {
-    const roots = buildTree(data)[0].children
-    const go = roots[0]
-    expect(go.name).toBe('shop')
-    expect(go.children.map((c) => c.kind)).toEqual(['controllers', 'entities'])
-    expect(go.children.map((c) => c.name)).toEqual(['Controllers', 'Tables'])
+  it('сервис без API получает только «Tables»; у сервиса с API есть раздел API', () => {
+    const [shop, maker] = buildTree(data)[0].children
+    expect(shop.children.map((c) => c.kind)).toEqual(['entities'])
+    expect(maker.children.map((c) => c.kind)).toEqual(['api'])
   })
 
-  it('сервис maker получает только раздел «Контроллеры»', () => {
-    const maker = buildTree(data)[0].children[1]
-    expect(maker.children.map((c) => c.kind)).toEqual(['controllers'])
+  it('раздел API содержит Controller, Request и Response', () => {
+    const api = byPath(buildTree(data), 'maker-gui', 'api')
+    expect(api.name).toBe('API')
+    expect(api.children.map((c) => c.name)).toEqual(['Controllers', 'Requests', 'Responses'])
+    expect(api.children.map((c) => c.kind)).toEqual(['controllers', 'dtoSection', 'dtoSection'])
+    expect(api.children.map((c) => c.section)).toEqual([null, 'request', 'response'])
   })
 
-  it('колонки не строятся в дереве: таблица — листовой узел (п. 8 TASK)', () => {
+  it('пути узлов уникальны, у Request и Response разные сегменты', () => {
+    const paths = flatten(buildTree(data)).map((n) => n.path.join('/'))
+    expect(new Set(paths).size).toBe(paths.length)
+    expect(byPath(buildTree(data), 'maker-gui', 'api', 'requests')).toBeDefined()
+    expect(byPath(buildTree(data), 'maker-gui', 'api', 'responses')).toBeDefined()
+  })
+
+  it('файл — узел раздела с Dto внутри, Dto получает секцию файла', () => {
+    const roots = buildTree(data)
+    const dtoNode = byPath(roots, 'maker-gui', 'api', 'requests', 'field', 'FieldCreate')
+    expect(dtoNode.kind).toBe('dto')
+    expect(dtoNode.section).toBe('request')
+    expect(byPath(roots, 'maker-gui', 'api', 'responses', 'field', 'FieldItem').section).toBe('response')
+  })
+
+  it('колонки не строятся в дереве: таблица — листовой узел', () => {
     const table = byPath(buildTree(data), 'shop', 'entities', 'product')
     expect(table.kind).toBe('entity')
     expect(table.children).toEqual([])
     expect(flatten(buildTree(data)).map((n) => n.kind)).not.toContain('attribute')
   })
 
-  it('endpoint без детей: поля Request и Response в дереве не показываются (FAQ 2)', () => {
-    const ep = byPath(buildTree(data), 'maker-gui', 'controllers', 'field', 'create')
+  it('endpoint — листовой узел: поля Request и Response не строятся', () => {
+    const ep = byPath(buildTree(data), 'maker-gui', 'api', 'controllers', 'field', 'create')
     expect(ep.kind).toBe('endpoint')
     expect(ep.children).toEqual([])
   })
 
   it('у черновика endpoint тоже нет детей', () => {
     const draft: TreeEndpoint = { ...endpoint('ep-draft', 'archive'), draft: true, errors: [{ name: 'method', message: 'required' }] }
-    const svc: TreeService = {
-      ...makerService,
-      controllers: [{ ...makerService.controllers[0], endpoints: [draft] }],
-    }
-    const ep = byPath(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] }), 'maker-gui', 'controllers', 'field', 'archive')
+    const svc: TreeService = { ...makerService, controllers: [{ ...makerService.controllers[0], endpoints: [draft] }] }
+    const ep = byPath(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] }), 'maker-gui', 'api', 'controllers', 'field', 'archive')
     expect(ep.draft).toBe(true)
     expect(ep.children).toEqual([])
   })
@@ -118,72 +138,74 @@ describe('buildTree', () => {
       ...makerService,
       draft: true,
       errors,
-      controllers: [{ ...makerService.controllers[0], draft: true, errors }],
+      requests: [{ ...makerService.requests[0], draft: true, errors }],
     }
     const roots = buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })
     const service = byPath(roots, 'maker-gui')
     expect(service.draft).toBe(true)
     expect(service.errors).toEqual(errors)
-    const ctl = byPath(roots, 'maker-gui', 'controllers', 'field')
-    expect(ctl.draft).toBe(true)
-    expect(ctl.errors).toEqual(errors)
-  })
-
-  it('под контроллером нет раздела «Типы DTO» (FAQ 4): только endpoint', () => {
-    const ctl = byPath(buildTree(data), 'maker-gui', 'controllers', 'field')
-    expect(ctl.children.map((c) => c.kind)).toEqual(['endpoint'])
-    expect(flatten(buildTree(data)).some((n) => n.name === 'FieldItem' || n.name === 'Dto types')).toBe(false)
+    const dtoFileNode = byPath(roots, 'maker-gui', 'api', 'requests', 'field')
+    expect(dtoFileNode.draft).toBe(true)
+    expect(dtoFileNode.errors).toEqual(errors)
   })
 
   it('меню: фиксированный сервис без меню, сервис — меню сервиса, разделы — раздел, элементы — элемент', () => {
     const roots = buildTree(data)[0].children
     expect(roots[1].menu).toBe('none')
     expect(roots[0].menu).toBe('service')
-    expect(roots[0].children[0].menu).toBe('section')
+    expect(byPath(roots, 'shop', 'entities').menu).toBe('section')
     expect(byPath(roots, 'shop', 'entities', 'product').menu).toBe('item')
+    expect(byPath(roots, 'maker-gui', 'api', 'requests', 'field').menu).toBe('item')
   })
 
-  it('ключ узла — тип и id', () => {
-    const ep = byPath(buildTree(data), 'maker-gui', 'controllers', 'field', 'create')
-    expect(ep.key).toBe('endpoint:ep')
+  it('ключ узла — тип и id; у Request и Response ключи разные', () => {
+    const roots = buildTree(data)
+    expect(byPath(roots, 'maker-gui', 'api', 'controllers', 'field', 'create').key).toBe('endpoint:ep')
+    const keys = flatten(roots).map((n) => n.key)
+    expect(new Set(keys).size).toBe(keys.length)
   })
 })
 
-describe('resolveLegacyPath (FAQ 12)', () => {
+describe('старые адреса (FAQ 12)', () => {
   const svc = ['maker-gui', 'controllers', 'item']
 
-  it('путь поля endpoint — к endpoint', () => {
-    expect(resolveLegacyPath([...svc, 'list', 'request', 'title'])).toEqual([...svc, 'list'])
-    expect(resolveLegacyPath([...svc, 'list', 'response'])).toEqual([...svc, 'list'])
+  it('адрес endpoint и его полей ведёт на новый узел endpoint', () => {
+    const roots = buildTree(data)
+    const old = resolveLegacyPath(['maker-gui', 'controllers', 'field', 'create', 'request', 'name'])
+    expect(resolveSelection(roots, { key: null, path: old })?.key).toBe('endpoint:ep')
+    expect(resolveLegacyPath(['maker-gui', 'controllers', 'field', 'create', 'response'])).toEqual(['maker-gui', 'api', 'controllers', 'field', 'create'])
   })
 
-  it('путь DTO-типа и его поля — к контроллеру', () => {
-    expect(resolveLegacyPath([...svc, 'dtos', 'tag'])).toEqual(svc)
-    expect(resolveLegacyPath([...svc, 'dtos', 'tag', 'value'])).toEqual(svc)
+  it('адрес раздела «controllers» ведёт в раздел API', () => {
+    expect(resolveLegacyPath(['maker-gui', 'controllers'])).toEqual(['maker-gui', 'api', 'controllers'])
   })
 
-  it('endpoint с именем request не меняется; обычные пути без изменений', () => {
-    expect(resolveLegacyPath([...svc, 'request'])).toEqual([...svc, 'request'])
-    expect(resolveLegacyPath([...svc, 'list'])).toEqual([...svc, 'list'])
+  it('путь старого DTO контроллера и его поля — к контроллеру', () => {
+    expect(resolveLegacyPath([...svc, 'dtos', 'tag'])).toEqual(['maker-gui', 'api', 'controllers', 'item'])
+    expect(resolveLegacyPath([...svc, 'dtos', 'tag', 'value'])).toEqual(['maker-gui', 'api', 'controllers', 'item'])
+  })
+
+  it('endpoint с именем request не меняется; таблицы и новые адреса без изменений', () => {
+    expect(resolveLegacyPath([...svc, 'request'])).toEqual(['maker-gui', 'api', 'controllers', 'item', 'request'])
     expect(resolveLegacyPath(['shop', 'entities', 'product', 'title'])).toEqual(['shop', 'entities', 'product'])
+    expect(resolveLegacyPath(['maker-gui', 'api', 'requests', 'field', 'FieldCreate'])).toEqual(['maker-gui', 'api', 'requests', 'field', 'FieldCreate'])
   })
 })
 
 describe('resolveSelection', () => {
   it('находит узел по ключу', () => {
-    const roots = buildTree(data)[0].children
-    const hit = resolveSelection(roots, { key: 'endpoint:ep', path: [] })
-    expect(hit?.name).toBe('create')
+    const roots = buildTree(data)
+    expect(resolveSelection(roots, { key: 'endpoint:ep', path: [] })?.name).toBe('create')
   })
 
   it('если id сменились, находит по пути из имён', () => {
     const renamed: TreeGet = {
       ...data,
-      services: [goService, { ...makerService, controllers: [{ ...makerService.controllers[0], id: 'new-ctl', endpoints: [endpoint('new-ep', 'create', [], [])], dtos: [] }] }],
+      services: [goService, { ...makerService, controllers: [{ ...makerService.controllers[0], id: 'new-ctl', endpoints: [endpoint('new-ep', 'create')] }] }],
     }
     const hit = resolveSelection(buildTree(renamed), {
       key: 'endpoint:ep',
-      path: ['maker-gui', 'controllers', 'field', 'create'],
+      path: ['maker-gui', 'api', 'controllers', 'field', 'create'],
     })
     expect(hit?.id).toBe('new-ep')
   })
@@ -191,9 +213,9 @@ describe('resolveSelection', () => {
   it('узла больше нет — ближайший существующий раздел выше', () => {
     const roots = buildTree(data)
     expect(resolveSelection(roots, { key: 'entity:gone', path: ['shop', 'entities', 'gone'] })?.kind).toBe('entities')
-    expect(resolveSelection(roots, { key: 'controller:gone', path: ['maker-gui', 'controllers', 'gone'] })?.kind).toBe('controllers')
+    expect(resolveSelection(roots, { key: 'controller:gone', path: ['maker-gui', 'api', 'controllers', 'gone'] })?.kind).toBe('controllers')
+    expect(resolveSelection(roots, { key: 'dto:gone', path: ['maker-gui', 'api', 'requests', 'field', 'gone'] })?.kind).toBe('dtoFile')
     expect(resolveSelection(roots, { key: 'service:gone', path: ['gone'] })?.kind).toBe('services')
-    expect(resolveSelection(roots, { key: 'endpoint:gone', path: ['maker-gui', 'controllers', 'field', 'gone'] })?.kind).toBe('controller')
   })
 
   it('пустое дерево — null', () => {
@@ -201,9 +223,27 @@ describe('resolveSelection', () => {
   })
 })
 
+describe('dtoUsages (№36)', () => {
+  it('endpoint, который выбрал Dto как Request, и Dto с полем object на него', () => {
+    const service = byPath(buildTree(data), 'maker-gui')
+    expect(dtoUsages(service, 'req').map((n) => n.key)).toEqual(['endpoint:ep'])
+    expect(dtoUsages(service, 'res').map((n) => n.key)).toEqual(['endpoint:ep', 'dto:req'])
+  })
+
+  it('endpoint в Used by подписан контроллером: «контроллер / endpoint»', () => {
+    const service = byPath(buildTree(data), 'maker-gui')
+    expect(dtoUsages(service, 'res').map(usageLabel)).toEqual(['field / create', 'FieldCreate'])
+  })
+
+  it('Dto, которого никто не использует — пусто', () => {
+    const service = byPath(buildTree(data), 'maker-gui')
+    expect(dtoUsages(service, 'nobody')).toEqual([])
+  })
+})
+
 describe('hash', () => {
   it('путь из имён переживает спецсимволы', () => {
-    const path = ['svc', 'controllers', 'a/b c']
+    const path = ['svc', 'api', 'controllers', 'a/b c']
     expect(pathFromHash(hashFromPath(path))).toEqual(path)
   })
 
@@ -217,7 +257,7 @@ describe('сегмент адреса — текущее имя, у пустог
   const svc = (entities: TreeGet['services'][number]['entities']): TreeGet => ({
     templates: ['go'], field_types: [], column_types: [],
     services: [{ draft: false, errors: [], id: 'svc', name: 'shop', template: 'go', has_migrations: false, has_docker: false, saved_name: '', migration: null,
-      has_entities: true, has_controllers: false, has_fields: false, fixed: false, entities, controllers: [] }],
+      has_entities: true, has_api: false, fixed: false, entities, controllers: [], requests: [], responses: [] }],
   })
   const table = (id: string, name: string) => ({ draft: name === '', errors: [], id, saved_name: '', name, attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] })
 

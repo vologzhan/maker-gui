@@ -1,6 +1,6 @@
 import { noun, TEXT, type Entity, type ItemKind } from './dictionary'
 import { savedName, savedNodeName, type Named } from './savedName'
-import type { TreeController, TreeDto, TreeEndpoint, TreeService } from '../api/response/tree'
+import type { TreeController, TreeDto, TreeDtoFile, TreeService } from '../api/response/tree'
 import type { TreeNode } from './tree'
 import type { RemovedPart } from './ui/RemovedSummary.svelte'
 
@@ -18,19 +18,15 @@ export function removedParts(node: TreeNode): RemovedPart[] {
         ...part('controller', service.controllers),
         ...part('endpoint', service.controllers.flatMap((c) => c.endpoints)),
         ...part('entity', service.entities),
+        ...part('file', [...service.requests, ...service.responses]),
       ]
     }
-    case 'controller': {
-      const controller = node.data as TreeController
-      return [
-        ...part('endpoint', controller.endpoints),
-        ...part('dto', controller.dtos),
-      ]
-    }
-    case 'endpoint': {
-      const endpoint = node.data as TreeEndpoint
-      return part('field', [...endpoint.request, ...endpoint.response])
-    }
+    case 'controller':
+      return part('endpoint', (node.data as TreeController).endpoints)
+    case 'dtoFile':
+      return part('dto', (node.data as TreeDtoFile).dtos)
+    case 'dto':
+      return part('field', (node.data as TreeDto).fields)
     default:
       return []
   }
@@ -53,8 +49,13 @@ export function removeDialog(node: TreeNode): RemoveDialog {
     case 'entity':
       return { ...dialog('entity', name), text: '' }
     case 'controller':
+      return dialog('controller', name, parts)
     case 'endpoint':
-      return dialog(node.kind, name, parts)
+      return dialog('endpoint', name)
+    case 'dtoFile':
+      return dialog('file', name, parts)
+    case 'dto':
+      return dialog('dto', name, parts)
     default:
       return { title: TEXT.removeItemTitle(name), text: TEXT.removeItem, parts, requireName: null }
   }

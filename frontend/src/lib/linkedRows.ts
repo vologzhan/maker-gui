@@ -14,6 +14,10 @@ export type Choices = Record<string, string>
 
 export type Shown<T extends LinkRow = LinkRow> = { row: T; depth: number; parent: string | null }
 
+export type NoteGroup = 'emptied' | 'manual'
+
+export type NoteView = { key: string; group: NoteGroup; text: string; causes: string[] }
+
 const ORDER = ['unlink', 'delete', 'rename', 'keep']
 
 export function actionOf(row: LinkRow, choices: Choices): string {
@@ -24,7 +28,7 @@ function firesRow(row: LinkRow | undefined, choices: Choices, visible: Set<strin
   if (!row || !visible.has(row.id)) return false
   const action = actionOf(row, choices)
 
-  return action === 'delete' || action === 'rename'
+  return firesAction(action)
 }
 
 export function shownRows<T extends LinkRow>(links: T[], choices: Choices): Shown<T>[] {
@@ -90,6 +94,17 @@ export function shownRows<T extends LinkRow>(links: T[], choices: Choices): Show
   for (const l of links) if (depth.get(l.id) === 0) emit(l)
 
   return out
+}
+
+export function relevantNotes<T extends LinkRow>(notes: NoteView[], links: T[], choices: Choices): NoteView[] {
+  const known = new Set(links.map((l) => l.id))
+  const firing = new Set(shownRows(links, choices).filter((s) => firesAction(actionOf(s.row, choices))).map((s) => s.row.id))
+
+  return notes.filter((n) => n.causes.some((c) => !known.has(c) || firing.has(c)))
+}
+
+function firesAction(action: string): boolean {
+  return action === 'delete' || action === 'rename'
 }
 
 export function applyAll(links: LinkRow[], choices: Choices, action: string): Choices {

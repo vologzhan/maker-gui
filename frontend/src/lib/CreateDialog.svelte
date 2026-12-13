@@ -8,9 +8,9 @@
   import Checkbox from './ui/Checkbox.svelte'
   import { untrack } from 'svelte'
   import type { FieldError } from '../api/http'
-  import { submitCreate } from './actions'
-  import { createTitle, initialValues, linkTableOptions, withLink, withName, type CreateRequest } from './createDialog'
-  import { typeOptions } from './fieldType'
+  import { submitCreate, suggestDtoName } from './actions'
+  import { createTitle, initialValues, linkTableOptions, NEW_FILE, withLink, withName, type CreateRequest } from './createDialog'
+  import { OBJECT_TYPE, refName } from './fieldType'
   import { HTTP_METHODS } from './panel/requests'
   import { errorsOf, fieldMessage, messageText } from './ui/fieldErrors'
   import { notifyError } from './toasts.svelte'
@@ -21,10 +21,24 @@
   const kind = $derived(request.kind)
   const options = $derived(request.kind === 'entity' ? linkTableOptions(request.anchor) : [])
   const templates = $derived(request.kind === 'service' ? request.templates : [])
-  const typeChoices = $derived(request.kind === 'field' ? typeOptions(treeStore.fieldTypes, request.dtoNames) : [])
+  const fileIds = $derived(request.kind === 'endpointDto' ? [...request.files.map((f) => f.id), NEW_FILE] : [])
+  const fileLabel = (id: string) => {
+    if (id === NEW_FILE) return TEXT.newFile
+    const file = request.kind === 'endpointDto' ? request.files.find((f) => f.id === id) : undefined
+    return refName(file?.name ?? '', id)
+  }
   let values = $state(untrack(() => initialValues(request, treeStore.fieldTypes)))
   let errors = $state<FieldError[]>([])
   let busy = $state(false)
+
+  $effect(() => {
+    if (request.kind !== 'endpointDto') return
+    void suggestDtoName(request.anchor, request.section)
+      .then((name) => {
+        if (values.name === '') values = { ...values, name }
+      })
+      .catch(notifyError)
+  })
 
   async function submit() {
     busy = true
@@ -64,9 +78,27 @@
   {/if}
   {#if kind === 'field'}
     <LabeledField title={FIELD.type}>
-      <Select label={FIELD.type} bind:value={values.type} options={typeChoices} />
+      <Select label={FIELD.type} bind:value={values.type} options={treeStore.fieldTypes} />
       {@render below('type')}
     </LabeledField>
+    {#if values.type === OBJECT_TYPE && request.kind === 'field'}
+      <LabeledField title={FIELD.dto}>
+        <Select label={FIELD.dto} value={values.dtoId} groups={request.groups} onchange={(dtoId) => (values = { ...values, dtoId })} />
+        {@render below('dto_id')}
+      </LabeledField>
+    {/if}
+  {/if}
+  {#if kind === 'endpointDto'}
+    <LabeledField title={FIELD.file}>
+      <Select label={FIELD.file} value={values.file} options={fileIds} optionLabel={fileLabel} onchange={(file) => (values = { ...values, file })} />
+      {@render below('file_id')}
+    </LabeledField>
+    {#if values.file === NEW_FILE}
+      <LabeledField title={TEXT.newFile}>
+        <TextInput label={TEXT.newFile} bind:value={values.fileName} />
+        {@render below('file_name')}
+      </LabeledField>
+    {/if}
   {/if}
   {#if kind === 'endpoint'}
     <LabeledField title={FIELD.method}>

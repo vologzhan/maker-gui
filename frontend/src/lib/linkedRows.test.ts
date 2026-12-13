@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyAll, carryChoices, columnsOf, requestBody, setChoice, shownRows, summary, type LinkRow } from './linkedRows'
+import { applyAll, carryChoices, columnsOf, relevantNotes, requestBody, setChoice, shownRows, summary, type LinkRow } from './linkedRows'
 
 const row = (over: Partial<LinkRow> & { id: string; text: string }): LinkRow => ({
   kind: 'table',
@@ -107,5 +107,24 @@ describe('columnsOf: столбцы шапки — действия списка
     expect(columnsOf([row({ id: 'a', text: 'a', actions: ['delete', 'unlink'] }), row({ id: 'b', text: 'b', actions: ['unlink'] })])).toEqual(['unlink', 'delete'])
     expect(columnsOf([row({ id: 'a', text: 'a', actions: ['keep', 'rename'] })])).toEqual(['rename', 'keep'])
     expect(columnsOf([])).toEqual([])
+  })
+})
+
+describe('предупреждения по Causes (№20, №45)', () => {
+  const dto = row({ id: 'g1', text: 'request / user', kind: 'dto', actions: ['delete', 'keep'], default: 'delete', causes: ['root'] })
+  const field = row({ id: 'g2', text: 'response / list', kind: 'field', actions: ['unlink', 'delete'], default: 'unlink', causes: ['g1'] })
+  const notes = [
+    { key: 'emptied:0', group: 'emptied' as const, text: 'endpoint search', causes: ['root'] },
+    { key: 'manual:0', group: 'manual' as const, text: 'code of user changed', causes: ['g2'] },
+  ]
+
+  it('пункт с корнем правки виден всегда', () => {
+    expect(relevantNotes(notes, [dto, field], {}).map((n) => n.text)).toContain('endpoint search')
+  })
+
+  it('пункт, привязанный к строке, виден только пока её выбор Delete или Rename', () => {
+    expect(relevantNotes(notes, [dto, field], {}).map((n) => n.text)).not.toContain('code of user changed')
+    expect(relevantNotes(notes, [dto, field], { g1: 'keep' }).map((n) => n.text)).toEqual(['endpoint search'])
+    expect(relevantNotes(notes, [dto, field], { g1: 'delete', g2: 'delete' }).map((n) => n.text)).toEqual(['endpoint search', 'code of user changed'])
   })
 })

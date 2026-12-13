@@ -3,12 +3,12 @@
   import { treeIssues } from '../issues.svelte'
   import type { TreeNode } from '../tree'
 
-  let { node }: { node: TreeNode } = $props()
+  let { node, label = node.name }: { node: TreeNode; label?: string } = $props()
 
   const issue = $derived(treeIssues.of(node.key))
 </script>
 
-<span class="name" class:draft={node.draft} class:issue-error={issue === 'error'} class:issue-warning={issue === 'warning'}>{node.name || TEXT.noName}</span>
+<span class="name" class:draft={node.draft} class:issue-error={issue === 'error'} class:issue-warning={issue === 'warning'}>{label || TEXT.noName}</span>
 
 <style>
   .issue-error,

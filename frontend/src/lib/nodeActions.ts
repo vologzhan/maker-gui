@@ -1,5 +1,5 @@
 import { service } from '../api/controller/service'
-import type { TreeEndpoint, TreeEntity, TreeService } from '../api/response/tree'
+import type { TreeEntity, TreeService } from '../api/response/tree'
 import {
   createItem,
   saveOrReport,
@@ -10,14 +10,14 @@ import {
   type RunAction,
 } from './actions'
 import { composeStore } from './compose.svelte'
-import { ENTITY, FIELD, TEXT, addProps, type ItemKind } from './dictionary'
+import { ENTITY, TEXT, addProps, type ItemKind } from './dictionary'
 import { applyMigration, migrationError, migrationOf } from './migration'
 import { migrationBusy } from './migrationErrors.svelte'
 import { hasColumn, timestampColumns } from './panel/columnRows'
-import { addColumn, addDraftController, addDraftEndpoint, addDraftEntity, addDraftService, addDto, addField, addTimestampColumn } from './panel/create'
-import { endpointDtoNames, hasFieldsOf } from './panel/fieldRows'
-import type { TablePart } from './panel/fieldRows'
-import { httpMethod } from './panel/requests'
+import { addColumn, addDraftController, addDraftEndpoint, addDraftEntity, addDraftFile, addDraftService, addDto, addField, addTimestampColumn } from './panel/create'
+import { ancestor, dtoSelectGroups, queryOnly } from './panel/fieldRows'
+import { defaultSources } from './fieldType'
+import { savedNodeName } from './savedName'
 import type { TreeNode } from './tree'
 
 export type MenuGroup = { title: string | null; items: MenuItem[] }
@@ -39,9 +39,11 @@ export function serviceDraftAction(): RunAction {
 }
 
 export function sectionDraftCreates(node: TreeNode): RunAction[] {
+  const section = node.section
   if (node.kind === 'services') return [serviceDraftAction()]
   if (node.kind === 'controllers') return [draftAdd('controller', () => addDraftController(node.id))]
   if (node.kind === 'entities') return [draftAdd('entity', () => addDraftEntity(node.id))]
+  if (node.kind === 'dtoSection' && section !== null) return [draftAdd('file', () => addDraftFile(node.id, section))]
   return []
 }
 
@@ -50,7 +52,7 @@ export function endpointDraftAction(node: TreeNode): RunAction {
 }
 
 export function reloadAction(): RunAction {
-  return plain(TEXT.reloadFromDisk, null, () => saveOrReport(() => service.reload({})))
+  return plain(TEXT.reloadFromDisk, null, () => saveOrReport(() => service.reload()))
 }
 
 function composeActions(node: TreeNode): RunAction[] {
@@ -71,12 +73,12 @@ export function endpointCreate(node: TreeNode): CreateAction {
   return createItem('endpoint', node)
 }
 
-export function dtoCreateAction(node: TreeNode): CreateAction | null {
-  return hasFieldsOf(node) ? createItem('dto', node) : null
+export function dtoCreateAction(node: TreeNode): CreateAction {
+  return createItem('dto', node)
 }
 
-export function dtoAction(node: TreeNode): RunAction | null {
-  return hasFieldsOf(node) ? add(addProps('dto'), node, () => addDto(node.id)) : null
+export function dtoAction(node: TreeNode): RunAction {
+  return add(addProps('dto'), node, () => addDto(node.id))
 }
 
 export function columnActions(node: TreeNode): RunAction[] {
@@ -89,16 +91,21 @@ export function columnActions(node: TreeNode): RunAction[] {
   ]
 }
 
-export function fieldCreateAction(node: TreeNode, part: TablePart): CreateAction | null {
-  if (!hasFieldsOf(node)) return null
-  const d = node.data as TreeEndpoint
-  return { ...addProps('field'), op: 'create', request: { kind: 'field', anchor: node, part, method: httpMethod(d.method), dtoNames: endpointDtoNames(node) } }
+function fieldContext(node: TreeNode) {
+  const service = ancestor(node, 'service')
+  const section = node.section
+  if (node.kind !== 'dto' || !service || section === null) return null
+  return { sources: defaultSources(section, queryOnly(node)), groups: dtoSelectGroups(node, section) }
 }
 
-export function fieldAction(node: TreeNode, part: TablePart): RunAction | null {
-  if (!hasFieldsOf(node)) return null
-  const d = node.data as TreeEndpoint
-  return add(addProps('field'), node, () => addField(d.id, part, httpMethod(d.method), endpointDtoNames(node)))
+export function fieldCreateAction(node: TreeNode): CreateAction | null {
+  const context = fieldContext(node)
+  return context ? { ...addProps('field'), op: 'create', request: { kind: 'field', anchor: node, ...context } } : null
+}
+
+export function fieldAction(node: TreeNode): RunAction | null {
+  const context = fieldContext(node)
+  return context ? add(addProps('field'), node, () => addField(node.id, context.sources)) : null
 }
 
 function editItems(node: TreeNode): MenuItem[] {
@@ -127,22 +134,30 @@ function groupsOf(node: TreeNode): MenuGroup[] {
   switch (node.kind) {
     case 'services':
       return [{ title: null, items: [serviceCreateAction(), reloadAction()] }]
+    case 'api':
+      return []
     case 'controllers':
     case 'entities':
+    case 'dtoSection':
       return [{ title: null, items: sectionCreates(node) }]
     case 'service':
       return serviceGroups(node)
     case 'controller':
       return [
-        { title: null, items: [endpointCreate(node), dtoCreateAction(node)].filter((a) => a !== null) },
+        { title: null, items: [endpointCreate(node)] },
         { title: null, items: editItems(node) },
       ]
     case 'entity':
-      return [{ title: null, items: editItems(node) }]
     case 'endpoint':
+      return [{ title: null, items: editItems(node) }]
+    case 'dtoFile':
       return [
-        { title: FIELD.request, items: [fieldCreateAction(node, 'request')].filter((a) => a !== null) },
-        { title: FIELD.response, items: [fieldCreateAction(node, 'response')].filter((a) => a !== null) },
+        { title: null, items: [dtoCreateAction(node)] },
+        { title: null, items: editItems(node) },
+      ]
+    case 'dto':
+      return [
+        { title: null, items: [fieldCreateAction(node)].filter((a) => a !== null) },
         { title: null, items: editItems(node) },
       ]
   }

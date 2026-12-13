@@ -1,45 +1,47 @@
-import type { Time, Uuid } from '../types'
+import type * as types from '../types'
+import type * as response from '.'
 
 export type TreeGet = {
   templates: string[]
-  services: TreeService[]
+  services: response.TreeService[]
   field_types: string[]
   column_types: string[]
 }
 
 export type TreeService = {
-  id: Uuid
+  id: types.Uuid
   name: string
   saved_name: string
   template: string
   has_entities: boolean
-  has_controllers: boolean
-  has_fields: boolean
+  has_api: boolean
   fixed: boolean
-  entities: TreeEntity[]
-  controllers: TreeController[]
-  migration: TreeMigration | null
+  entities: response.TreeEntity[]
+  controllers: response.TreeController[]
+  migration: response.TreeMigration | null
   has_migrations: boolean
   has_docker: boolean
   draft: boolean
-  errors: TreeFieldError[]
+  errors: response.FieldError[]
+  requests: response.TreeDtoFile[]
+  responses: response.TreeDtoFile[]
 }
 
 export type TreeEntity = {
-  id: Uuid
+  id: types.Uuid
   name: string
   saved_name: string
-  attributes: TreeAttribute[]
+  attributes: response.TreeAttribute[]
   m2m: boolean
-  link_columns: Uuid[]
+  link_columns: types.Uuid[]
   link_tables: string[]
-  relations: TreeRelation[]
+  relations: response.TreeRelation[]
   draft: boolean
-  errors: TreeFieldError[]
+  errors: response.FieldError[]
 }
 
 export type TreeAttribute = {
-  id: Uuid
+  id: types.Uuid
   name_db: string
   saved_name: string
   saved_type: string
@@ -55,52 +57,56 @@ export type TreeAttribute = {
   unique: boolean
   link: boolean
   pk_row: boolean
-  errors: TreeFieldError[]
+  errors: response.FieldError[]
 }
 
 export type TreeController = {
-  id: Uuid
+  id: types.Uuid
   name: string
   saved_name: string
   path: string
-  endpoints: TreeEndpoint[]
-  dtos: TreeDto[]
+  endpoints: response.TreeEndpoint[]
   draft: boolean
-  errors: TreeFieldError[]
+  errors: response.FieldError[]
 }
 
 export type TreeEndpoint = {
-  id: Uuid
+  id: types.Uuid
   name: string
   saved_name: string
   method: string
   path: string
   full_path: string
   draft: boolean
-  request: TreeField[]
-  response: TreeField[]
-  errors: TreeFieldError[]
+  request_id: types.Uuid|null
+  response_id: types.Uuid|null
+  errors: response.FieldError[]
 }
 
 export type TreeDto = {
-  id: Uuid
+  id: types.Uuid
   name: string
   saved_name: string
-  fields: TreeField[]
+  fields: response.TreeField[]
   draft: boolean
-  errors: TreeFieldError[]
+  errors: response.FieldError[]
 }
 
 export type TreeField = {
-  id: Uuid
+  id: types.Uuid
   name: string
   saved_name: string
   type: string
   array: boolean
   optional: boolean
-  source: string
+  header: string
   draft: boolean
-  errors: TreeFieldError[]
+  errors: response.FieldError[]
+  from_path: boolean
+  from_header: boolean
+  from_body: boolean
+  from_query: boolean
+  dto_id: types.Uuid | null
 }
 
 export type TreeMigration = {
@@ -110,7 +116,7 @@ export type TreeMigration = {
 }
 
 export type TreeRelation = {
-  id: Uuid
+  id: types.Uuid
   name: string
   kind: string
   table: string
@@ -118,11 +124,15 @@ export type TreeRelation = {
   join_to: string
   placeholder: string
   warn: string
-  errors: TreeFieldError[]
+  errors: response.FieldError[]
 }
 
-export type TreeFieldError = {
+export type TreeDtoFile = {
+  id: types.Uuid
   name: string
-  message: string
+  saved_name: string
+  dtos: response.TreeDto[]
+  draft: boolean
+  errors: response.FieldError[]
 }
 

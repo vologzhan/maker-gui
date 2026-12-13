@@ -1,41 +1,22 @@
-import type { Time, Uuid } from '../types'
+import type * as types from '../types'
+import type * as response from '.'
 
 export type ServiceCreate = {
-  errors: ServiceFieldError[]
+  errors: response.FieldError[]
 }
 
 export type ServiceUpdate = {
-  errors: ServiceFieldError[]
-}
-
-export type ServiceDelete = {
-}
-
-export type ServiceReload = {
-}
-
-export type ServiceMigrate = {
+  errors: response.FieldError[]
 }
 
 export type ServiceContainers = {
   has_compose: boolean
-  containers: ServiceContainer[]
-}
-
-export type ServiceComposeUp = {
-}
-
-export type ServiceComposeDown = {
+  containers: response.ServiceContainer[]
 }
 
 export type ServiceContainer = {
   name: string
   status: string
   ports: string
-}
-
-export type ServiceFieldError = {
-  name: string
-  message: string
 }
 

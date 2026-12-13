@@ -14,8 +14,8 @@ function opened(section: TreeNode): TreeNode {
 function entitiesSection(): TreeNode {
   const ent: TreeEntity = { draft: false, errors: [], id: 'ent', saved_name: '', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
   const svc: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
-    id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false,
-    has_fields: false, fixed: false, entities: [ent], controllers: [],
+    id: 'go', name: 'shop', template: 'go', has_entities: true, has_api: false, requests: [], responses: [],
+    fixed: false, entities: [ent], controllers: [],
   }
   const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'entities')
   if (!section) throw new Error('нет раздела таблиц')
@@ -26,8 +26,8 @@ const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '')
 
 function controllersSection(): TreeNode {
   const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-    id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
-    has_fields: false, fixed: false, entities: [], controllers: [],
+    id: 'go', name: 'shop', template: 'go', has_entities: false, has_api: true, requests: [], responses: [],
+    fixed: false, entities: [], controllers: [],
   }
   const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controllers')
   if (!section) throw new Error('нет раздела контроллеров')
@@ -36,11 +36,11 @@ function controllersSection(): TreeNode {
 
 describe('SectionPanel: контроллеры с редактируемыми endpoint', () => {
   it('у контроллера поля name и path, справа значок перехода и корзина; endpoint — строки таблицы с name, method, префиксом и path, затем переход и корзина; под ними «+ Endpoint»', () => {
-    const ep = { id: 'ep', saved_name: '', name: 'list', method: 'post', path: '/list', full_path: '/api/item/list', draft: false, errors: [], request: [], response: [] }
+    const ep = { id: 'ep', saved_name: '', name: 'list', method: 'post', path: '/list', full_path: '/api/item/list', draft: false, errors: [], request_id: null, response_id: null }
     const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-      id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
-      has_fields: false, fixed: false, entities: [],
-      controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [ep] }],
+      id: 'go', name: 'shop', template: 'go', has_entities: false, has_api: true, requests: [], responses: [],
+      fixed: false, entities: [],
+      controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', endpoints: [ep] }],
     }
     const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controllers')
     if (!section) throw new Error('нет раздела контроллеров')
@@ -100,13 +100,13 @@ describe('SectionHeader: действия сразу за заголовком, 
 
 describe('SectionPanel: блок на каждый контроллер', () => {
   it('у каждого контроллера свой сворачиваемый блок с таблицей своих endpoint', () => {
-    const ep = (id: string, name: string) => ({ id, saved_name: '', name, method: 'get', path: '', full_path: '', draft: false, errors: [], request: [], response: [] })
+    const ep = (id: string, name: string) => ({ id, saved_name: '', name, method: 'get', path: '', full_path: '', draft: false, errors: [], request_id: null, response_id: null })
     const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-      id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: true,
-      has_fields: false, fixed: false, entities: [],
+      id: 'go', name: 'shop', template: 'go', has_entities: false, has_api: true, requests: [], responses: [],
+      fixed: false, entities: [],
       controllers: [
-        { draft: false, errors: [], id: 'c1', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [ep('e1', 'list')] },
-        { draft: false, errors: [], id: 'c2', saved_name: '', name: 'user', path: '/api/user', dtos: [], endpoints: [ep('e2', 'get')] },
+        { draft: false, errors: [], id: 'c1', saved_name: '', name: 'item', path: '/api/item', endpoints: [ep('e1', 'list')] },
+        { draft: false, errors: [], id: 'c2', saved_name: '', name: 'user', path: '/api/user', endpoints: [ep('e2', 'get')] },
       ],
     }
     const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controllers')
@@ -130,7 +130,7 @@ describe('SectionPanel: подписи «Сервис <имя>» над заго
 })
 
 const homeService = (over: Partial<TreeService>): TreeService => ({ draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-  id: 'x', name: 'x', template: 'go', has_entities: false, has_controllers: false, has_fields: false, fixed: false,
+  id: 'x', name: 'x', template: 'go', has_entities: false, has_api: false, requests: [], responses: [], fixed: false,
   entities: [], controllers: [], ...over,
 })
 
@@ -139,7 +139,7 @@ function servicesNode(services: TreeService[]): TreeNode {
 }
 
 const homeServices = () => [
-  homeService({ id: 'a', name: 'shop', template: 'go', has_entities: true, has_controllers: true }),
+  homeService({ id: 'a', name: 'shop', template: 'go', has_entities: true, has_api: true, requests: [], responses: [] }),
   homeService({ id: 'm', name: 'maker-gui', template: 'maker', fixed: true }),
 ]
 
@@ -158,7 +158,7 @@ describe('SectionPanel: список сервисов', () => {
 
   it('блок сервиса: поле имени, шаблон, переход, корзина и ссылки разделов', () => {
     const [shop, maker] = home(homeServices()).split('<div class="collapse-block').slice(1)
-    expect(shop).toMatch(/value="shop"[\s\S]*>go<[\s\S]*aria-label="Go to service"[\s\S]*aria-label="Delete service"[\s\S]*>Controllers<\/a>[\s\S]*>Tables<\/a>/)
+    expect(shop).toMatch(/value="shop"[\s\S]*>go<[\s\S]*aria-label="Go to service"[\s\S]*aria-label="Delete service"[\s\S]*>API<\/a>[\s\S]*>Tables<\/a>/)
     expect(maker).toMatch(/<input[^>]*value="maker-gui"[^>]*disabled|<input[^>]*disabled[^>]*value="maker-gui"/)
     expect(maker).toContain('aria-label="Go to service"')
     expect(maker).not.toContain('Delete service')
@@ -176,5 +176,26 @@ describe('SectionPanel: список сервисов', () => {
 
   it('без сервисов — «Nothing yet.»', () => {
     expect(home([])).toContain('Nothing yet.')
+  })
+})
+
+describe('SectionPanel: страница API — подразделы со счётчиками и переходом (№15.4)', () => {
+  function apiNode(): TreeNode {
+    const file = { id: 'f', saved_name: '', name: 'user', draft: false, errors: [], dtos: [{ id: 'd', saved_name: '', name: 'UserCreate', fields: [], draft: false, errors: [] }] }
+    const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+      id: 'go', name: 'shop', template: 'go', has_entities: false, has_api: true, requests: [file], responses: [],
+      fixed: false, entities: [], controllers: [{ draft: false, errors: [], id: 'c', saved_name: '', name: 'item', path: '/api/item', endpoints: [] }],
+    }
+    const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'api')
+    if (!node) throw new Error('нет раздела API')
+    return node
+  }
+
+  it('Controllers, Requests и Responses со счётчиками, без кнопки «+»', () => {
+    const html = strip(render(SectionPanel, { props: { node: apiNode() } }).body)
+    expect(html).toMatch(/>Controllers<\/a>\s*<span class="cell[^"]*">· 1<\/span>/)
+    expect(html).toMatch(/>Requests<\/a>\s*<span class="cell[^"]*">· 1<\/span>/)
+    expect(html).toMatch(/>Responses<\/a>\s*<span class="cell[^"]*">· 0<\/span>/)
+    expect(html).not.toContain('aria-label="Add')
   })
 })

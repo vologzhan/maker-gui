@@ -2,20 +2,31 @@ package models
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker"
 	"github.com/vologzhan/maker-common/strcase"
 	"github.com/vologzhan/maker/source"
+	"github.com/vologzhan/maker/template"
 )
 
-const serviceName = "name"
+const (
+	serviceName   = "name"
+	serviceModule = "module"
+	// moduleOwner — начало Go-модуля нового сервиса (№9)
+	moduleOwner = "github.com/vologzhan/"
+)
 
 type Service struct {
 	node        *maker.Node
 	root        *Root
 	entities    []*Entity
 	controllers []*Controller
+	files       map[Section][]*DtoFile
+	hasApi      bool
 }
 
 func (s *Service) Id() uuid.UUID { return s.node.Id() }
@@ -42,30 +53,81 @@ func (s *Service) Root() *Root { return s.root }
 // HasEntities — в шаблоне сервиса есть модели БД.
 func (s *Service) HasEntities() bool { return s.node.HasNamespace("entity") }
 
-// HasControllers — в шаблоне сервиса есть контроллеры.
-func (s *Service) HasControllers() bool { return s.node.HasNamespace("controller") }
+// HasApi — у сервиса есть раздел API: папка api нынешнего формата, а не только место в шаблоне (№47).
+func (s *Service) HasApi() bool { return s.hasApi }
 
-// HasFields — в шаблоне сервиса у endpoint есть поля DTO (request/response) и DTO-типы.
-func (s *Service) HasFields() bool {
-	return s.root.templateHas("service", "controller", "endpoint", partNamespace[PartRequest])
+// CheckApi — в сервисе можно создать контроллер или файл Dto.
+func (s *Service) CheckApi() error {
+	if s.hasApi {
+		return nil
+	}
+
+	return badRequest("service '%s' has no API section: file '%s' is missing", s.Name(), s.root.apiFile())
 }
 
 // ServiceCaps — что есть в шаблоне сервисов набора; у черновика сервиса узла нет, поэтому — по набору.
 type ServiceCaps struct {
-	Entities    bool
-	Controllers bool
-	Fields      bool
-	Migrations  bool
+	Entities   bool
+	Api        bool
+	Migrations bool
 }
 
 // ServiceCaps — возможности сервисов набора по его шаблону.
 func (r *Root) ServiceCaps() ServiceCaps {
 	return ServiceCaps{
-		Entities:    r.templateHas("service", "entity"),
-		Controllers: r.templateHas("service", "controller"),
-		Fields:      r.templateHas("service", "controller", "endpoint", partNamespace[PartRequest]),
-		Migrations:  r.templateHas("service", migrationNamespace),
+		Entities:   r.templateHas("service", "entity"),
+		Api:        r.apiFile() != "",
+		Migrations: r.templateHas("service", migrationNamespace),
 	}
+}
+
+// apiFile — путь от папки сервиса к Go-файлу, который подключает контроллеры (api/controller/di.go);
+// пусто — в шаблоне набора нет API.
+func (r *Root) apiFile() string {
+	if !r.templateHas("service", "controller") {
+		return ""
+	}
+	for _, entry := range r.set.Template.Children["service"].Children["controller"].Entrypoints {
+		src, err := template.UpToFsNode(entry.Parent())
+		if err != nil {
+			continue
+		}
+		if _, ok := src.(*template.File); ok {
+			return pathInService(src)
+		}
+	}
+
+	return ""
+}
+
+// pathInService — путь файла шаблона от папки сервиса; имена на этом пути — без вставок.
+func pathInService(src template.Fs) string {
+	path := ""
+	for ; src != nil && !template.IsEntry(src); src = src.ParentFs() {
+		name := ""
+		for _, n := range src.NameNodes() {
+			switch n := n.(type) {
+			case *template.Word:
+				name += n.Value
+			case *template.Separator:
+				name += n.Value
+			}
+		}
+		path = filepath.Join(name, path)
+	}
+
+	return path
+}
+
+// apiOnDisk — в папке сервиса dir есть файл apiFile.
+func (r *Root) apiOnDisk(dir string) bool {
+	file := r.apiFile()
+	if file == "" {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(r.set.SrcDir, dir, file))
+
+	return err == nil
 }
 
 // templateHas — в шаблоне набора есть цепочка пространств имён path от корня.
@@ -122,7 +184,7 @@ func (s *Service) readLinkPairs() error {
 }
 
 func (s *Service) Controllers() ([]*Controller, error) {
-	if !s.HasControllers() {
+	if !s.hasApi {
 		return []*Controller{}, nil
 	}
 
@@ -135,7 +197,7 @@ func (s *Service) Controllers() ([]*Controller, error) {
 		s.controllers = make([]*Controller, 0, len(nodes))
 
 		for _, node := range nodes {
-			_ = newController(node, s, nil, nil)
+			_ = newController(node, s, nil)
 		}
 	}
 
@@ -155,13 +217,18 @@ func NewService(root *Root, id uuid.UUID, name string) (*Service, error) {
 		return nil, err
 	}
 	values[serviceName] = name
+	values[serviceModule] = moduleOwner + name
 
 	node, err := root.set.Node.CreateChild("service", id, values)
 	if err != nil {
 		return nil, err
 	}
 
-	return newService(node, root, []*Entity{}, []*Controller{}), nil
+	service := newService(node, root, root.apiFile() != "")
+	service.entities = []*Entity{}
+	service.controllers = []*Controller{}
+
+	return service, nil
 }
 
 // Rename переименовывает сервис. Папка и вставки имени меняются при Flush.
@@ -173,7 +240,21 @@ func (s *Service) Rename(name string) error {
 		return err
 	}
 
-	return s.node.SetValues(map[string]string{serviceName: name})
+	return s.node.SetValues(map[string]string{
+		serviceName:   name,
+		serviceModule: renamedModule(s.node.ValueString(serviceModule), s.Name(), name),
+	})
+}
+
+// renamedModule — путь Go-модуля после переименования сервиса: меняется, только если последний
+// сегмент — прежнее имя сервиса (Р3).
+func renamedModule(module, from, to string) string {
+	owner, ok := strings.CutSuffix(module, from)
+	if !ok || owner != "" && !strings.HasSuffix(owner, "/") {
+		return module
+	}
+
+	return owner + to
 }
 
 // Delete удаляет сервис: папка удаляется при Flush.
@@ -190,13 +271,8 @@ func (s *Service) Delete() error {
 	return nil
 }
 
-func newService(node *maker.Node, root *Root, entities []*Entity, controllers []*Controller) *Service {
-	service := &Service{
-		node,
-		root,
-		entities,
-		controllers,
-	}
+func newService(node *maker.Node, root *Root, hasApi bool) *Service {
+	service := &Service{node: node, root: root, files: map[Section][]*DtoFile{}, hasApi: hasApi}
 	root.services = append(root.services, service)
 
 	return service

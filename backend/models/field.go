@@ -8,20 +8,8 @@ import (
 	"github.com/vologzhan/maker"
 	slicesHelper "github.com/vologzhan/maker-common/slices"
 	"github.com/vologzhan/maker-common/strcase"
-	"github.com/vologzhan/maker-gui/backend/util/typeconv"
+	"github.com/vologzhan/maker-gui/util/typeconv"
 )
-
-// Part — где лежит поле: в request или response endpoint либо в DTO-типе.
-type Part string
-
-const (
-	PartRequest  Part = "request"
-	PartResponse Part = "response"
-	PartDto      Part = "dto"
-)
-
-// partNamespace — namespace поля в шаблоне maker.
-var partNamespace = map[Part]string{PartRequest: "input", PartResponse: "output", PartDto: "prop"}
 
 const (
 	fieldName     = "name"
@@ -29,90 +17,58 @@ const (
 	fieldTypeTs   = "type_ts"
 	fieldArray    = "array"
 	fieldOptional = "optional"
-	fieldTag      = "tag"
+	fieldTags     = "tags"
+	fieldSourceTs = "source_ts"
 )
 
+// noSourceTs — источник TS у поля, которое клиент не отправляет (№40).
+const noSourceTs = "none"
+
+// Field — поле Dto.
 type Field struct {
-	node     *maker.Node
-	part     Part
-	endpoint *Endpoint
-	dto      *Dto
+	node *maker.Node
+	dto  *Dto
 }
 
-func (f *Field) Id() uuid.UUID       { return f.node.Id() }
-func (f *Field) Name() string        { return strcase.ToSnake(f.node.ValueString(fieldName)) }
-func (f *Field) Part() Part          { return f.part }
-func (f *Field) Endpoint() *Endpoint { return f.endpoint }
-func (f *Field) Dto() *Dto           { return f.dto }
-func (f *Field) Controller() *Controller {
-	if f.dto != nil {
-		return f.dto.controller
-	}
-	return f.endpoint.controller
-}
-
-// ParentId — id endpoint или DTO-типа, в котором лежит поле.
-func (f *Field) ParentId() uuid.UUID {
-	if f.dto != nil {
-		return f.dto.Id()
-	}
-	return f.endpoint.Id()
-}
+func (f *Field) Id() uuid.UUID    { return f.node.Id() }
+func (f *Field) Name() string     { return strcase.ToSnake(f.node.ValueString(fieldName)) }
+func (f *Field) Dto() *Dto        { return f.dto }
+func (f *Field) Section() Section { return f.dto.Section() }
 
 // Type — логический тип поля по Go-типу в коде; неизвестный тип — ошибка с именем поля.
 func (f *Field) Type() (typeconv.FieldType, error) {
-	c := f.Controller()
-	dtos, err := c.dtoNames()
+	t := typeconv.FieldType{Array: f.node.ValueBool(fieldArray), Optional: f.node.ValueBool(fieldOptional)}
+
+	typeGo := f.node.ValueString(fieldTypeGo)
+	if name, ok := typeconv.ScalarByGo(typeGo); ok {
+		t.Name = name
+		return t, nil
+	}
+
+	dto, err := f.dto.file.service.findDto(f.Section(), func(d *Dto) bool { return d.goName() == typeGo })
 	if err != nil {
 		return typeconv.FieldType{}, err
 	}
-
-	name, err := typeconv.FromTypeGo(f.node.ValueString(fieldTypeGo), c.Name(), dtos)
-	if err != nil {
-		return typeconv.FieldType{}, fmt.Errorf("field '%s': %w", f.Name(), err)
+	if dto == nil {
+		return typeconv.FieldType{}, fmt.Errorf("field '%s': unknown type '%s'", f.Name(), typeGo)
 	}
+	t.Name, t.Dto = typeconv.Object, dto.Id()
 
-	return typeconv.FieldType{
-		Name:     name,
-		Array:    f.node.ValueBool(fieldArray),
-		Optional: f.node.ValueBool(fieldOptional),
-	}, nil
+	return t, nil
 }
 
-// Source — источник поля request (path, query, body); у остальных полей пусто.
-func (f *Field) Source() string {
-	if f.part != PartRequest {
-		return ""
+// Sources — источники поля Request по убыванию приоритета и имя заголовка (пусто без header).
+func (f *Field) Sources() ([]string, string) {
+	if f.Section() != SectionRequest {
+		return nil, ""
 	}
 
-	source, err := typeconv.TagSource(f.node.ValueString(fieldTag))
-	if err != nil {
-		return ""
-	}
-
-	return source
+	return typeconv.ParseFieldTags(f.node.ValueString(fieldTags))
 }
 
-func (f *Field) isPath() bool { return f.Source() == typeconv.SourcePath }
-
-// Update меняет поле. Path-поле нельзя переименовать и сменить ему источник,
-// обычное поле нельзя сделать path-полем: path-поля следуют за path endpoint.
-func (f *Field) Update(name string, t typeconv.FieldType, source string) error {
-	if f.isPath() && strcase.ToSnake(name) != f.Name() {
-		return FieldErr("name", "path field '%s' is renamed by changing the endpoint path", f.Name())
-	}
-	if f.isPath() && source != typeconv.SourcePath {
-		return FieldErr("source", "path field '%s' must stay in path", f.Name())
-	}
-	if f.part == PartRequest && !f.isPath() && source == typeconv.SourcePath {
-		return FieldErr("source", "path fields follow the endpoint path: add ':%s' to it", strcase.ToSnake(name))
-	}
-
-	if err := checkFieldNameFree(*f.siblings(), name, f); err != nil {
-		return err
-	}
-
-	values, err := fieldValues(f.Controller(), f.part, name, t, source)
+// Update меняет все значения поля; раздел берётся из Dto.
+func (f *Field) Update(v FieldValues) error {
+	values, err := f.dto.fieldValues(f.Id(), v)
 	if err != nil {
 		return err
 	}
@@ -120,132 +76,92 @@ func (f *Field) Update(name string, t typeconv.FieldType, source string) error {
 	return f.node.SetValues(values)
 }
 
-// Delete удаляет поле; path-поле удаляется только вместе с параметром пути.
 func (f *Field) Delete() error {
-	if f.isPath() {
-		return badRequest("path field '%s' is removed by changing the endpoint path", f.Name())
-	}
-
-	return f.delete()
-}
-
-func (f *Field) delete() error {
 	if err := f.node.Delete(); err != nil {
 		return err
 	}
 
-	siblings := f.siblings()
-	*siblings = slicesHelper.Delete(*siblings, f)
+	f.dto.fields = slicesHelper.Delete(f.dto.fields, f)
 
 	return nil
 }
 
-// Unlink меняет тип записанного поля на string (массив и optional прежние, №7) и возвращает его
+// Unlink меняет тип записанного поля на string (array и optional прежние, №19.4) и возвращает его
 // значения: поверх записи получает черновик с пустым типом.
 func (f *Field) Unlink() (FieldValues, error) {
-	t, err := f.Type()
-	if err != nil {
-		return FieldValues{}, err
-	}
-	if err := f.setType(typeconv.FieldType{Name: "string", Array: t.Array, Optional: t.Optional}); err != nil {
+	if err := f.node.SetValues(scalarTypeValues("string")); err != nil {
 		return FieldValues{}, err
 	}
 
-	return FieldValues{Part: f.part, Name: f.Name(), Type: typeconv.FieldType{Array: t.Array, Optional: t.Optional}, Source: f.Source()}, nil
+	values, err := f.Values()
+	values.Type.Name = ""
+
+	return values, err
 }
 
-// setType записывает тип заново: имя Go-типа DTO зависит от имён контроллера и DTO-типа.
-func (f *Field) setType(t typeconv.FieldType) error {
-	return f.node.SetValues(typeValues(f.Controller().Name(), t))
-}
-
-func (f *Field) siblings() *[]*Field {
-	switch f.part {
-	case PartRequest:
-		return &f.endpoint.request
-	case PartResponse:
-		return &f.endpoint.response
-	default:
-		return &f.dto.fields
-	}
-}
-
-// NewEndpointField создаёт поле request или response. Path-поля создаются только
-// из параметров path endpoint.
-func NewEndpointField(e *Endpoint, part Part, id uuid.UUID, name string, t typeconv.FieldType, source string) (*Field, error) {
-	if err := checkEndpointPart(part, name, source); err != nil {
-		return nil, err
-	}
-
-	return newEndpointField(e, part, id, name, t, source)
-}
-
-// checkEndpointPart — поле endpoint лежит в request или response; path-поля руками не создаются.
-func checkEndpointPart(part Part, name, source string) error {
-	if part != PartRequest && part != PartResponse {
-		return FieldErr("part", "'%s' must be request or response", part)
-	}
-	if part == PartRequest && source == typeconv.SourcePath {
-		return FieldErr("source", "path fields follow the endpoint path: add ':%s' to it", strcase.ToSnake(name))
-	}
-
-	return nil
-}
-
-// FieldNameTaken — имя поля уже занято в своей части.
-func FieldNameTaken(name string) error {
-	return NameTaken("name", "field '%s' already exists", strcase.ToSnake(name))
-}
-
-func newEndpointField(e *Endpoint, part Part, id uuid.UUID, name string, t typeconv.FieldType, source string) (*Field, error) {
-	if !e.node.HasNamespace(partNamespace[part]) {
-		return nil, badRequest("template of endpoint '%s' has no DTO fields", e.Name())
-	}
-
-	field := &Field{part: part, endpoint: e}
-	siblings := field.siblings()
-	if _, err := e.fields(part); err != nil {
-		return nil, err
-	}
-
-	return createField(field, e.node, siblings, id, name, t, source)
-}
-
-// NewDtoField создаёт поле DTO-типа.
-func NewDtoField(d *Dto, id uuid.UUID, name string, t typeconv.FieldType) (*Field, error) {
-	if _, err := d.Fields(); err != nil {
-		return nil, err
-	}
-
-	field := &Field{part: PartDto, dto: d}
-
-	return createField(field, d.node, &d.fields, id, name, t, "")
-}
-
-func createField(field *Field, parent *maker.Node, siblings *[]*Field, id uuid.UUID, name string, t typeconv.FieldType, source string) (*Field, error) {
-	if err := checkFieldNameFree(*siblings, name, nil); err != nil {
-		return nil, err
-	}
-
-	values, err := fieldValues(field.Controller(), field.part, name, t, source)
+// NewField создаёт поле Dto; раздел в значениях берётся из Dto.
+func NewField(d *Dto, id uuid.UUID, v FieldValues) (*Field, error) {
+	values, err := d.fieldValues(id, v)
 	if err != nil {
 		return nil, err
 	}
 
-	node, err := parent.CreateChild(partNamespace[field.part], id, values)
+	node, err := d.node.CreateChild("field", id, values)
 	if err != nil {
 		return nil, err
 	}
 
-	field.node = node
-	*siblings = append(*siblings, field)
+	field := &Field{node, d}
+	d.fields = append(d.fields, field)
 
 	return field, nil
 }
 
-func checkFieldNameFree(siblings []*Field, name string, self *Field) error {
-	for _, f := range siblings {
-		if f != self && f.Name() == strcase.ToSnake(name) {
+// FieldNameTaken — имя поля уже занято в Dto.
+func FieldNameTaken(name string) error {
+	return NameTaken("name", "field '%s' already exists", strcase.ToSnake(name))
+}
+
+// fieldValues проверяет значения поля id и переводит их в значения шаблона.
+func (d *Dto) fieldValues(id uuid.UUID, v FieldValues) (map[string]string, error) {
+	v.Section = d.Section()
+	if errs := v.Validate(); len(errs) > 0 {
+		return nil, errs
+	}
+	if err := d.checkFieldNameFree(v.Name, id); err != nil {
+		return nil, err
+	}
+
+	values, err := d.fieldTypeValues(id, v.Type)
+	if err != nil {
+		return nil, err
+	}
+	values[fieldName] = v.Name
+	values[fieldArray] = typeconv.BoolToString(v.Type.Array)
+	values[fieldOptional] = typeconv.BoolToString(v.Type.Optional)
+
+	if v.Section == SectionRequest {
+		if v.Header == "" {
+			v.Header = typeconv.HeaderName(v.Name)
+		}
+		tags, err := typeconv.FieldTags(v.Name, v.Sources, v.Header)
+		if err != nil {
+			return nil, err
+		}
+		values[fieldTags] = tags
+		values[fieldSourceTs] = sourceTs(v.Sources, v.Header)
+	}
+
+	return values, nil
+}
+
+func (d *Dto) checkFieldNameFree(name string, self uuid.UUID) error {
+	fields, err := d.Fields()
+	if err != nil {
+		return err
+	}
+	for _, f := range fields {
+		if f.Id() != self && f.Name() == strcase.ToSnake(name) {
 			return FieldNameTaken(name)
 		}
 	}
@@ -253,91 +169,55 @@ func checkFieldNameFree(siblings []*Field, name string, self *Field) error {
 	return nil
 }
 
-func fieldValues(c *Controller, part Part, name string, t typeconv.FieldType, source string) (map[string]string, error) {
-	if err := checkFieldType(c, t.Name); err != nil {
-		return nil, err
+// fieldTypeValues — Go- и TS-тип поля id. У object Dto есть в разделе, и поле не замыкает круг
+// без array и optional (№31).
+func (d *Dto) fieldTypeValues(id uuid.UUID, t typeconv.FieldType) (map[string]string, error) {
+	if t.Name != typeconv.Object {
+		return scalarTypeValues(t.Name), nil
 	}
 
-	values := typeValues(c.Name(), t)
-	values[fieldName] = name
-
-	if part == PartRequest {
-		tag, err := sourceTag(source)
-		if err != nil {
-			return nil, err
-		}
-		values[fieldTag] = tag
-	}
-
-	return values, nil
-}
-
-// checkFieldType — тип поля: скаляр или DTO-тип контроллера.
-func checkFieldType(c *Controller, name string) error {
-	if typeconv.IsScalar(name) {
-		return nil
-	}
-
-	dto, err := c.FindDto(name)
+	service, section := d.file.service, d.Section()
+	dto, err := service.FindDto(section, t.Dto)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if dto == nil {
-		return FieldErr("type", "'%s' is neither a scalar %v nor a DTO type of controller '%s'", name, typeconv.Scalars, c.Name())
+		return nil, FieldErr("dto_id", "Dto is not found in %s", section)
 	}
 
-	return nil
-}
-
-// sourceTag — тег Go источника поля request; неизвестный источник — 400.
-func sourceTag(source string) (string, error) {
-	tag, err := typeconv.SourceTag(source)
-	if err != nil {
-		return "", FieldErr("source", "'%s' must be one of path, query, body", source)
-	}
-
-	return tag, nil
-}
-
-func typeValues(controller string, t typeconv.FieldType) map[string]string {
-	return map[string]string{
-		fieldTypeGo:   typeconv.TypeGo(t.Name, controller),
-		fieldTypeTs:   typeconv.TypeTs(t.Name, controller),
-		fieldArray:    typeconv.BoolToString(t.Array),
-		fieldOptional: typeconv.BoolToString(t.Optional),
-	}
-}
-
-func newField(node *maker.Node, part Part, endpoint *Endpoint, dto *Dto) *Field {
-	return &Field{node, part, endpoint, dto}
-}
-
-// fieldsOf читает поля узла из namespace части.
-func fieldsOf(node *maker.Node, part Part, endpoint *Endpoint, dto *Dto) ([]*Field, error) {
-	nspace := partNamespace[part]
-	if !node.HasNamespace(nspace) {
-		return []*Field{}, nil
-	}
-
-	nodes, err := node.Children(nspace)
+	refs, err := service.DtoRefs(section)
 	if err != nil {
 		return nil, err
 	}
-
-	out := make([]*Field, 0, len(nodes))
-	for _, n := range nodes {
-		out = append(out, newField(n, part, endpoint, dto))
+	refs = slices.DeleteFunc(refs, func(r DtoRef) bool { return r.Field == id })
+	if RecursiveFields(append(refs, newDtoRef(id, d.Id(), t, nil)))[id] {
+		return nil, RecursiveField(d.Name())
 	}
 
-	return out, nil
+	return dtoTypeValues(dto), nil
 }
 
-// typeRef — поле, тип которого ссылается на DTO-тип.
-type typeRef struct {
-	field *Field
-	typ   typeconv.FieldType
+// RecursiveField — поле замыкает круг, из-за которого Dto name содержит сам себя.
+func RecursiveField(name string) error {
+	return FieldErr("dto_id", "Dto '%s' contains itself: make the field array or optional", name)
 }
 
-func refsTo(refs []typeRef, dto string) []typeRef {
-	return slices.DeleteFunc(slices.Clone(refs), func(r typeRef) bool { return r.typ.Name != dto })
+func scalarTypeValues(name string) map[string]string {
+	return map[string]string{fieldTypeGo: typeconv.ScalarGo(name), fieldTypeTs: typeconv.ScalarTs(name)}
+}
+
+func dtoTypeValues(d *Dto) map[string]string {
+	return map[string]string{fieldTypeGo: d.goName(), fieldTypeTs: d.typeName()}
+}
+
+// sourceTs — откуда TS-клиент отправляет поле: самый приоритетный источник (№40).
+func sourceTs(sources []string, header string) string {
+	switch source := typeconv.TopSource(sources); source {
+	case "":
+		return noSourceTs
+	case typeconv.SourceHeader:
+		return source + ":" + header
+	default:
+		return source
+	}
 }

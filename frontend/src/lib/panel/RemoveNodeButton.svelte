@@ -1,12 +1,14 @@
 <script lang="ts">
   import { removeNode } from '../actions'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
-  import { removeLabel } from '../dictionary'
-  import type { TreeNode } from '../tree'
+  import { removeLabel, type ItemKind } from '../dictionary'
+  import type { NodeKind, TreeNode } from '../tree'
+
+  const ITEM_KIND: Partial<Record<NodeKind, ItemKind>> = { service: 'service', entity: 'entity', controller: 'controller', endpoint: 'endpoint', dtoFile: 'file', dto: 'dto' }
 
   let { node }: { node: TreeNode } = $props()
 
-  const kind = $derived(node.kind === 'entities' || node.kind === 'controllers' || node.kind === 'services' ? null : node.kind)
+  const kind = $derived(ITEM_KIND[node.kind] ?? null)
 </script>
 
 {#if kind && node.menu !== 'none'}

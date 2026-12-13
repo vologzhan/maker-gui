@@ -1,5 +1,5 @@
 import { TEXT } from './dictionary'
-import { carryChoices, requestBody, type Choices } from './linkedRows'
+import { carryChoices, requestBody, type Choices, type NoteView } from './linkedRows'
 import { errorText } from './toasts.svelte'
 import type { LinkView } from './ui/ChoiceList.svelte'
 import type { RemovedPart } from './ui/RemovedSummary.svelte'
@@ -8,7 +8,7 @@ export type LinkChoice = { id: string; action: string }
 
 export type LinkedTexts = { title: string; text: string; warning?: string }
 
-export type LinkedList = { version: string; links: LinkView[]; texts?: LinkedTexts }
+export type LinkedList = { version: string; links: LinkView[]; notes?: NoteView[]; texts?: LinkedTexts }
 
 export type Submit = (version: string, choices: LinkChoice[]) => Promise<LinkedList | null>
 
@@ -34,6 +34,7 @@ type Active = {
   confirmVariant: 'primary' | 'danger'
   version: string
   links: LinkView[]
+  notes: NoteView[]
   choices: Choices
   error: string
   busy: boolean
@@ -56,6 +57,7 @@ export function openLinked(request: LinkedRequest): Promise<boolean> {
       confirmVariant: request.confirmVariant ?? 'primary',
       version: request.linked?.version ?? '',
       links: request.linked?.links ?? [],
+      notes: request.linked?.notes ?? [],
       choices: {},
       error: '',
       busy: false,
@@ -98,6 +100,7 @@ export async function confirmLinked(): Promise<void> {
     }
     active.version = next.version
     active.links = next.links
+    active.notes = next.notes ?? []
     if (next.texts) {
       active.title = next.texts.title
       active.text = next.texts.text

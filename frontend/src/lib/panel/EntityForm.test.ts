@@ -8,8 +8,8 @@ import EntityForm from './EntityForm.svelte'
 function entityNode() {
   const ent: TreeEntity = { draft: false, errors: [], id: 'ent', saved_name: '', name: 'item', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
   const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-    id: 'svc', name: 'svc', template: 'maker', has_entities: true, has_controllers: false,
-    has_fields: false, fixed: true, entities: [ent], controllers: [],
+    id: 'svc', name: 'svc', template: 'maker', has_entities: true, has_api: false, requests: [], responses: [],
+    fixed: true, entities: [ent], controllers: [],
   }
   const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.id === 'ent')
   if (!node) throw new Error('нет узла таблицы')
@@ -66,8 +66,8 @@ function entityWithRelations() {
   ]
   const ent: TreeEntity = { draft: false, errors: [], id: 'ent', saved_name: '', name: 'category', attributes: [], m2m: false, link_columns: [], link_tables: [], relations }
   const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-    id: 'svc', name: 'svc', template: 'maker', has_entities: true, has_controllers: false,
-    has_fields: false, fixed: true, entities: [ent], controllers: [],
+    id: 'svc', name: 'svc', template: 'maker', has_entities: true, has_api: false, requests: [], responses: [],
+    fixed: true, entities: [ent], controllers: [],
   }
   const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.id === 'ent')
   if (!node) throw new Error('нет узла таблицы')

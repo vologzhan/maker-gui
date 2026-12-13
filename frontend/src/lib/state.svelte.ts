@@ -53,7 +53,7 @@ export class TreeStore {
   private lastPath: string[] = resolveLegacyPath(pathFromHash(currentHash()))
 
   async reload(): Promise<void> {
-    const data = await treeApi.get({})
+    const data = await treeApi.get()
     this.data = data
     this.roots = buildTree(this.order.apply(data))
     this.templates = data.templates

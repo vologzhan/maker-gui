@@ -1,4 +1,4 @@
-module ▶service-name◀
+module ▶⬇Service➡Module≔◀
 
 go 1.26.11
 

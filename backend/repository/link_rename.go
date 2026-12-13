@@ -2,7 +2,7 @@ package repository
 
 import (
 	"github.com/google/uuid"
-	"github.com/vologzhan/maker-gui/backend/models"
+	"github.com/vologzhan/maker-gui/models"
 )
 
 // confirmLinked — ошибка черновика, который записался бы сам, но у правки есть список (Р1, №29).
@@ -19,7 +19,7 @@ type confirmedLinks struct {
 // UpdateEntity — PUT таблицы id (TASK п. 2, №20): переименование со списком связанных сущностей.
 // Не nil-список — ничего не записано и черновик не менялся: нужен (новый) выбор. Ошибки значений
 // самой таблицы — черновик без списка (UX §4 п. 3).
-func (r *Repository) UpdateEntity(id uuid.UUID, v models.EntityValues, req LinkRequest) (models.FieldErrors, *models.LinkList, error) {
+func (r *Repositories) UpdateEntity(id uuid.UUID, v models.EntityValues, req LinkRequest) (models.FieldErrors, *models.LinkList, error) {
 	serviceId, err := r.tableService(id)
 	if err != nil {
 		return nil, nil, err
@@ -51,7 +51,7 @@ func (r *Repository) UpdateEntity(id uuid.UUID, v models.EntityValues, req LinkR
 
 // renameList — список переименования таблицы id в v.Name; пуст, если у значений есть ошибки
 // или прежнего имени нет.
-func (r *Repository) renameList(serviceId, id uuid.UUID, v models.EntityValues) (models.LinkGraph, models.LinkList, error) {
+func (r *Repositories) renameList(serviceId, id uuid.UUID, v models.EntityValues) (models.LinkGraph, models.LinkList, error) {
 	errs, err := r.EntityErrors(serviceId, id, v)
 	if err != nil || len(errs.WithoutUnsaved()) > 0 {
 		return models.LinkGraph{}, models.LinkList{}, err
@@ -69,7 +69,7 @@ func (r *Repository) renameList(serviceId, id uuid.UUID, v models.EntityValues) 
 
 // confirmedPut — put записанного узла c.id с выбором c; не записался — ошибки как у PutStrict,
 // черновик узла — как до запроса.
-func confirmedPut[V models.DraftValues](r *Repository, store *drafts[V], c confirmedLinks, put func() (models.FieldErrors, error)) error {
+func confirmedPut[V models.DraftValues](r *Repositories, store *drafts[V], c confirmedLinks, put func() (models.FieldErrors, error)) error {
 	var saved *Draft[V]
 	if d := store.find(c.id); d != nil {
 		copied := *d
@@ -91,7 +91,7 @@ func confirmedPut[V models.DraftValues](r *Repository, store *drafts[V], c confi
 
 // confirmedOps — действия по выбору из put для списка list узла id (Р1): списка нет — пусто;
 // выбора той же версии нет — false.
-func (r *Repository) confirmedOps(id uuid.UUID, list models.LinkList) ([]models.LinkOp, bool) {
+func (r *Repositories) confirmedOps(id uuid.UUID, list models.LinkList) ([]models.LinkOp, bool) {
 	if list.Version() == "" {
 		return nil, true
 	}
@@ -105,7 +105,7 @@ func (r *Repository) confirmedOps(id uuid.UUID, list models.LinkList) ([]models.
 
 // confirmedRename — действия переименования записанной таблицы e в name по выбору из put (Р1):
 // списка нет — пусто; выбора для этого списка нет — ошибка поля name.
-func (r *Repository) confirmedRename(e *models.Entity, name string) (models.LinkGraph, []models.LinkOp, error) {
+func (r *Repositories) confirmedRename(e *models.Entity, name string) (models.LinkGraph, []models.LinkOp, error) {
 	g, err := r.linkGraph(e.Service().Id())
 	if err != nil {
 		return models.LinkGraph{}, nil, err
@@ -120,7 +120,7 @@ func (r *Repository) confirmedRename(e *models.Entity, name string) (models.Link
 
 // renameWritten переименовывает записанные колонки и связки по ops: сначала колонки, затем
 // таблицы (fk_table колонок следует за целями в SyncFks).
-func (r *Repository) renameWritten(ops []models.LinkOp) error {
+func (r *Repositories) renameWritten(ops []models.LinkOp) error {
 	for _, op := range ops {
 		if a, ok := r.attributes[op.Id]; ok && op.Kind == models.OpRenameColumn {
 			v := a.Values()
@@ -143,7 +143,7 @@ func (r *Repository) renameWritten(ops []models.LinkOp) error {
 
 // renameDrafts — автоимена в черновиках по ops; черновик таблицы меняется, если его имя то же, что в
 // снимке g (автоматическое). Записанное не трогается.
-func (r *Repository) renameDrafts(g models.LinkGraph, ops []models.LinkOp) {
+func (r *Repositories) renameDrafts(g models.LinkGraph, ops []models.LinkOp) {
 	for _, op := range ops {
 		switch op.Kind {
 		case models.OpRenameDraft:
@@ -161,7 +161,7 @@ func (r *Repository) renameDrafts(g models.LinkGraph, ops []models.LinkOp) {
 }
 
 // renamedTables — прежнее → новое имя записанных таблиц: корня id и связок из ops.
-func (r *Repository) renamedTables(g models.LinkGraph, id uuid.UUID, name string, ops []models.LinkOp) map[string]string {
+func (r *Repositories) renamedTables(g models.LinkGraph, id uuid.UUID, name string, ops []models.LinkOp) map[string]string {
 	out := map[string]string{}
 	if root, ok := graphTable(g, []uuid.UUID{id}); ok && root.Name != name {
 		out[root.Name] = name
@@ -178,7 +178,7 @@ func (r *Repository) renamedTables(g models.LinkGraph, id uuid.UUID, name string
 
 // followNames переводит ссылки черновиков таблиц снимка g по имени (fk_table, цели связки-черновика)
 // на новые имена names — и при Keep, и у ручных имён (№18).
-func (r *Repository) followNames(g models.LinkGraph, serviceId uuid.UUID, names map[string]string) {
+func (r *Repositories) followNames(g models.LinkGraph, serviceId uuid.UUID, names map[string]string) {
 	if len(names) == 0 {
 		return
 	}

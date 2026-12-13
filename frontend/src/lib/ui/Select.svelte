@@ -40,8 +40,8 @@
   {#each options as option (option)}
     <option value={option}>{optionLabel(option)}</option>
   {/each}
-  {#each groups as group (group.label)}
-    <option value={`group:${group.label}`} disabled>{group.label}</option>
+  {#each groups as group (group.key)}
+    <option value={`group:${group.key}`} disabled>{group.label}</option>
     {#each group.options as option (option.value)}
       <option value={option.value}>{INDENT + option.label}</option>
     {/each}

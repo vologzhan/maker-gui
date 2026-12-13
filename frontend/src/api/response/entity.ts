@@ -1,42 +1,16 @@
-import type { Time, Uuid } from '../types'
+import type * as types from '../types'
+import type * as response from '.'
 
 export type EntityCreate = {
-  errors: EntityFieldError[]
+  errors: response.FieldError[]
 }
 
 export type EntityUpdate = {
-  errors: EntityFieldError[]
-  linked: EntityLinked | null
+  errors: response.FieldError[]
+  linked: response.LinkList | null
 }
 
 export type EntityDelete = {
-  linked: EntityLinked | null
+  linked: response.LinkList | null
 }
 
-export type EntityFieldError = {
-  name: string
-  message: string
-}
-
-export type EntityLinked = {
-  version: string
-  links: EntityLink[]
-}
-
-export type EntityLink = {
-  id: Uuid
-  text: string
-  new_name: string
-  m2m: boolean
-  draft: boolean
-  kind: string
-  actions: string[]
-  default: string
-  causes: Uuid[]
-  owner: Uuid | null
-}
-
-export type EntityLinkChoice = {
-  id: Uuid
-  action: string
-}

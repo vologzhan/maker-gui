@@ -2,14 +2,14 @@ package repository
 
 import (
 	"github.com/google/uuid"
-	"github.com/vologzhan/maker-gui/backend/models"
-	"github.com/vologzhan/maker-gui/backend/util/typeconv"
+	"github.com/vologzhan/maker-gui/models"
+	"github.com/vologzhan/maker-gui/util/typeconv"
 )
 
 // linkGraph — снимок таблиц и колонок сервиса serviceId для списка связанных сущностей (№18):
 // записанные таблицы и колонки, незаписанные таблицы и колонки, черновик поверх записанной
 // колонки — второй слой её ссылки, связка-черновик — её цели (draftLinkColumns).
-func (r *Repository) linkGraph(serviceId uuid.UUID) (models.LinkGraph, error) {
+func (r *Repositories) linkGraph(serviceId uuid.UUID) (models.LinkGraph, error) {
 	var g models.LinkGraph
 	ids := map[string]uuid.UUID{}
 	if s, ok := r.services[serviceId]; ok {
@@ -57,7 +57,7 @@ func targetId(ref string, ids map[string]uuid.UUID) []uuid.UUID {
 	return nil
 }
 
-func (r *Repository) addWrittenTable(g *models.LinkGraph, e *models.Entity, ids map[string]uuid.UUID) error {
+func (r *Repositories) addWrittenTable(g *models.LinkGraph, e *models.Entity, ids map[string]uuid.UUID) error {
 	attrs, err := e.Attributes()
 	if err != nil {
 		return err
@@ -88,7 +88,7 @@ func (r *Repository) addWrittenTable(g *models.LinkGraph, e *models.Entity, ids 
 }
 
 // addDraftTable — незаписанная таблица d; у связки-черновика — её цели как связующие колонки.
-func (r *Repository) addDraftTable(g *models.LinkGraph, d *Draft[models.EntityValues], ids map[string]uuid.UUID) {
+func (r *Repositories) addDraftTable(g *models.LinkGraph, d *Draft[models.EntityValues], ids map[string]uuid.UUID) {
 	table := models.GraphTable{Id: d.Id, Name: d.Values.Name, M2m: d.Values.M2m, Draft: true}
 	for _, a := range r.attrDrafts.children(d.Id) {
 		if a.Values.PkRow {
@@ -110,7 +110,7 @@ func draftLinkColumnId(id uuid.UUID, i int) uuid.UUID {
 }
 
 // draftLinkSlot — связка-черновик с целями и номер цели по id её связующей колонки (draftLinkColumnId).
-func (r *Repository) draftLinkSlot(id uuid.UUID) (*Draft[models.EntityValues], int, bool) {
+func (r *Repositories) draftLinkSlot(id uuid.UUID) (*Draft[models.EntityValues], int, bool) {
 	for _, d := range r.entityDrafts.items {
 		for i := range d.Values.LinkTables {
 			if draftLinkColumnId(d.Id, i) == id {
@@ -124,7 +124,7 @@ func (r *Repository) draftLinkSlot(id uuid.UUID) (*Draft[models.EntityValues], i
 
 // addColumnDrafts — черновики колонок таблиц снимка: поверх записанной — второй слой имени и цели,
 // незаписанные — колонки с меткой draft.
-func (r *Repository) addColumnDrafts(g *models.LinkGraph, ids map[string]uuid.UUID) {
+func (r *Repositories) addColumnDrafts(g *models.LinkGraph, ids map[string]uuid.UUID) {
 	inGraph := map[uuid.UUID]bool{}
 	for _, t := range g.Tables {
 		inGraph[t.Id] = true

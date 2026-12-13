@@ -1,8 +1,10 @@
-import type { Time, Uuid } from '../types'
+import type { Sources } from '../http'
+import type * as types from '../types'
+import type * as request from '.'
 
 export type AttributeCreate = {
-  entity_id: Uuid
-  id: Uuid
+  entity_id: types.Uuid
+  id: types.Uuid
   name_db: string
   default: string
   fk_table: string
@@ -11,10 +13,23 @@ export type AttributeCreate = {
   type: string
   length: number
   unique: boolean
+}
+
+export const AttributeCreate: Sources<AttributeCreate> = {
+  entity_id: 'path',
+  id: 'body',
+  name_db: 'body',
+  default: 'body',
+  fk_table: 'body',
+  nullable: 'body',
+  primary_key: 'body',
+  type: 'body',
+  length: 'body',
+  unique: 'body',
 }
 
 export type AttributeUpdate = {
-  id: Uuid
+  id: types.Uuid
   name_db: string
   default: string
   fk_table: string
@@ -24,47 +39,40 @@ export type AttributeUpdate = {
   length: number
   unique: boolean
   version: string
-  choices: AttributeLinkChoice[]
+  choices: request.LinkChoice[]
+}
+
+export const AttributeUpdate: Sources<AttributeUpdate> = {
+  id: 'path',
+  name_db: 'body',
+  default: 'body',
+  fk_table: 'body',
+  nullable: 'body',
+  primary_key: 'body',
+  type: 'body',
+  length: 'body',
+  unique: 'body',
+  version: 'body',
+  choices: 'body',
 }
 
 export type AttributeName = {
-  entity_id: Uuid
-  id: Uuid
+  entity_id: types.Uuid
+  id: types.Uuid
   fk_table: string
 }
 
+export const AttributeName: Sources<AttributeName> = {
+  entity_id: 'body',
+  id: 'body',
+  fk_table: 'body',
+}
+
 export type AttributeDelete = {
-  id: Uuid
+  id: types.Uuid
 }
 
-export type AttributeFieldError = {
-  name: string
-  message: string
+export const AttributeDelete: Sources<AttributeDelete> = {
+  id: 'path',
 }
 
-export type AttributeLinked = {
-  version: string
-  links: AttributeLink[]
-  pk_name: string
-  pk_type: string
-  recreated: number
-  not_null: boolean
-}
-
-export type AttributeLink = {
-  id: Uuid
-  text: string
-  new_name: string
-  m2m: boolean
-  draft: boolean
-  kind: string
-  actions: string[]
-  default: string
-  causes: Uuid[]
-  owner: Uuid | null
-}
-
-export type AttributeLinkChoice = {
-  id: Uuid
-  action: string
-}

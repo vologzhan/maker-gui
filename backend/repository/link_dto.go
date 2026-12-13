@@ -1,49 +1,70 @@
 package repository
 
 import (
+	"fmt"
+	"net/http"
+
 	"github.com/google/uuid"
-	"github.com/vologzhan/maker-common/strcase"
-	"github.com/vologzhan/maker-gui/backend/models"
-	"github.com/vologzhan/maker-gui/backend/util/typeconv"
+	"github.com/labstack/echo/v4"
+	"github.com/vologzhan/maker-gui/models"
 )
 
-// dtoField — поле, ссылающееся на удаляемый DTO-тип: записанное (nil — только черновик), черновик
-// (nil — нет) и какая из версий ссылается на тип. Delete удаляет обе, Unlink меняет только ссылающиеся.
-type dtoField struct {
-	written    *models.Field
-	writtenRef bool
-	draft      *Draft[models.FieldValues]
-	draftRef   bool
-	ref        models.DtoFieldRef
+// DeleteDtoType удаляет Dto id — записанный или черновик — по выбору req (№19.4, №20). Не nil-список —
+// ничего не записано: нужен (новый) выбор.
+func (r *Repositories) DeleteDtoType(id uuid.UUID, req LinkRequest) (*models.LinkList, error) {
+	serviceId, _, ok := r.filePlace(r.dtoFile(id))
+	if !ok {
+		return nil, notFound("repository: dto '%s' not found", id)
+	}
+
+	return r.deleteLinked(serviceId, id, req, models.DeleteDtoLinks, &apiDelete{dtos: map[uuid.UUID]bool{id: true}})
 }
 
-// dtoDelete — удаление DTO-типа id со списком полей: записанный тип dto (nil — черновик), поля по id.
-type dtoDelete struct {
-	controllerId uuid.UUID
-	id           uuid.UUID
-	dto          *models.Dto
-	fields       map[uuid.UUID]dtoField
-	ops          []models.LinkOp
+// DeleteFileWithDtos удаляет файл id вместе с Dto, которые в нём показаны.
+func (r *Repositories) DeleteFileWithDtos(id uuid.UUID, req LinkRequest) (*models.LinkList, error) {
+	serviceId, _, ok := r.filePlace(id)
+	if !ok {
+		return nil, notFound("repository: file '%s' not found", id)
+	}
+
+	return r.deleteLinked(serviceId, id, req, models.DeleteFileLinks, &apiDelete{dtos: map[uuid.UUID]bool{}, files: []uuid.UUID{id}})
 }
 
-// DeleteDtoType удаляет DTO-тип id — записанный или черновик — с полями по выбору req (TASK п. 4,
-// №7, №20). Не nil-список — ничего не записано: нужен (новый) выбор.
-func (r *Repository) DeleteDtoType(id uuid.UUID, req LinkRequest) (*models.LinkList, error) {
-	controllerId, name, dto, err := r.dtoOf(id)
+// DeleteControllerWithFiles удаляет контроллер id с endpoint и, по выбору, файлы его имени (№26). У
+// черновика контроллера это его файлы: пустые удаляются молча, с Keep файл остаётся под своим именем.
+func (r *Repositories) DeleteControllerWithFiles(id uuid.UUID, req LinkRequest) (*models.LinkList, error) {
+	if !r.controllerExists(id) {
+		return nil, notFound("repository: controller '%s' not found", id)
+	}
+
+	return r.deleteLinked(r.parentOf(id), id, req, models.DeleteControllerLinks, &apiDelete{dtos: map[uuid.UUID]bool{}, controller: id})
+}
+
+// apiDelete — удаление узлов API: контроллер (uuid.Nil — нет), файлы, все удаляемые Dto и действия над
+// полями, которые на них ссылаются.
+type apiDelete struct {
+	controller uuid.UUID
+	files      []uuid.UUID
+	dtos       map[uuid.UUID]bool
+	unlink     []uuid.UUID
+	fields     []uuid.UUID
+	// moves — Dto удаляемых файлов, у которых ждёт записи перенос в другой файл
+	moves []dtoMove
+	// unlinked — значения полей, разорванных на диске
+	unlinked map[uuid.UUID]models.FieldValues
+}
+
+type dtoMove struct {
+	dto  *models.Dto
+	file *models.DtoFile
+}
+
+func (r *Repositories) deleteLinked(serviceId, id uuid.UUID, req LinkRequest, links func(models.ApiGraph, uuid.UUID) models.LinkList, p *apiDelete) (*models.LinkList, error) {
+	g, err := r.apiGraph(serviceId, uuid.Nil)
 	if err != nil {
 		return nil, err
 	}
-	fields, err := r.dtoFields(controllerId, id, name, dto != nil)
-	if err != nil {
-		return nil, err
-	}
-	refs := make([]models.DtoFieldRef, 0, len(fields))
-	byId := map[uuid.UUID]dtoField{}
-	for _, f := range fields {
-		refs = append(refs, f.ref)
-		byId[f.ref.Id] = f
-	}
-	list := models.DeleteDtoLinks(id, refs)
+	list := links(g, id)
 	if req.Preview || req.Version != list.Version() {
 		return &list, nil
 	}
@@ -51,180 +72,177 @@ func (r *Repository) DeleteDtoType(id uuid.UUID, req LinkRequest) (*models.LinkL
 	if !ok {
 		return &list, nil
 	}
-
-	return nil, r.applyDtoDelete(dtoDelete{controllerId, id, dto, byId, ops})
-}
-
-// dtoOf — DTO-тип id: контроллер, имя (snake), записанный узел (nil — черновик); нет ни того, ни
-// другого — 404.
-func (r *Repository) dtoOf(id uuid.UUID) (uuid.UUID, string, *models.Dto, error) {
-	if d, ok := r.dtos[id]; ok {
-		return d.Controller().Id(), d.Name(), d, nil
+	if err := r.planDelete(p, g, ops); err != nil {
+		return nil, err
 	}
-	if d := r.dtoDrafts.find(id); d != nil {
-		return d.ParentId, strcase.ToSnake(d.Values.Name), nil, nil
-	}
-
-	return uuid.Nil, "", nil, notFound("repository: dto '%s' not found", id)
-}
-
-// dtoFields — поля контроллера controllerId, ссылающиеся на DTO-тип id с именем name: записанные
-// и черновики. Поля самого типа не входят. Строка есть, если ссылается записанная часть или черновик.
-// По имени ссылаются только на записанный тип (written): у незаписанного имя может быть пустым или
-// занятым другим типом, ссылка на него — только id.
-func (r *Repository) dtoFields(controllerId, id uuid.UUID, name string, written bool) ([]dtoField, error) {
-	byId := map[uuid.UUID]*dtoField{}
-	var order []uuid.UUID
-	add := func(fid uuid.UUID) *dtoField {
-		if f, ok := byId[fid]; ok {
-			return f
-		}
-		byId[fid] = &dtoField{written: r.fields[fid]}
-		order = append(order, fid)
-
-		return byId[fid]
-	}
-	if c, ok := r.controllers[controllerId]; ok && written {
-		refs, err := c.TypeFields(name)
-		if err != nil {
+	if s, ok := r.services[serviceId]; ok {
+		if err := r.writeDraft(func() error { return r.deleteApi(s, p) }); err != nil {
 			return nil, err
 		}
-		for _, f := range refs {
-			if f.ParentId() != id {
-				add(f.Id()).writtenRef = true
+	}
+	r.afterApiDelete(p)
+	_, err = r.settle()
+
+	return nil, err
+}
+
+// planDelete раскладывает выбор ops; ошибки — до любых изменений.
+func (r *Repositories) planDelete(p *apiDelete, g models.ApiGraph, ops []models.LinkOp) error {
+	for _, op := range ops {
+		switch op.Kind {
+		case models.OpDeleteFile:
+			p.files = append(p.files, op.Id)
+		case models.OpUnlinkField:
+			p.unlink = append(p.unlink, op.Id)
+		case models.OpDeleteField:
+			p.fields = append(p.fields, op.Id)
+		}
+	}
+	for _, file := range p.files {
+		for _, d := range g.Dtos {
+			if d.File == file {
+				p.dtos[d.Id] = true
 			}
 		}
 	}
-	for _, d := range r.fieldDrafts.items {
-		if d.ParentId == id || r.parentOf(d.ParentId) != controllerId {
-			continue
-		}
-		f := add(d.Id)
-		f.draft = d
-		f.draftRef = written && d.Values.Type.Name == name || d.Values.Type.Name == id.String()
-	}
-
-	var out []dtoField
-	for _, fid := range order {
-		f := byId[fid]
-		if !f.writtenRef && !f.draftRef {
-			continue
-		}
-		f.ref = r.dtoFieldRef(fid, f)
-		out = append(out, *f)
-	}
-
-	return out, nil
-}
-
-// dtoFieldRef — строка списка поля fid: «endpoint / part / поле» или «DTO (dto) / поле»; path —
-// path-поле request (Р5).
-func (r *Repository) dtoFieldRef(fid uuid.UUID, f *dtoField) models.DtoFieldRef {
-	var part models.Part
-	var name, source string
-	var parent uuid.UUID
-	if f.draft != nil {
-		part, name, source, parent = f.draft.Values.Part, f.draft.Values.Name, f.draft.Values.Source, f.draft.ParentId
-	} else {
-		part, name, source, parent = f.written.Part(), f.written.Name(), f.written.Source(), f.written.ParentId()
-	}
-	// path-поле задаёт запись в файле: в черновике источник мог измениться
-	if f.written != nil {
-		source = f.written.Source()
-	}
-	text := r.partName(parent) + " / " + string(part) + " / " + name
-	if part == models.PartDto {
-		text = r.partName(parent) + " (dto) / " + name
-	}
-
-	return models.DtoFieldRef{
-		Id: fid, Text: text, Draft: f.draft != nil,
-		Path: part == models.PartRequest && source == typeconv.SourcePath,
-	}
-}
-
-// partName — имя endpoint или DTO-типа id, записанного или черновика; пусто — нет такого.
-func (r *Repository) partName(id uuid.UUID) string {
-	if e, ok := r.endpoints[id]; ok {
-		return e.Name()
-	}
-	if d, ok := r.dtos[id]; ok {
-		return d.Name()
-	}
-	if d := r.endpointDrafts.find(id); d != nil {
-		return d.Values.Name
-	}
-	if d := r.dtoDrafts.find(id); d != nil {
-		return d.Values.Name
-	}
-
-	return ""
-}
-
-// applyDtoDelete — удаление DTO-типа по выбору одной правкой: записанные поля разрываются или
-// удаляются, затем тип; один Flush. Черновики меняются после записи (№18, №20).
-func (r *Repository) applyDtoDelete(p dtoDelete) error {
-	written := p.dto != nil
-	for _, op := range p.ops {
-		f := p.fields[op.Id]
-		written = written || f.writtenRef || f.written != nil && op.Kind == models.OpDeleteField
-	}
-	unlinked := map[uuid.UUID]models.FieldValues{}
-	if written {
-		s := r.controllers[p.controllerId].Service()
-		err := r.writeDraft(func() error {
-			for _, op := range p.ops {
-				f := p.fields[op.Id]
-				switch {
-				case f.written == nil:
-				case op.Kind == models.OpDeleteField:
-					if err := f.written.Delete(); err != nil {
-						return err
-					}
-					r.DeleteField(f.written)
-				case f.writtenRef:
-					v, err := f.written.Unlink()
-					if err != nil {
-						return err
-					}
-					unlinked[op.Id] = v
-				}
-			}
-			if p.dto != nil {
-				if err := p.dto.Delete(); err != nil {
-					return err
-				}
-				r.DeleteDto(p.dto)
-			}
-
-			return s.Flush()
-		})
-		if err != nil {
+	for _, file := range p.files {
+		if err := r.planMoves(p, file); err != nil {
 			return err
 		}
 	}
-	r.afterDtoDelete(p, unlinked)
-	_, err := r.settle()
 
-	return err
+	return nil
 }
 
-// afterDtoDelete — черновики после записи: поля с ссылкой на тип получают пустой тип, удалённые
-// поля — без черновиков, записанные разорванные без черновика получают его.
-func (r *Repository) afterDtoDelete(p dtoDelete, unlinked map[uuid.UUID]models.FieldValues) {
-	for _, op := range p.ops {
-		f := p.fields[op.Id]
-		if op.Kind == models.OpDeleteField {
-			r.DeleteDraft(op.Id)
+// planMoves — Dto, записанные в файле fileId, но уже показанные в другом, не удаляются, а переезжают. Если
+// другого файла на диске ещё нет, удалять рано.
+func (r *Repositories) planMoves(p *apiDelete, fileId uuid.UUID) error {
+	f, ok := r.files[fileId]
+	if !ok {
+		return nil
+	}
+	dtos, err := f.Dtos()
+	if err != nil {
+		return err
+	}
+	for _, d := range dtos {
+		if p.dtos[d.Id()] {
 			continue
 		}
-		if f.draft != nil && f.draftRef {
-			f.draft.Values.Type.Name = ""
-			f.draft.WriteErrors = nil
+		target, ok := r.files[r.dtoFile(d.Id())]
+		if !ok {
+			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Dto '%s' is not moved out of file '%s' yet: save its new file first", d.Name(), f.Name()))
 		}
-		if v, ok := unlinked[op.Id]; ok && f.draft == nil {
-			r.fieldDrafts.save(op.Id, f.written.ParentId(), v)
+		p.moves = append(p.moves, dtoMove{d, target})
+	}
+
+	return nil
+}
+
+// deleteApi — записанное одной записью: ссылки убираются, пока Dto на месте, затем удаляются сами узлы.
+func (r *Repositories) deleteApi(s *models.Service, p *apiDelete) error {
+	for _, m := range p.moves {
+		if err := m.dto.Move(m.file); err != nil {
+			return midWrite(err)
 		}
 	}
-	r.DeleteDraft(p.id)
+	if err := r.unlinkDtos(s, p); err != nil {
+		return midWrite(err)
+	}
+	for id := range p.dtos {
+		if d, ok := r.dtos[id]; ok {
+			if err := d.Delete(); err != nil {
+				return err
+			}
+			r.DeleteDto(d)
+		}
+	}
+	for _, id := range p.files {
+		if f, ok := r.files[id]; ok {
+			if err := f.Delete(); err != nil {
+				return err
+			}
+			r.DeleteDtoFile(f)
+		}
+	}
+	if c, ok := r.controllers[p.controller]; ok {
+		if err := c.Delete(); err != nil {
+			return err
+		}
+		r.DeleteController(c)
+	}
+
+	return s.Flush()
+}
+
+// unlinkDtos убирает записанные ссылки на удаляемые Dto: поля — по выбору, endpoint — всегда (№20).
+func (r *Repositories) unlinkDtos(s *models.Service, p *apiDelete) error {
+	for _, id := range p.fields {
+		if f, ok := r.fields[id]; ok {
+			if err := f.Delete(); err != nil {
+				return err
+			}
+			r.DeleteField(f)
+		}
+	}
+	p.unlinked = map[uuid.UUID]models.FieldValues{}
+	for _, id := range p.unlink {
+		if f, ok := r.fields[id]; ok && p.dtos[writtenRef(f)] {
+			v, err := f.Unlink()
+			if err != nil {
+				return err
+			}
+			p.unlinked[id] = v
+		}
+	}
+	for id := range p.dtos {
+		d, ok := r.dtos[id]
+		if !ok {
+			continue
+		}
+		endpoints, err := s.DtoEndpoints(d)
+		if err != nil {
+			return err
+		}
+		for _, e := range endpoints {
+			if err := e.DropDto(d.Section()); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// afterApiDelete — черновики после записи: ссылки на удалённые Dto у полей становятся пустым типом, у
+// endpoint — пустым выбором; у удалённого черновиков нет.
+func (r *Repositories) afterApiDelete(p *apiDelete) {
+	for _, id := range p.unlink {
+		d := r.fieldDrafts.find(id)
+		if f, ok := r.fields[id]; ok && d == nil {
+			r.fieldDrafts.save(id, f.Dto().Id(), p.unlinked[id])
+		} else if d != nil && p.dtos[objectDto(d.Values.Type)] {
+			d.Values.Type.Name, d.Values.Type.Dto = "", uuid.Nil
+			d.WriteErrors = nil
+		}
+	}
+	for _, d := range r.endpointDrafts.items {
+		for _, ref := range []*uuid.UUID{&d.Values.Request, &d.Values.Response} {
+			if p.dtos[*ref] {
+				*ref, d.WriteErrors = uuid.Nil, nil
+			}
+		}
+	}
+	for _, id := range p.fields {
+		r.DeleteDraft(id)
+	}
+	for id := range p.dtos {
+		r.DeleteDraft(id)
+	}
+	for _, id := range p.files {
+		r.DeleteDraft(id)
+	}
+	if p.controller != uuid.Nil {
+		r.DeleteDraft(p.controller)
+	}
 }

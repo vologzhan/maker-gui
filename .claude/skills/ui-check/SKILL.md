@@ -38,15 +38,18 @@ npm run ui-check -- <абсолютный путь папки для скрин�
 
 1. Временная папка `mktemp` (`/tmp/uicheck-XXXXXX`), в ней `src/`:
    - копии соседних папок `maker-*` (рядом с репозиторием maker-gui, кроме самого maker-gui) и `maker` без `.git` и `node_modules`;
-   - копия исходников maker-gui, которые читает набор `maker`: `backend/`, `frontend/src/api/`, `go.mod`, `go.sum`
+   - копия исходников maker-gui, которые читает набор `maker`: `backend/` (с `go.mod` и `go.sum`), `frontend/src/api/`
      (replace `../maker`, `../maker-common` указывают на соседние копии).
 2. `make run-dev` (`PORT`, `MAKER_SRC_DIR=<tmp>/src`, `MAKER_GUI_DIR=<tmp>/src/maker-gui`) и
    `make run-front` (`VITE_PORT`, `MAKER_BACKEND_URL`) на свободных портах; ждёт ответа `/api/tree` и vite.
 3. На каждый создаваемый шаблон (`templates` из `/api/tree`, сейчас `go`) — сервис
    `uicheck-<5 случайных букв>-<шаблон>`. Данные одинаковые, меняется только суффикс имени:
-   - контроллер `product` (путь `/api/product`), DTO-тип `tag` (поля `label: string`, `weight: float` необязательное);
-   - endpoint `search` (POST `/search`): request `query: string` body, `limit: int` необязательное query,
-     `tags: tag[]` body; response `items: tag[]`, `total: int`, `created_at: datetime` необязательное;
+   - контроллер `product` (путь `/api/product`);
+   - файлы Response `product` с Dto `tag` (`label: string`, `weight: float` необязательное) и `search_result`
+     (`items: tag[]` object-поле массива, `total: int`, `created_at: datetime` необязательное);
+   - файл Request `product` с Dto `search_query`: `query: string` (body), `limit: int` необязательное (query),
+     `user_id: string` (header, заголовок `User-Id`);
+   - endpoint `search` (POST `/search`) с Request `search_query` и Response `search_result`; endpoint `archive` (GET) без Dto;
    - таблица `tag` с самоссылкой `parent_id → tag` (обратная связь — условное имя, «change me»);
    - таблица `product`: колонки `id` (создаётся шаблоном), `title string(255)`, `price float NULL`, `created_at datetime`.
    Шаблон `maker` создать нельзя — показывается копия maker-gui.
@@ -80,13 +83,16 @@ npm run ui-check -- <абсолютный путь папки для скрин�
 | 09d-dialog-controller-path | окно создания контроллера: путь `/api/order-item` заполняется при вводе имени | — |
 | 10-page-controller | страница контроллера: endpoints, типы DTO | 2–5, 9, 12, 14 |
 | 10e-page-controller-path-follows | страница контроллера: путь меняется при вводе имени, до сохранения | — |
-| 10b-hover-remove-dto | наведение на корзину типа DTO: подсвечен блок типа | — |
 | 10c-hover-remove-page | наведение на корзину в заголовке: подсвечена вся страница | — |
+| 10f-dialog-remove-controller | окно удаления контроллера со связями: группы Dto с Keep/Delete, кто использует (контроллер / endpoint) | — |
 | 11-page-endpoint | страница endpoint: префикс пути, request/response, чекбоксы | 2–5, 9, 11, 12 |
 | 11e-page-endpoint-path-follows | страница endpoint: путь `/search-all` меняется при вводе имени | — |
-| 11b-hover-remove-field | наведение на корзину поля: подсвечена строка | — |
 | 11c-page-endpoint-empty-path | endpoint с пустым путём: путь не помечен «не заполнено», строка не съезжает (FAQ 26) | — |
 | 11d-page-endpoint-bad-path | ошибка пути 400: красная рамка суффикса, строка не сдвинута (ревью раунд 3, №5) | — |
+| 16a-page-api | раздел API: подразделы Controller, Request, Response со счётчиками и переходом | 15.4 |
+| 16b-page-request | раздел Request: файлы свёрнуты (имя, число Dto); «+ File» под списком | 15.5, 17, 35 |
+| 16c-page-file | файл: имя и Dto сворачиваемыми блоками; «+ Dto» под списком | 17, 35 |
+| 16d-page-dto | Dto: имя, File с переходом, таблица полей (источники и заголовок `User-Id` у поля `user_id`), «Used by» с переходом к endpoint | 36, 37 |
 | 12a-page-entities-collapsed | страница раздела таблиц при открытии: строки свёрнуты (с ошибкой — раскрыты), в строке пометка m2m и число колонок | — |
 | 12-page-entities | страница раздела таблиц, строки раскрыты: под каждой таблицей колонки без заголовка «Columns» (связи — только на странице таблицы); в дереве красная волна у product (пустой FK) и его родителей, жёлтая у tag («change me») | 2, 3, 9 |
 | 12c-hover-remove-entity | наведение на корзину таблицы в списке: подсвечена вся таблица с колонками | — |

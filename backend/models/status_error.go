@@ -88,15 +88,6 @@ func (e FieldErrors) WithoutUnsaved() FieldErrors {
 	return out
 }
 
-// MapFieldErrors — ошибки полей в виде DTO ответа; пустой список, а не nil.
-func MapFieldErrors[T any](errs FieldErrors, dto func(FieldError) T) []T {
-	out := make([]T, 0, len(errs))
-	for _, e := range errs {
-		out = append(out, dto(e))
-	}
-	return out
-}
-
 // nameTaken — ошибка «имя занято» (NameTaken).
 func nameTaken(err error) bool {
 	var fe FieldErrors

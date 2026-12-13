@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TreeAttribute, TreeEntity, TreeGet } from '../api/response/tree'
 
-const mocks = vi.hoisted(() => ({ entUpdate: vi.fn(), attrUpdate: vi.fn(), treeGet: vi.fn() }))
+const mocks = vi.hoisted(() => ({ entUpdate: vi.fn(), attrUpdate: vi.fn(), ctlUpdate: vi.fn(), dtoUpdate: vi.fn(), treeGet: vi.fn() }))
 vi.mock('../api/controller/entity', () => ({ entity: { update: mocks.entUpdate } }))
 vi.mock('../api/controller/attribute', () => ({ attribute: { update: mocks.attrUpdate } }))
 vi.mock('../api/controller/tree', () => ({ tree: { get: mocks.treeGet } }))
+vi.mock('../api/controller/controller', () => ({ controller: { update: mocks.ctlUpdate } }))
+vi.mock('../api/controller/dto', () => ({ dto: { update: mocks.dtoUpdate } }))
 
 import { Cancelled } from './autosave'
-import { renameEntity, writeAttribute } from './actions'
+import { renameEntity, renameItem, writeAttribute } from './actions'
+import { buildTree, flatten, type TreeNode } from './tree'
 import { cancelLinked, confirmLinked, linkedChange } from './linkedChange.svelte'
 import { TEXT } from './dictionary'
 import { HttpError } from '../api/http'
@@ -29,7 +32,7 @@ function treeWith(entities: TreeEntity[]): TreeGet {
     templates: [], field_types: [], column_types: [],
     services: [{
       draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-      id: 'svc', name: 'shop', template: 'maker', has_entities: true, has_controllers: false, has_fields: false, fixed: false,
+      id: 'svc', name: 'shop', template: 'maker', has_entities: true, has_api: false, requests: [], responses: [], fixed: false,
       entities, controllers: [],
     }],
   }
@@ -131,5 +134,53 @@ describe('правка через одну обёртку', () => {
         await expect(done).rejects.toBeInstanceOf(Cancelled)
       }
     }
+  })
+})
+
+describe('переименование через renameItem: дерево, строка и страница одна функция', () => {
+  const apiData: TreeGet = {
+    templates: [], field_types: [], column_types: [],
+    services: [{
+      draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+      id: 'svc', name: 'shop', template: 'maker', has_entities: false, has_api: true, fixed: false,
+      entities: [], controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'product', path: '', endpoints: [] }],
+      requests: [{ id: 'file', saved_name: '', name: 'product', draft: false, errors: [], dtos: [{ id: 'dto', saved_name: '', name: 'search', fields: [], draft: false, errors: [] }] }],
+      responses: [],
+    }],
+  }
+  const nodeOf = (kind: string) => flatten(buildTree(apiData)).find((n) => n.kind === kind) as TreeNode
+
+  beforeEach(() => {
+    mocks.ctlUpdate.mockReset()
+    mocks.dtoUpdate.mockReset()
+  })
+
+  it('отмена переименования контроллера с окном — Cancelled, в дерево имя не попадает', async () => {
+    mocks.ctlUpdate.mockResolvedValueOnce({ errors: [], linked: { version: 'v1', links: [{ id: 'g', text: 'request / product', kind: 'dto', actions: ['rename', 'keep'], default: 'rename', causes: ['ctl'], owner: null, draft: false }] } })
+    const done = renameItem(nodeOf('controller'), 'catalog')
+    await vi.waitFor(() => expect(linkedChange.active).not.toBeNull())
+    expect(mocks.ctlUpdate).toHaveBeenCalledTimes(1)
+    cancelLinked()
+    await expect(done).rejects.toBeInstanceOf(Cancelled)
+    expect(mocks.ctlUpdate).toHaveBeenCalledTimes(1)
+  })
+
+  it('переименование Dto с одним предупреждением без строк — окно открыто, подтверждение шлёт version', async () => {
+    mocks.dtoUpdate
+      .mockResolvedValueOnce({ errors: [], linked: { version: 'v1', links: [], endpoints: [], manual: [{ id: 'dto', kind: 'dto', text: 'request / search', causes: ['dto'] }] } })
+      .mockResolvedValueOnce({ errors: [], linked: null })
+    const done = renameItem(nodeOf('dto'), 'lookup')
+    await vi.waitFor(() => expect(linkedChange.active).not.toBeNull())
+    expect(linkedChange.active?.notes).toEqual([{ key: 'manual:0', group: 'manual', text: 'request / search', causes: ['dto'] }])
+    await confirmLinked()
+    expect(mocks.dtoUpdate).toHaveBeenLastCalledWith({ id: 'dto', name: 'lookup', file_id: 'file', version: 'v1', choices: [] })
+    await done
+  })
+
+  it('без строк и предупреждений переименование проходит без окна', async () => {
+    mocks.ctlUpdate.mockResolvedValueOnce({ errors: [], linked: { version: 'v1', links: [], endpoints: [], manual: [] } })
+    await renameItem(nodeOf('controller'), 'catalog')
+    expect(linkedChange.active).toBeNull()
+    expect(mocks.ctlUpdate).toHaveBeenCalledTimes(1)
   })
 })

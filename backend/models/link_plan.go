@@ -1,7 +1,6 @@
 package models
 
 import (
-	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -20,19 +19,23 @@ const (
 	ActionKeep   LinkAction = "keep"
 )
 
-// LinkKind — что названо в строке: колонка, поле DTO или таблица-связка.
+// LinkKind — что названо в строке или предупреждении.
 type LinkKind string
 
 const (
-	KindColumn LinkKind = "column"
-	KindField  LinkKind = "field"
-	KindTable  LinkKind = "table"
+	KindColumn     LinkKind = "column"
+	KindField      LinkKind = "field"
+	KindTable      LinkKind = "table"
+	KindFile       LinkKind = "file"
+	KindDto        LinkKind = "dto"
+	KindController LinkKind = "controller"
+	KindEndpoint   LinkKind = "endpoint"
 )
 
 // Link — строка списка (№8, №11). Causes — id корня правки или строк-таблиц, от которых строка
 // зависит; Owner — строка-таблица, которой принадлежит колонка (№23). breaks — связующие колонки
 // строки-таблицы и их цели: Unlink разрывает те, чья цель удаляется. renames — слои колонки, которые
-// переименовывает Rename.
+// переименовывает Rename. UsedBy — кто использует Dto файла, кроме того, что удаляется вместе с ним (№26).
 type Link struct {
 	Id      uuid.UUID
 	Text    string
@@ -44,6 +47,7 @@ type Link struct {
 	Default LinkAction
 	Causes  []uuid.UUID
 	Owner   uuid.UUID
+	UsedBy  []string
 	breaks  []columnTarget
 	renames []layerRename
 }
@@ -56,11 +60,24 @@ type layerRename struct {
 
 type columnTarget struct{ column, target uuid.UUID }
 
-// LinkList — список связанных сущностей правки корня Root и предупреждение о смене типа PK.
+// LinkList — список связанных сущностей правки корня Root и предупреждения: о смене типа PK,
+// Endpoints — у кого Request или Response станет пустым (№20), Manual — чей рукописный код может не
+// собраться: endpoint и Dto (№45, №51).
 type LinkList struct {
-	Root    uuid.UUID
-	Links   []Link
-	Warning PkWarning
+	Root      uuid.UUID
+	Links     []Link
+	Warning   PkWarning
+	Endpoints []LinkNote
+	Manual    []LinkNote
+}
+
+// LinkNote — пункт предупреждения. Causes — как у Link: пункт относится к правке, если сработал
+// корень или одна из строк (выбрано Delete или Rename).
+type LinkNote struct {
+	Id     uuid.UUID
+	Kind   LinkKind
+	Text   string
+	Causes []uuid.UUID
 }
 
 // PkWarning — смена типа PK пересоздаёт Recreated ссылающихся колонок, их значения теряются (№15);
@@ -90,9 +107,19 @@ const (
 	OpRenamePk     LinkOpKind = "rename_pk"
 	OpUnlinkField  LinkOpKind = "unlink_field"
 	OpDeleteField  LinkOpKind = "delete_field"
+	OpDeleteFile   LinkOpKind = "delete_file"
+
+	OpRenameFile       LinkOpKind = "rename_file"
+	OpRenameDto        LinkOpKind = "rename_dto"
+	OpRenameController LinkOpKind = "rename_controller"
 )
 
-// LinkOp — действие Kind над колонкой (OpRenameDraft — над её черновиком) или таблицей Id; Name — новое имя при переименовании.
+// renameOps — переименование строк, кроме колонок: у тех имена слоёв разные (Link.renames).
+var renameOps = map[LinkKind]LinkOpKind{
+	KindTable: OpRenameTable, KindFile: OpRenameFile, KindDto: OpRenameDto, KindController: OpRenameController,
+}
+
+// LinkOp — действие Kind над записью Id (OpRenameDraft — над черновиком колонки); Name — новое имя при переименовании.
 type LinkOp struct {
 	Kind LinkOpKind
 	Id   uuid.UUID
@@ -158,36 +185,6 @@ func (r *linkRows) addCause(id, cause uuid.UUID) bool {
 	return ok
 }
 
-// DtoFieldRef — поле, чей тип ссылается на удаляемый DTO-тип (№7). Path — path-поле request: у него
-// только Unlink (Р5). Draft — у поля есть черновик.
-type DtoFieldRef struct {
-	Id    uuid.UUID
-	Text  string
-	Draft bool
-	Path  bool
-}
-
-// DeleteDtoLinks — список при удалении DTO-типа root: строки-поля без вложенности, по умолчанию
-// Unlink (№7). Порядок — по тексту, затем по id.
-func DeleteDtoLinks(root uuid.UUID, refs []DtoFieldRef) LinkList {
-	out := LinkList{Root: root, Links: []Link{}}
-	for _, ref := range refs {
-		actions := []LinkAction{ActionUnlink, ActionDelete}
-		if ref.Path {
-			actions = actions[:1]
-		}
-		out.Links = append(out.Links, Link{
-			Id: ref.Id, Text: ref.Text, Draft: ref.Draft, Kind: KindField,
-			Actions: actions, Default: ActionUnlink, Causes: []uuid.UUID{root},
-		})
-	}
-	slices.SortFunc(out.Links, func(a, b Link) int {
-		return cmp.Or(cmp.Compare(a.Text, b.Text), cmp.Compare(a.Id.String(), b.Id.String()))
-	})
-
-	return out
-}
-
 // columnLink — строка-колонка: Unlink по умолчанию; у строки PK — только Unlink (Р5).
 func columnLink(table GraphTable, c GraphColumn) Link {
 	actions := []LinkAction{ActionUnlink, ActionDelete}
@@ -234,8 +231,8 @@ func fires(visible bool, action LinkAction) bool {
 }
 
 // visible — видимые строки при выборе choices (№11, №21, №23): строка видна, если сработала хотя
-// бы одна причина (корень — всегда) и не сработал Owner. Сначала до неподвижной точки строки-таблицы
-// (Owner у них нет), затем колонки.
+// бы одна причина (корень — всегда) и не сработал Owner. Сначала до неподвижной точки строки без
+// Owner, затем колонки таблиц, у которых есть своя строка.
 func (list LinkList) visible(choices map[uuid.UUID]LinkAction) map[uuid.UUID]bool {
 	seen := map[uuid.UUID]bool{}
 	fired := func(id uuid.UUID) bool { return id == list.Root || fires(seen[id], choices[id]) }
@@ -243,14 +240,14 @@ func (list LinkList) visible(choices map[uuid.UUID]LinkAction) map[uuid.UUID]boo
 	for changed := true; changed; {
 		changed = false
 		for _, l := range list.Links {
-			if l.Kind == KindTable && !seen[l.Id] && causeFired(l) {
+			if l.Owner == uuid.Nil && !seen[l.Id] && causeFired(l) {
 				seen[l.Id], changed = true, true
 			}
 		}
 	}
 	for _, l := range list.Links {
-		if l.Kind != KindTable {
-			seen[l.Id] = causeFired(l) && (l.Owner == uuid.Nil || !fired(l.Owner))
+		if l.Owner != uuid.Nil {
+			seen[l.Id] = causeFired(l) && !fired(l.Owner)
 		}
 	}
 
@@ -297,8 +294,8 @@ func (l Link) ops(action LinkAction, root uuid.UUID, visible map[uuid.UUID]bool,
 	switch {
 	case action == ActionKeep:
 		return nil
-	case action == ActionRename && l.Kind == KindTable:
-		return []LinkOp{{OpRenameTable, l.Id, l.NewName}}
+	case action == ActionRename && renameOps[l.Kind] != "":
+		return []LinkOp{{renameOps[l.Kind], l.Id, l.NewName}}
 	case action == ActionRename:
 		var ops []LinkOp
 		for _, rename := range l.renames {
@@ -315,6 +312,8 @@ func (l Link) ops(action LinkAction, root uuid.UUID, visible map[uuid.UUID]bool,
 			}
 		}
 		return append(ops, LinkOp{OpUnlinkTable, l.Id, ""})
+	case l.Kind == KindFile:
+		return []LinkOp{{OpDeleteFile, l.Id, ""}}
 	case l.Kind == KindField && action == ActionDelete:
 		return []LinkOp{{OpDeleteField, l.Id, ""}}
 	case l.Kind == KindField:
@@ -326,10 +325,10 @@ func (l Link) ops(action LinkAction, root uuid.UUID, visible map[uuid.UUID]bool,
 	return []LinkOp{{OpUnlinkColumn, l.Id, ""}}
 }
 
-// Version — хэш списка вместе с предупреждением: одинаковый список — одинаковый хэш; показывать
-// нечего (нет строк и предупреждения) — пустая строка.
+// Version — хэш списка вместе с предупреждениями: одинаковый список — одинаковый хэш; показывать
+// нечего (нет строк и предупреждений) — пустая строка.
 func (list LinkList) Version() string {
-	if len(list.Links) == 0 && list.Warning == (PkWarning{}) {
+	if len(list.Links)+len(list.Endpoints)+len(list.Manual) == 0 && list.Warning == (PkWarning{}) {
 		return ""
 	}
 	h := sha256.New()

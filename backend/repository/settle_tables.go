@@ -5,13 +5,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker-common/strcase"
-	"github.com/vologzhan/maker-gui/backend/models"
+	"github.com/vologzhan/maker-gui/models"
 )
 
 // Таблицы и колонки через put/settle (FAQ 6, 7, 15): писатели выполняются внутри ChangeTables
 // (миграция, FK, связи); модельные проверки — до мутации, их ошибки — ошибки полей (WriteErrors).
 
-func (r *Repository) entityKind() draftKind[models.EntityValues] {
+func (r *Repositories) entityKind() draftKind[models.EntityValues] {
 	return draftKind[models.EntityValues]{
 		store:    &r.entityDrafts,
 		errorsOf: r.EntityErrors,
@@ -20,13 +20,13 @@ func (r *Repository) entityKind() draftKind[models.EntityValues] {
 	}
 }
 
-func (r *Repository) entityExists(id uuid.UUID) bool {
+func (r *Repositories) entityExists(id uuid.UUID) bool {
 	_, ok := r.entities[id]
 	return ok || r.entityDrafts.has(id)
 }
 
 // PutEntity сохраняет таблицу id; при создании родитель — сервис или черновик сервиса serviceId.
-func (r *Repository) PutEntity(serviceId, id uuid.UUID, v models.EntityValues, how Put) (models.FieldErrors, error) {
+func (r *Repositories) PutEntity(serviceId, id uuid.UUID, v models.EntityValues, how Put) (models.FieldErrors, error) {
 	written := func(id uuid.UUID) (uuid.UUID, bool) {
 		e, ok := r.entities[id]
 		if !ok {
@@ -48,7 +48,7 @@ func (r *Repository) PutEntity(serviceId, id uuid.UUID, v models.EntityValues, h
 
 // entityValues — значения правки таблицы id: пока черновик не записан, правка без пары не сбрасывает
 // пару, выбранную раньше; снятие галочки m2m сбрасывает.
-func (r *Repository) entityValues(id uuid.UUID, v models.EntityValues) models.EntityValues {
+func (r *Repositories) entityValues(id uuid.UUID, v models.EntityValues) models.EntityValues {
 	if d := r.entityDrafts.find(id); d != nil && v.M2m && len(v.LinkColumns)+len(v.LinkTables) == 0 {
 		v.LinkColumns, v.LinkTables = d.Values.LinkColumns, d.Values.LinkTables
 	}
@@ -57,7 +57,7 @@ func (r *Repository) entityValues(id uuid.UUID, v models.EntityValues) models.En
 }
 
 // ensurePkDraft — у незаписанной таблицы id сразу есть строка PK, как у записанной.
-func (r *Repository) ensurePkDraft(id uuid.UUID) {
+func (r *Repositories) ensurePkDraft(id uuid.UUID) {
 	if _, written := r.entities[id]; written || !r.entityDrafts.has(id) || r.pkDraft(id) != nil {
 		return
 	}
@@ -65,7 +65,7 @@ func (r *Repository) ensurePkDraft(id uuid.UUID) {
 }
 
 // pkDraft — черновик строки PK таблицы entityId; nil — его нет.
-func (r *Repository) pkDraft(entityId uuid.UUID) *Draft[models.AttributeValues] {
+func (r *Repositories) pkDraft(entityId uuid.UUID) *Draft[models.AttributeValues] {
 	for _, d := range r.attrDrafts.children(entityId) {
 		if d.Values.PkRow {
 			return d
@@ -76,7 +76,7 @@ func (r *Repository) pkDraft(entityId uuid.UUID) *Draft[models.AttributeValues] 
 
 // newTablePk — id и значения строки PK создаваемой таблицы. Черновик PK с ошибками
 // остаётся поверх строки PK по умолчанию: settled = false.
-func (r *Repository) newTablePk(entityId uuid.UUID) (id uuid.UUID, v models.AttributeValues, settled bool, err error) {
+func (r *Repositories) newTablePk(entityId uuid.UUID) (id uuid.UUID, v models.AttributeValues, settled bool, err error) {
 	d := r.pkDraft(entityId)
 	if d == nil {
 		return uuid.New(), models.NewPkValues(), false, nil
@@ -95,7 +95,7 @@ func (r *Repository) newTablePk(entityId uuid.UUID) (id uuid.UUID, v models.Attr
 // writeEntity создаёт таблицу с id черновика (со строкой PK и связующими колонками) или изменяет
 // записанную: сначала связка (её проверки до мутации), затем имя. Ссылки черновиков на
 // созданную таблицу по id переводятся в её имя.
-func (r *Repository) writeEntity(d *Draft[models.EntityValues]) error {
+func (r *Repositories) writeEntity(d *Draft[models.EntityValues]) error {
 	s, err := r.Service(d.ParentId)
 	if err != nil {
 		return err
@@ -148,7 +148,7 @@ func (r *Repository) writeEntity(d *Draft[models.EntityValues]) error {
 
 // linkDrafts — связующие колонки-черновики новой таблицы в порядке создания, с заполненной
 // FK-ссылкой. Ошибки ссылок и таблиц пары — до создания таблицы.
-func (r *Repository) linkDrafts(s *models.Service, v models.EntityValues) ([]Draft[models.AttributeValues], error) {
+func (r *Repositories) linkDrafts(s *models.Service, v models.EntityValues) ([]Draft[models.AttributeValues], error) {
 	if err := s.CheckLinkTables(v.LinkTables); err != nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ func (r *Repository) linkDrafts(s *models.Service, v models.EntityValues) ([]Dra
 
 // updateEntity изменяет записанную таблицу e: связующая пара (её проверки до мутации), автоимена
 // по выбору из put (Р1), имя — одной правкой таблиц; затем черновики следуют за именами (№18).
-func (r *Repository) updateEntity(s *models.Service, e *models.Entity, v models.EntityValues) error {
+func (r *Repositories) updateEntity(s *models.Service, e *models.Entity, v models.EntityValues) error {
 	g, ops, err := r.confirmedRename(e, v.Name)
 	if err != nil {
 		return err
@@ -205,7 +205,7 @@ func (r *Repository) updateEntity(s *models.Service, e *models.Entity, v models.
 
 // refsToName переводит ссылки черновиков на записанную таблицу id (fk_table, цели связки) в её имя:
 // после перечитывания id таблицы сменится, имя — нет.
-func (r *Repository) refsToName(id uuid.UUID, name string) {
+func (r *Repositories) refsToName(id uuid.UUID, name string) {
 	ref := id.String()
 	for _, d := range r.attrDrafts.items {
 		if d.Values.FkTable == ref {
@@ -222,7 +222,7 @@ func (r *Repository) refsToName(id uuid.UUID, name string) {
 	}
 }
 
-func (r *Repository) attributeKind() draftKind[models.AttributeValues] {
+func (r *Repositories) attributeKind() draftKind[models.AttributeValues] {
 	return draftKind[models.AttributeValues]{
 		store:    &r.attrDrafts,
 		errorsOf: r.AttributeErrors,
@@ -233,7 +233,7 @@ func (r *Repository) attributeKind() draftKind[models.AttributeValues] {
 
 // PutAttribute сохраняет колонку id; при создании родитель — таблица или черновик таблицы entityId.
 // Роли связующей колонки и строки PK задаёт сервер (FAQ 40, 57).
-func (r *Repository) PutAttribute(entityId, id uuid.UUID, v models.AttributeValues, how Put) (models.FieldErrors, error) {
+func (r *Repositories) PutAttribute(entityId, id uuid.UUID, v models.AttributeValues, how Put) (models.FieldErrors, error) {
 	parentId, err := r.attributeParent(entityId, id, how)
 	if err != nil {
 		return nil, err
@@ -244,7 +244,7 @@ func (r *Repository) PutAttribute(entityId, id uuid.UUID, v models.AttributeValu
 
 // attributeValues — значения правки колонки id таблицы parentId: роли задаёт сервер; строка PK
 // незаписанной таблицы следует за типом (FollowPkType).
-func (r *Repository) attributeValues(parentId, id uuid.UUID, v models.AttributeValues) models.AttributeValues {
+func (r *Repositories) attributeValues(parentId, id uuid.UUID, v models.AttributeValues) models.AttributeValues {
 	v.Link, v.PkRow = r.attributeRole(id)
 	if _, written := r.entities[parentId]; !written && v.PkRow {
 		v.FollowPkType(r.attrDrafts.find(id).Values, func(name string) bool {
@@ -258,7 +258,7 @@ func (r *Repository) attributeValues(parentId, id uuid.UUID, v models.AttributeV
 }
 
 // attributeParent — таблица записанной колонки или черновика id; при создании — entityId.
-func (r *Repository) attributeParent(entityId, id uuid.UUID, how Put) (uuid.UUID, error) {
+func (r *Repositories) attributeParent(entityId, id uuid.UUID, how Put) (uuid.UUID, error) {
 	written := func(id uuid.UUID) (uuid.UUID, bool) {
 		a, ok := r.attributes[id]
 		if !ok {
@@ -271,7 +271,7 @@ func (r *Repository) attributeParent(entityId, id uuid.UUID, how Put) (uuid.UUID
 }
 
 // writeAttribute изменяет записанную колонку или создаёт новую с id черновика.
-func (r *Repository) writeAttribute(d *Draft[models.AttributeValues]) error {
+func (r *Repositories) writeAttribute(d *Draft[models.AttributeValues]) error {
 	e, err := r.Entity(d.ParentId)
 	if err != nil {
 		return err

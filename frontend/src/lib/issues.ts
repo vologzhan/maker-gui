@@ -1,4 +1,4 @@
-import type { TreeController, TreeEndpoint, TreeEntity, TreeRelation, TreeService } from '../api/response/tree'
+import type { TreeController, TreeDto, TreeDtoFile, TreeEndpoint, TreeEntity, TreeRelation, TreeService } from '../api/response/tree'
 import { m2mRowState } from './panel/m2mRow'
 import type { TreeNode } from './tree'
 
@@ -20,11 +20,19 @@ function entityIssue(e: TreeEntity): Issue {
 }
 
 function controllerIssue(c: TreeController): Issue {
-  return c.name === '' || c.path === '' || broken(c) || c.dtos.some((d) => broken(d) || d.fields.some(broken)) ? 'error' : null
+  return c.name === '' || c.path === '' || broken(c) ? 'error' : null
 }
 
 function endpointIssue(ep: TreeEndpoint): Issue {
-  return ep.name === '' || broken(ep) || [...ep.request, ...ep.response].some(broken) ? 'error' : null
+  return ep.name === '' || broken(ep) ? 'error' : null
+}
+
+function dtoFileIssue(f: TreeDtoFile): Issue {
+  return f.name === '' || broken(f) ? 'error' : null
+}
+
+function dtoIssue(d: TreeDto): Issue {
+  return d.name === '' || broken(d) || d.fields.some(broken) ? 'error' : null
 }
 
 export function ownIssue(node: TreeNode): Issue {
@@ -32,6 +40,8 @@ export function ownIssue(node: TreeNode): Issue {
   if (node.kind === 'entity') return entityIssue(node.data as TreeEntity)
   if (node.kind === 'controller') return controllerIssue(node.data as TreeController)
   if (node.kind === 'endpoint') return endpointIssue(node.data as TreeEndpoint)
+  if (node.kind === 'dtoFile') return dtoFileIssue(node.data as TreeDtoFile)
+  if (node.kind === 'dto') return dtoIssue(node.data as TreeDto)
   return null
 }
 

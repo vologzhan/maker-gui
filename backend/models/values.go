@@ -1,13 +1,14 @@
 package models
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
 
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker-common/strcase"
-	"github.com/vologzhan/maker-gui/backend/util/typeconv"
+	"github.com/vologzhan/maker-gui/util/typeconv"
 )
 
 // DraftValues — значения узла из запроса создания или изменения; Validate — все собственные ошибки полей.
@@ -28,7 +29,14 @@ var (
 // HttpMethods — методы, которые можно выбрать для endpoint.
 var HttpMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
 
-var fieldSources = []string{typeconv.SourcePath, typeconv.SourceQuery, typeconv.SourceBody}
+// headerToken — имя HTTP-заголовка без кавычек и обратных кавычек: оно попадает в теги Go и строку TS.
+var headerToken = regexp.MustCompile(`^[A-Za-z0-9!#$%&*+.^_|~-]+$`)
+
+// SnakeName — имя файла или Dto в snake_case, как оно прочитается с диска (№43): UserProfile →
+// user_profile, user_create_2 → user_create2. Узлы создаются и сравниваются в этой записи.
+func SnakeName(name string) string {
+	return strcase.ToSnake(strcase.ToPascal(strcase.ToSnake(name)))
+}
 
 // Missing — имена полей с ошибкой required; пусто — обязательные заполнены.
 func Missing(errs FieldErrors) []string {
@@ -170,16 +178,43 @@ type ControllerValues struct {
 }
 
 func (v ControllerValues) Validate() FieldErrors {
-	return slices.Concat(requiredSnake("name", v.Name), fileName("name", v.Name), path(v.Path))
+	return slices.Concat(requiredSnake("name", v.Name), fileName("name", v.Name), notReserved(v.Name, controllerReserved), path(v.Path))
 }
 
-// DtoValues — значения DTO-типа.
+// controllerReserved — имена, которые контроллеру не подходят: файлов Dto с именем index не бывает,
+// остальные в TS-файле контроллера заняты импортами (№52).
+var controllerReserved = []string{tsIndexFile, string(SectionRequest), string(SectionResponse), "call"}
+
+func notReserved(name string, reserved []string) FieldErrors {
+	if !slices.Contains(reserved, name) {
+		return nil
+	}
+	return bad("name", "'%s' is reserved", name)
+}
+
+// tsIndexFile — имя, занятое файлом index.ts, который собирает файлы раздела (Р5).
+const tsIndexFile = "index"
+
+// DtoFileValues — значения файла Dto. Owner — черновик контроллера, который создаст файл: имя файла
+// (Name пуст) следует за именем контроллера; у записанного файла владельца нет.
+type DtoFileValues struct {
+	Section Section
+	Name    string
+	Owner   uuid.UUID
+}
+
+func (v DtoFileValues) Validate() FieldErrors {
+	name := SnakeName(v.Name)
+	return slices.Concat(requiredSnake("name", name), fileName("name", name), notReserved(name, []string{tsIndexFile}))
+}
+
+// DtoValues — значения Dto.
 type DtoValues struct {
 	Name string
 }
 
 func (v DtoValues) Validate() FieldErrors {
-	return requiredSnake("name", v.Name)
+	return requiredSnake("name", SnakeName(v.Name))
 }
 
 // AttributeValues — значения колонки.
@@ -240,11 +275,22 @@ func (v AttributeValues) primaryKeyErrors() FieldErrors {
 	return errs
 }
 
-// EndpointValues — значения endpoint: имя в snake_case, метод в верхнем регистре.
+// EndpointValues — значения endpoint: имя в snake_case, метод в верхнем регистре, id выбранных Dto
+// (uuid.Nil — http.Empty).
 type EndpointValues struct {
-	Name   string
-	Method string
-	Path   string
+	Name     string
+	Method   string
+	Path     string
+	Request  uuid.UUID
+	Response uuid.UUID
+}
+
+// dto — id Dto, выбранного в разделе.
+func (v *EndpointValues) dto(section Section) *uuid.UUID {
+	if section == SectionRequest {
+		return &v.Request
+	}
+	return &v.Response
 }
 
 func (v EndpointValues) Validate() FieldErrors {
@@ -257,30 +303,47 @@ func (v EndpointValues) Validate() FieldErrors {
 	return append(errs, path(v.Path)...)
 }
 
-// FieldValues — значения поля DTO; Source — только у полей request.
+// FieldValues — значения поля Dto. Sources и Header — только у полей Request; пустой Header при
+// источнике header — имя из имени поля (№39).
 type FieldValues struct {
-	Part   Part
-	Name   string
-	Type   typeconv.FieldType
-	Source string
+	Section Section
+	Name    string
+	Type    typeconv.FieldType
+	Sources []string
+	Header  string
 }
 
-// Validate — ошибки поля: имя и тип в snake_case (тип — ещё и id черновика DTO, FAQ 15), тип и источник обязательны (источник — у полей request).
+// Validate — ошибки поля: имя, тип (у object — и выбранный Dto), источники. Набор источников
+// любой, в том числе пустой (№32).
 func (v FieldValues) Validate() FieldErrors {
-	errs := requiredSnake("name", v.Name)
-	if v.Type.Name == "" {
-		errs = append(errs, required("type")...)
-	}
-	if !IsDraftRef(v.Type.Name) {
-		errs = append(errs, snake("type", v.Type.Name)...)
-	}
+	return slices.Concat(requiredSnake("name", v.Name), fieldType(v.Type), v.sourceErrors())
+}
+
+func fieldType(t typeconv.FieldType) FieldErrors {
 	switch {
-	case v.Source == "" && v.Part == PartRequest:
-		errs = append(errs, required("source")...)
-	case v.Source != "" && !slices.Contains(fieldSources, v.Source):
-		errs = append(errs, bad("source", "'%s' must be one of %v", v.Source, fieldSources)...)
+	case t.Name == "":
+		return required("type")
+	case t.Name == typeconv.Object && t.Dto == uuid.Nil:
+		return required("dto_id")
+	case t.Name != typeconv.Object && !typeconv.IsScalar(t.Name):
+		return bad("type", "'%s' must be one of %v", t.Name, append(slices.Clone(typeconv.Scalars), typeconv.Object))
 	}
-	return errs
+	return nil
+}
+
+func (v FieldValues) sourceErrors() FieldErrors {
+	if v.Section != SectionRequest && len(v.Sources) > 0 {
+		return bad("sources", "only for fields of request")
+	}
+	for _, source := range v.Sources {
+		if !slices.Contains(typeconv.SourcePriority, source) {
+			return bad("sources", "'%s' must be one of %v", source, typeconv.SourcePriority)
+		}
+	}
+	if slices.Contains(v.Sources, typeconv.SourceHeader) && v.Header != "" && !headerToken.MatchString(v.Header) {
+		return bad("header", "'%s' must be a header name, e.g. User-Id", v.Header)
+	}
+	return nil
 }
 
 // Values — значения колонки; тип из файла, который не разобран, пуст (ошибка — Column).
@@ -301,12 +364,33 @@ func (a *Attribute) Values() AttributeValues {
 	}
 }
 
-func (e *Endpoint) Values() EndpointValues {
-	return EndpointValues{strcase.ToSnake(e.Name()), e.Method(), e.Path()}
+// Values — значения endpoint; ошибка — типы Request и Response, которых нет в разделах (остальные
+// значения всё равно возвращаются).
+func (e *Endpoint) Values() (EndpointValues, error) {
+	v := EndpointValues{Name: strcase.ToSnake(e.Name()), Method: e.Method(), Path: e.Path()}
+	var errs FieldErrors
+	for _, section := range Sections {
+		dto, err := e.Dto(section)
+		var fieldErrs FieldErrors
+		if errors.As(err, &fieldErrs) {
+			errs = append(errs, fieldErrs...)
+		} else if err != nil {
+			return v, err
+		}
+		if dto != nil {
+			*v.dto(section) = dto.Id()
+		}
+	}
+	if len(errs) > 0 {
+		return v, errs
+	}
+
+	return v, nil
 }
 
 // Values — значения поля; ошибка — неизвестный тип (значения без типа всё равно возвращаются).
 func (f *Field) Values() (FieldValues, error) {
 	t, err := f.Type()
-	return FieldValues{f.part, f.Name(), t, f.Source()}, err
+	sources, header := f.Sources()
+	return FieldValues{f.Section(), f.Name(), t, sources, header}, err
 }

@@ -36,7 +36,7 @@
         message={fieldMessage(node.errors, 'name')}
         onsave={(name) => saveForm(() => service.update(serviceUpdate(data, { name })))}
       />
-      <SectionLinks service={node} />
+      <SectionLinks {node} />
       <ComposeBlock {node} />
     {/snippet}
     {#snippet second()}

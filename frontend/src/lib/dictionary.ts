@@ -1,4 +1,4 @@
-export type Entity = 'service' | 'controller' | 'endpoint' | 'entity' | 'column' | 'relation' | 'dto' | 'field' | 'container'
+export type Entity = 'service' | 'api' | 'controller' | 'endpoint' | 'request' | 'response' | 'file' | 'dto' | 'entity' | 'column' | 'relation' | 'field' | 'container'
 
 export type ItemKind = Exclude<Entity, 'relation' | 'container'>
 
@@ -6,12 +6,16 @@ type Forms = { one: string; many: string }
 
 export const ENTITY: Record<Entity, Forms> = {
   service: { one: 'Service', many: 'Services' },
+  api: { one: 'API', many: 'API' },
   controller: { one: 'Controller', many: 'Controllers' },
   endpoint: { one: 'Endpoint', many: 'Endpoints' },
+  request: { one: 'Request', many: 'Requests' },
+  response: { one: 'Response', many: 'Responses' },
+  file: { one: 'File', many: 'Files' },
+  dto: { one: 'Dto', many: 'Dtos' },
   entity: { one: 'Table', many: 'Tables' },
   column: { one: 'Column', many: 'Columns' },
   relation: { one: 'Relation', many: 'Relations' },
-  dto: { one: 'Dto type', many: 'Dto types' },
   field: { one: 'Field', many: 'Fields' },
   container: { one: 'Container', many: 'Containers' },
 }
@@ -32,11 +36,16 @@ export const FIELD = {
   array: 'Array',
   optional: 'Optional',
   source: 'Source',
+  header: 'Header',
+  file: 'File',
+  dto: 'Dto',
   joinFrom: 'JoinFrom',
   joinTo: 'JoinTo',
   request: 'Request',
   response: 'Response',
 } as const
+
+export const SOURCE = { path: 'path', header: 'header', body: 'body', query: 'query' } as const
 
 export const TEXT = {
   create: 'Create',
@@ -44,7 +53,6 @@ export const TEXT = {
   close: 'Close',
   delete: 'Delete',
   rename: 'Rename',
-  apply: 'Apply',
   applyMigrations: 'Apply migrations',
   migrationsApplied: (service: string) => `Migrations of service ${service} applied`,
   change: 'Change',
@@ -86,6 +94,20 @@ export const TEXT = {
   goToTable: 'Go to table',
   goToController: 'Go to controller',
   goToEndpoint: 'Go to endpoint',
+  goToDto: 'Go to Dto',
+  goToFile: 'Go to file',
+  usedBy: 'Used by',
+  notUsed: 'Not used',
+  moveDtoTitle: (name: string, file: string) => `Move Dto${quoted(name)} to file "${file}"?`,
+  move: 'Move',
+  createDto: 'Create Dto…',
+  noneDto: 'None',
+  emptiedNotes: 'Request or Response will become empty',
+  manualNotes: 'Hand-written code to check',
+  newFile: 'New file',
+  dtoNotChosen: 'Dto not selected',
+  dtoNotFound: 'Dto not found',
+  changeDtoTitle: 'Change Dto of endpoint?',
   tableNotChosen: 'Table not selected',
   tableNotFound: 'Table not found',
   typeUnknownInFile: (error: string) => `Type in file not recognized: ${error}`,
@@ -126,7 +148,7 @@ function quoted(name: string, before = ''): string {
   return name === '' ? '' : `${before} "${name}"`
 }
 
-const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+const lower = (text: string) => (/^(Dto|API)/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1))
 
 export function noun(kind: Entity): string {
   return lower(ENTITY[kind].one)

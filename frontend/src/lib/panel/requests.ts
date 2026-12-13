@@ -7,6 +7,7 @@ import type { EntityUpdate } from '../../api/request/entity'
 import type { FieldUpdate } from '../../api/request/field'
 import type { RelationUpdate } from '../../api/request/relation'
 import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeRelation, TreeService } from '../../api/response/tree'
+import type { DtoSection } from '../tree'
 
 export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
@@ -50,14 +51,34 @@ export function serviceUpdate(d: TreeService, change: { name?: string; template?
 }
 
 export function controllerUpdate(d: TreeController, change: { name?: string; path?: string }): ControllerUpdate {
-  return { id: d.id, name: change.name ?? d.name, path: change.path ?? d.path }
+  return { id: d.id, name: change.name ?? d.name, path: change.path ?? d.path, version: '', choices: [] }
 }
 
-export function endpointUpdate(d: TreeEndpoint, change: { name?: string; method?: string; path?: string }): EndpointUpdate {
-  return { id: d.id, name: change.name ?? d.name, method: change.method ?? httpMethod(d.method), path: change.path ?? d.path }
+export type EndpointChange = { name?: string; method?: string; path?: string; request_id?: string | null; response_id?: string | null }
+
+function optionalId(change: string | null | undefined, current: string | null): string | undefined {
+  return (change !== undefined ? change : current) ?? undefined
 }
 
-export type FieldChange = Partial<Omit<FieldUpdate, 'id'>>
+export function dtoChange(section: DtoSection, id: string): EndpointChange {
+  const value = id === '' ? null : id
+  return section === 'request' ? { request_id: value } : { response_id: value }
+}
+
+export function endpointUpdate(d: TreeEndpoint, change: EndpointChange): EndpointUpdate {
+  return {
+    id: d.id,
+    name: change.name ?? d.name,
+    method: change.method ?? httpMethod(d.method),
+    path: change.path ?? d.path,
+    request_id: optionalId(change.request_id, d.request_id),
+    response_id: optionalId(change.response_id, d.response_id),
+    version: '',
+    choices: [],
+  }
+}
+
+export type FieldChange = Partial<Omit<FieldUpdate, 'id' | 'dto_id'>> & { dto_id?: string }
 
 export function fieldUpdate(d: TreeField, change: FieldChange): FieldUpdate {
   return {
@@ -66,7 +87,12 @@ export function fieldUpdate(d: TreeField, change: FieldChange): FieldUpdate {
     type: change.type ?? d.type,
     array: change.array ?? d.array,
     optional: change.optional ?? d.optional,
-    source: change.source ?? d.source,
+    header: change.header ?? d.header,
+    from_path: change.from_path ?? d.from_path,
+    from_header: change.from_header ?? d.from_header,
+    from_body: change.from_body ?? d.from_body,
+    from_query: change.from_query ?? d.from_query,
+    dto_id: optionalId(change.dto_id === '' ? null : change.dto_id, d.dto_id),
   }
 }
 

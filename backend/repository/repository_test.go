@@ -1,68 +1,52 @@
 package repository
 
 import (
-	"os"
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/vologzhan/maker"
-	"github.com/vologzhan/maker-gui/backend/models"
-	"github.com/vologzhan/maker-gui/backend/util/typeconv"
-	"github.com/vologzhan/maker/template"
+	"github.com/vologzhan/maker-gui/models"
 )
 
+// Удалённый файл забывается вместе с Dto и полями; удаление контроллера Dto не трогает.
 func TestFieldsAndDtosForgottenWithParents(t *testing.T) {
-	dir := t.TempDir()
-	tpl, err := template.New(os.DirFS("../../templates"), "maker")
-	require.NoError(t, err)
-	node, err := maker.New(tpl, dir)
-	require.NoError(t, err)
-	rep := New(models.TemplateSet{Name: "maker", Template: tpl, Node: node, SrcDir: dir})
-	root, err := rep.Root("")
-	require.NoError(t, err)
+	_, rep, _, ctl := makerShop(t)
+	file := fileId(t, rep, models.SectionRequest, "item")
+	dto := mustPutDto(t, rep, file, "tag")
+	field := mustPutField(t, rep, dto, "label", scalarType("string"))
 
-	svc, err := models.NewService(root, uuid.New(), "shop")
-	require.NoError(t, err)
-	ctl, err := models.NewController(svc, uuid.New(), "item", "")
-	require.NoError(t, err)
-	ep, err := models.NewEndpoint(ctl, uuid.New(), "get", "GET", "/:id")
-	require.NoError(t, err)
-	dto, err := models.NewDto(ctl, uuid.New(), "tag")
-	require.NoError(t, err)
-	prop, err := models.NewDtoField(dto, uuid.New(), "label", typeconv.FieldType{Name: "string"})
-	require.NoError(t, err)
-	req, err := ep.Request()
-	require.NoError(t, err)
-
-	rep.CreateController(ctl)
-	rep.CreateEndpoint(ep)
-	rep.CreateField(req[0])
-	rep.CreateDto(dto)
-	rep.CreateField(prop)
-
-	got, err := rep.Field(prop.Id())
-	require.NoError(t, err)
-	assert.Same(t, prop, got)
-	gotDto, err := rep.Dto(dto.Id())
-	require.NoError(t, err)
-	assert.Same(t, dto, gotDto)
-
-	rep.DeleteEndpoint(ep)
-	_, err = rep.Field(req[0].Id())
-	assert.Error(t, err, "поле удалённого endpoint забыто")
-	_, err = rep.Field(prop.Id())
-	assert.NoError(t, err)
-
+	require.NoError(t, ctl.Delete())
 	rep.DeleteController(ctl)
-	_, err = rep.Dto(dto.Id())
-	assert.Error(t, err)
-	_, err = rep.Field(prop.Id())
-	assert.Error(t, err)
+	_, err := rep.Field(field)
+	require.NoError(t, err)
 
-	rep.CreateField(prop)
-	rep.DeleteField(prop)
-	_, err = rep.Field(prop.Id())
-	assert.Error(t, err)
+	f, err := rep.DtoFile(file)
+	require.NoError(t, err)
+	require.NoError(t, f.Delete())
+	rep.DeleteDtoFile(f)
+	for _, get := range []func() error{
+		func() error { _, err := rep.DtoFile(file); return err },
+		func() error { _, err := rep.Dto(dto); return err },
+		func() error { _, err := rep.Field(field); return err },
+	} {
+		assertHTTPStatus(t, get(), 404)
+	}
+}
+
+func TestApiForgottenWithService(t *testing.T) {
+	_, rep, svc, ctl := makerShop(t)
+	file := fileId(t, rep, models.SectionRequest, "item")
+	dto := mustPutDto(t, rep, file, "tag")
+	rep.DeleteService(svc)
+	_, err := rep.DtoFile(file)
+	assertHTTPStatus(t, err, 404)
+	_, err = rep.Dto(dto)
+	assertHTTPStatus(t, err, 404)
+	_, err = rep.Controller(ctl.Id())
+	assertHTTPStatus(t, err, 404)
+}
+
+func fileId(t *testing.T, rep *Repositories, section models.Section, name string) uuid.UUID {
+	t.Helper()
+	return fileNode(t, rep, section, name).Id
 }

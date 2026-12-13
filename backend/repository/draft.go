@@ -4,12 +4,10 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"github.com/vologzhan/maker-common/strcase"
-	"github.com/vologzhan/maker-gui/backend/models"
-	"github.com/vologzhan/maker-gui/backend/util/typeconv"
+	"github.com/vologzhan/maker-gui/models"
 )
 
-// Draft — черновик узла любого из 7 видов: живёт только в памяти (FAQ 2, 8), хранит id узла,
+// Draft — черновик узла любого из 8 видов: живёт только в памяти (FAQ 2, 8), хранит id узла,
 // id родителя и последние значения. Черновик с id записанного узла — его незаписанные значения.
 type Draft[V models.DraftValues] struct {
 	Id       uuid.UUID
@@ -30,7 +28,6 @@ type drafts[V models.DraftValues] struct {
 // draftStore — черновики одного вида без учёта типа значений.
 type draftStore interface {
 	has(id uuid.UUID) bool
-	parent(id uuid.UUID) (uuid.UUID, bool)
 	links(add func(draftLink))
 	keepAlive(alive map[uuid.UUID]bool)
 	removeUnder(gone map[uuid.UUID]bool)
@@ -47,16 +44,9 @@ func (d *drafts[V]) find(id uuid.UUID) *Draft[V] {
 
 func (d *drafts[V]) has(id uuid.UUID) bool { return d.find(id) != nil }
 
-func (d *drafts[V]) parent(id uuid.UUID) (uuid.UUID, bool) {
-	if item := d.find(id); item != nil {
-		return item.ParentId, true
-	}
-	return uuid.Nil, false
-}
-
 func (d *drafts[V]) save(id, parentId uuid.UUID, values V) {
 	if item := d.find(id); item != nil {
-		item.Values, item.WriteErrors = values, nil
+		item.ParentId, item.Values, item.WriteErrors = parentId, values, nil
 		return
 	}
 	d.items = append(d.items, &Draft[V]{Id: id, ParentId: parentId, Values: values})
@@ -108,53 +98,59 @@ func (d *drafts[V]) removeUnder(gone map[uuid.UUID]bool) {
 }
 
 // draftStores — черновики всех видов: родительские виды раньше дочерних.
-func (r *Repository) draftStores() []draftStore {
+func (r *Repositories) draftStores() []draftStore {
 	return []draftStore{
 		&r.serviceDrafts, &r.entityDrafts, &r.controllerDrafts,
-		&r.attrDrafts, &r.endpointDrafts, &r.dtoDrafts, &r.fieldDrafts,
+		&r.attrDrafts, &r.endpointDrafts, &r.fileDrafts, &r.dtoDrafts, &r.fieldDrafts,
 	}
 }
 
 // keepLiveDrafts отбрасывает потерянные черновики и черновики без живого родителя
 // (alive — id записанных узлов); черновики сервисов живут под набором шаблонов.
-func (r *Repository) keepLiveDrafts(alive map[uuid.UUID]bool) {
+func (r *Repositories) keepLiveDrafts(alive map[uuid.UUID]bool) {
 	alive[uuid.Nil] = true
 	for _, store := range r.draftStores() {
 		store.keepAlive(alive)
 	}
 }
 
-func (r *Repository) ServiceDraft(id uuid.UUID) *Draft[models.ServiceValues] {
+func (r *Repositories) ServiceDraft(id uuid.UUID) *Draft[models.ServiceValues] {
 	return r.serviceDrafts.find(id)
 }
 
-func (r *Repository) EntityDraft(id uuid.UUID) *Draft[models.EntityValues] {
+func (r *Repositories) EntityDraft(id uuid.UUID) *Draft[models.EntityValues] {
 	return r.entityDrafts.find(id)
 }
 
-func (r *Repository) AttributeDraft(id uuid.UUID) *Draft[models.AttributeValues] {
+func (r *Repositories) AttributeDraft(id uuid.UUID) *Draft[models.AttributeValues] {
 	return r.attrDrafts.find(id)
 }
 
-func (r *Repository) ControllerDraft(id uuid.UUID) *Draft[models.ControllerValues] {
+func (r *Repositories) ControllerDraft(id uuid.UUID) *Draft[models.ControllerValues] {
 	return r.controllerDrafts.find(id)
 }
 
-func (r *Repository) EndpointDraft(id uuid.UUID) *Draft[models.EndpointValues] {
+func (r *Repositories) EndpointDraft(id uuid.UUID) *Draft[models.EndpointValues] {
 	return r.endpointDrafts.find(id)
 }
 
-func (r *Repository) DtoDraft(id uuid.UUID) *Draft[models.DtoValues] {
+func (r *Repositories) DtoFileDraft(id uuid.UUID) *Draft[models.DtoFileValues] {
+	return r.fileDrafts.find(id)
+}
+
+func (r *Repositories) DtoDraft(id uuid.UUID) *Draft[models.DtoValues] {
 	return r.dtoDrafts.find(id)
 }
 
-func (r *Repository) FieldDraft(id uuid.UUID) *Draft[models.FieldValues] {
+func (r *Repositories) FieldDraft(id uuid.UUID) *Draft[models.FieldValues] {
 	return r.fieldDrafts.find(id)
 }
 
 // DeleteDraft удаляет черновик узла id любого вида вместе с черновиками-потомками
-// (у записанного узла — черновики его детей); false — черновика с таким id нет.
-func (r *Repository) DeleteDraft(id uuid.UUID) bool {
+// (у записанного узла — черновики его детей); false — черновика с таким id нет. Файлы черновика
+// контроллера: пустые удаляются вместе с ним, файлы с Dto остаются черновиками.
+func (r *Repositories) DeleteDraft(id uuid.UUID) bool {
+	r.leaveOwner(id)
 	found := false
 	gone := map[uuid.UUID]bool{id: true}
 	for _, store := range r.draftStores() {
@@ -163,95 +159,4 @@ func (r *Repository) DeleteDraft(id uuid.UUID) bool {
 	}
 
 	return found
-}
-
-// fieldNames — имена, занятые в части родителя, кроме поля self: поля, черновики,
-// параметры path черновика endpoint.
-func (r *Repository) fieldNames(parentId, self uuid.UUID, part models.Part) (map[string]bool, error) {
-	taken := map[string]bool{}
-
-	fields, err := r.partFields(parentId, part)
-	if err != nil {
-		return nil, err
-	}
-	for _, f := range fields {
-		if f.Id() != self {
-			taken[f.Name()] = true
-		}
-	}
-
-	for _, d := range r.fieldDrafts.children(parentId) {
-		if d.Id != self && d.Values.Part == part {
-			taken[strcase.ToSnake(d.Values.Name)] = true
-		}
-	}
-
-	if e := r.endpointDrafts.find(parentId); e != nil && part == models.PartRequest {
-		for _, p := range typeconv.PathParams(e.Values.Path) {
-			taken[p] = true
-		}
-	}
-
-	return taken, nil
-}
-
-// partFields — поля части прочитанного родителя; у черновика endpoint полей нет.
-func (r *Repository) partFields(parentId uuid.UUID, part models.Part) ([]*models.Field, error) {
-	if d, ok := r.dtos[parentId]; ok {
-		return d.Fields()
-	}
-
-	e, ok := r.endpoints[parentId]
-	switch {
-	case !ok:
-		return nil, nil
-	case part == models.PartResponse:
-		return e.Response()
-	}
-
-	return e.Request()
-}
-
-// fieldCreator — функция создания поля у родителя; ошибка, если родителя нет
-// или часть ему не подходит.
-func (r *Repository) fieldCreator(parentId uuid.UUID, part models.Part) (func(uuid.UUID, models.FieldValues) (*models.Field, error), error) {
-	if part == models.PartDto {
-		dto, err := r.Dto(parentId)
-		if err != nil {
-			return nil, err
-		}
-		return func(id uuid.UUID, v models.FieldValues) (*models.Field, error) {
-			return models.NewDtoField(dto, id, v.Name, v.Type)
-		}, nil
-	}
-
-	e, err := r.Endpoint(parentId)
-	if err != nil {
-		return nil, err
-	}
-	return func(id uuid.UUID, v models.FieldValues) (*models.Field, error) {
-		return models.NewEndpointField(e, v.Part, id, v.Name, v.Type, v.Source)
-	}, nil
-}
-
-// resyncFields заново регистрирует поля endpoint: синхронизация с path
-// создаёт и удаляет path-поля.
-func (r *Repository) resyncFields(e *models.Endpoint) error {
-	for id, f := range r.fields {
-		if f.Endpoint() == e {
-			delete(r.fields, id)
-		}
-	}
-
-	for _, list := range []func() ([]*models.Field, error){e.Request, e.Response} {
-		fields, err := list()
-		if err != nil {
-			return err
-		}
-		for _, f := range fields {
-			r.CreateField(f)
-		}
-	}
-
-	return nil
 }

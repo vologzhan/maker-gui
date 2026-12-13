@@ -21,8 +21,8 @@ import { endpointDraftAction, sectionDraftCreates, serviceDraftAction } from './
 import { createDialog } from './createDialog.svelte'
 
 const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-  id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: true,
-  has_fields: false, fixed: false, entities: [], controllers: [],
+  id: 'go', name: 'shop', template: 'go', has_entities: true, has_api: true, requests: [], responses: [],
+  fixed: false, entities: [], controllers: [],
 }
 
 function section(kind: string): TreeNode {

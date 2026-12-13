@@ -8,7 +8,7 @@ import (
 	"github.com/vologzhan/maker"
 	"github.com/vologzhan/maker-common/slices"
 	"github.com/vologzhan/maker-common/strcase"
-	"github.com/vologzhan/maker-gui/backend/util/typeconv"
+	"github.com/vologzhan/maker-gui/util/typeconv"
 )
 
 const entityName = "name"

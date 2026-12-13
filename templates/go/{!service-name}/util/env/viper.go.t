@@ -2,7 +2,7 @@ package env
 
 import (
 	"fmt"
-	"▶service-name◀/repository"
+	"▶Service➡Module≔◀/repository"
 
 	"github.com/spf13/viper"
 )

@@ -1,10 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TreeController, TreeGet, TreeService } from '../api/response/tree'
+import type { TreeGet, TreeService } from '../api/response/tree'
 
 const get = vi.hoisted(() => vi.fn())
 vi.mock('../api/controller/tree', () => ({ tree: { get } }))
 
 import { TreeStore } from './state.svelte'
+import { flatten, type TreeNode } from './tree'
+
+const byKind = (store: TreeStore, kind: TreeNode['kind']): TreeNode => {
+  const hit = flatten(store.roots).find((n) => n.kind === kind)
+  if (!hit) throw new Error(`нет узла ${kind}`)
+  return hit
+}
 
 function service(ctlId: string, epId: string): TreeService {
   return { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
@@ -12,8 +19,7 @@ function service(ctlId: string, epId: string): TreeService {
     name: 'maker-gui',
     template: 'maker',
     has_entities: false,
-    has_controllers: true,
-    has_fields: false,
+    has_api: true, requests: [], responses: [],
     fixed: true,
     entities: [],
     controllers: [
@@ -21,8 +27,7 @@ function service(ctlId: string, epId: string): TreeService {
         id: ctlId,
         saved_name: '', name: 'field',
         path: '/api/field',
-        dtos: [],
-        endpoints: [{ id: epId, saved_name: '', name: 'create', method: 'Post', path: '/', full_path: '/api/field', draft: false, errors: [], request: [], response: [] }],
+        endpoints: [{ id: epId, saved_name: '', name: 'create', method: 'Post', path: '/', full_path: '/api/field', draft: false, errors: [], request_id: null, response_id: null }],
       },
     ],
   }
@@ -41,7 +46,7 @@ describe('TreeStore.reload', () => {
     const store = new TreeStore()
     get.mockResolvedValueOnce(response(service('c1', 'e1')))
     await store.reload()
-    store.selected = store.roots[0].children[0].children[0].children[0].children[0]
+    store.selected = byKind(store, 'endpoint')
     expect(store.selected.name).toBe('create')
 
     get.mockResolvedValueOnce(response(service('c2', 'e2')))
@@ -55,7 +60,7 @@ describe('TreeStore.reload', () => {
     const store = new TreeStore()
     get.mockResolvedValueOnce(response(service('c1', 'e1')))
     await store.reload()
-    store.selected = store.roots[0].children[0].children[0].children[0].children[0]
+    store.selected = byKind(store, 'endpoint')
 
     const next = service('c2', 'e2')
     Object.assign(next.controllers[0], { name: 'draft_parent', saved_name: 'field' })
@@ -65,23 +70,24 @@ describe('TreeStore.reload', () => {
 
     expect(store.selected?.id).toBe('e2')
     expect(store.selected?.name).toBe('draft_name')
-    expect(store.selected?.path).toEqual(['maker-gui', 'controllers', 'field', 'create'])
+    expect(store.selected?.path).toEqual(['maker-gui', 'api', 'controllers', 'field', 'create'])
   })
 
-  it('переименование записано — адрес в браузере новый, без записи в истории', async () => {
+  it('старый адрес переписывается на новый; переименование записано — адрес новый, без записи в истории', async () => {
     const replaceState = vi.fn()
     vi.stubGlobal('location', { hash: '#maker-gui/controllers/field', pathname: '/', search: '' })
     vi.stubGlobal('history', { state: null, replaceState })
     const store = new TreeStore()
     get.mockResolvedValueOnce(response(service('c1', 'e1')))
     await store.reload()
-    expect(replaceState).not.toHaveBeenCalled()
+    expect(replaceState).toHaveBeenCalledWith(null, '', '#maker-gui/api/controllers/field')
+    replaceState.mockClear()
 
     const next = service('c1', 'e1')
     next.controllers[0].name = 'renamed'
     get.mockResolvedValueOnce(response(next))
     await store.reload()
-    expect(replaceState).toHaveBeenCalledWith(null, '', '#maker-gui/controllers/renamed')
+    expect(replaceState).toHaveBeenCalledWith(null, '', '#maker-gui/api/controllers/renamed')
     vi.unstubAllGlobals()
   })
 
@@ -89,7 +95,7 @@ describe('TreeStore.reload', () => {
     const store = new TreeStore()
     get.mockResolvedValueOnce(response(service('c1', 'e1')))
     await store.reload()
-    store.selected = store.roots[0].children[0].children[0].children[0]
+    store.selected = byKind(store, 'controller')
 
     get.mockResolvedValueOnce({ templates: [], field_types: [], column_types: [], services: [] })
     await store.reload()
@@ -120,7 +126,8 @@ describe('TreeStore.select', () => {
     await store.reload()
     const root = store.roots[0]
     const svc = root.children[0]
-    const section = svc.children[0]
+    const api = svc.children[0]
+    const section = api.children[0]
     const ctl = section.children[0]
     store.toggle(root)
     expect(store.isExpanded(root)).toBe(false)
@@ -129,6 +136,7 @@ describe('TreeStore.select', () => {
 
     expect(store.isExpanded(root)).toBe(true)
     expect(store.isExpanded(svc)).toBe(true)
+    expect(store.isExpanded(api)).toBe(true)
     expect(store.isExpanded(section)).toBe(true)
     expect(store.isExpanded(ctl)).toBe(true)
   })
@@ -194,7 +202,7 @@ describe('TreeStore.toggle', () => {
 describe('TreeStore: порядок списков', () => {
   type Named = [id: string, name: string]
 
-  function tree(controllers: Named[], endpoints: Named[] = []): TreeGet {
+  function tree(controllers: Named[], endpoints: Named[] = [], dtos: Named[] = []): TreeGet {
     const s = service('c', 'e')
     const [base] = s.controllers
     const [ep] = base.endpoints
@@ -203,12 +211,14 @@ describe('TreeStore: порядок списков', () => {
       id,
       name,
       endpoints: endpoints.map(([epId, epName]) => ({ ...ep, id: epId + id, name: epName })),
-      dtos: endpoints.map(([dtoId, dtoName]) => ({ id: dtoId + id, saved_name: '', name: dtoName, fields: [], draft: false, errors: [] })),
     }))
+    s.requests = [{ id: 'f', saved_name: '', name: 'file', draft: false, errors: [],
+      dtos: dtos.map(([dtoId, dtoName]) => ({ id: dtoId, saved_name: '', name: dtoName, fields: [], draft: false, errors: [] })) }]
     return response(s)
   }
 
-  const section = (store: TreeStore) => store.roots[0].children[0].children[0]
+  const section = (store: TreeStore) => byKind(store, 'controllers')
+  const requests = (store: TreeStore) => byKind(store, 'dtoSection')
   const names = (store: TreeStore) => section(store).children.map((c) => c.name)
 
   async function opened(...data: TreeGet[]): Promise<TreeStore> {
@@ -250,17 +260,16 @@ describe('TreeStore: порядок списков', () => {
     expect(store.selected).toBe(section(store))
   })
 
-  it('endpoint и DTO держат место до повторного захода', async () => {
+  it('endpoint и Dto держат место до повторного захода', async () => {
     const store = await opened(
-      tree([['1', 'a']], [['x', 'a'], ['y', 'b']]),
-      tree([['1', 'a']], [['y', 'b'], ['x', 'z']]),
+      tree([['1', 'a']], [['x', 'a'], ['y', 'b']], [['p', 'a'], ['q', 'b']]),
+      tree([['1', 'a']], [['y', 'b'], ['x', 'z']], [['q', 'b'], ['p', 'z']]),
     )
-    const lists = () => {
-      const ctl = section(store).children[0]
-      return [ctl.children.map((e) => e.name), (ctl.data as TreeController).dtos.map((d) => d.name)]
-    }
+    const lists = () => [section(store).children[0].children.map((e) => e.name), requests(store).children[0].children.map((d) => d.name)]
     expect(lists()).toEqual([['z', 'b'], ['z', 'b']])
     store.select(section(store).children[0])
-    expect(lists()).toEqual([['b', 'z'], ['b', 'z']])
+    expect(lists()[0]).toEqual(['b', 'z'])
+    store.select(requests(store).children[0])
+    expect(lists()[1]).toEqual(['b', 'z'])
   })
 })

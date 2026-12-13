@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { tableTarget } from './goTo'
+import { dtoTarget, tableTarget } from './goTo'
 import { linkTables } from './linkTables'
 import type { TreeNode } from '../tree'
 
 function node(kind: TreeNode['kind'], name: string, children: TreeNode[] = []): TreeNode {
-  return { key: `${kind}:${name}`, kind, id: name, saved_name: '', name, path: [], menu: 'item', draft: false, errors: [], parent: null, children, data: null } as TreeNode
+  return { key: `${kind}:${name}`, kind, id: name, saved_name: '', name, path: [], section: null, menu: 'item', draft: false, errors: [], parent: null, children, data: null } as TreeNode
 }
 
 describe('tableTarget: кнопка «Перейти к таблице» (TASK 1, №15)', () => {
@@ -27,5 +27,13 @@ describe('tableTarget: кнопка «Перейти к таблице» (TASK 1
     const erased = { ...node('entity', ''), data: { name: '', saved_name: 'post' } } as TreeNode
     expect(tableTarget(node('entities', 'Tables', [erased]), 'post')).toMatchObject({ label: 'Go to table' })
     expect(linkTables(node('entities', 'Tables', [erased]))).toEqual(['post'])
+  })
+})
+
+describe('dtoTarget: переход к Dto из select endpoint (№21)', () => {
+  it('без выбора — причина «Dto not selected», у неизвестного id — «Dto not found»', () => {
+    const endpoint = node('endpoint', 'list')
+    expect(dtoTarget(endpoint, null)).toEqual({ reason: 'Dto not selected' })
+    expect(dtoTarget(endpoint, 'gone')).toEqual({ reason: 'Dto not found' })
   })
 })

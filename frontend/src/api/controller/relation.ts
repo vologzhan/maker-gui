@@ -1,7 +1,7 @@
 import { call } from '../http'
-import type * as request from '../request/relation'
-import type * as response from '../response/relation'
+import * as request from '../request'
+import type * as response from '../response'
 
 export const relation = {
-  update: (req: request.RelationUpdate) => call<response.RelationUpdate>('Put', '/api/relation' + '/:id', req),
+  update: (req: request.RelationUpdate) => call<void>('Put', '/api/relation' + '/:id', req, request.RelationUpdate),
 }

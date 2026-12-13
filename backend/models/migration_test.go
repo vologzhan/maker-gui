@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/vologzhan/maker-gui/backend/models"
+	"github.com/vologzhan/maker-gui/models"
 )
 
 func TestMigrationName(t *testing.T) {

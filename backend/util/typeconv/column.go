@@ -52,7 +52,7 @@ func (c ColumnType) Go() string {
 		return goType
 	}
 
-	return TypeGo(c.Name, "")
+	return ScalarGo(c.Name)
 }
 
 func (c ColumnType) length() int {

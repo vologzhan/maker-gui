@@ -6,6 +6,7 @@
     id,
     cells,
     marks = [],
+    usedBy = [],
     kind,
     depth = 0,
     parent = null,
@@ -17,6 +18,7 @@
     id: string
     cells: LinkCell[]
     marks?: string[]
+    usedBy?: string[]
     kind: string
     depth?: number
     parent?: string | null
@@ -40,6 +42,7 @@
           <span class="mark">{mark}</span>
         {/each}
       </div>
+      {#if last && usedBy.length > 0}<div class="used">{TEXT.usedBy}: {usedBy.join(', ')}</div>{/if}
     </div>
   {/each}
   {#each columns as action (action)}
@@ -94,6 +97,11 @@
   }
   .caption {
     color: var(--muted);
+  }
+  .used {
+    font-size: var(--font-small);
+    color: var(--muted);
+    overflow-wrap: anywhere;
   }
   .mark {
     flex: none;

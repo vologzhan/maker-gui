@@ -1,7 +1,7 @@
-import { listAddAt } from './listAddHtml'
 import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
-import type { TreeEndpoint, TreeService } from '../../api/response/tree'
+import type { TreeDtoFile, TreeEndpoint, TreeService } from '../../api/response/tree'
+import { dtoChange, endpointUpdate } from './requests'
 import { buildTree, flatten } from '../tree'
 import EndpointForm from './EndpointForm.svelte'
 
@@ -10,18 +10,22 @@ const ROW_RE = (heading: string, label: string) =>
 
 function endpointNode(service: Partial<TreeService>, ep: Partial<TreeEndpoint> = {}) {
   const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-    id: 'svc', name: 'svc', template: 'maker', has_entities: false, has_controllers: true,
-    has_fields: true, fixed: true, entities: [], controllers: [],
+    id: 'svc', name: 'svc', template: 'maker', has_entities: false, has_api: true, requests: [], responses: [],
+    fixed: true, entities: [], controllers: [],
     ...service,
   }
   const endpoint: TreeEndpoint = { 
     id: 'ep', saved_name: '', name: 'list', method: 'Get', path: '', full_path: '/api/item', draft: false, errors: [],
-    request: [], response: [], ...ep,
+    request_id: null, response_id: null, ...ep,
   }
-  svc.controllers = [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint] }]
+  svc.controllers = [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', endpoints: [endpoint] }]
   const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.id === 'ep')
   if (!node) throw new Error('нет узла endpoint')
   return node
+}
+
+const withDtos: Partial<TreeService> = {
+  requests: [{ id: 'f', saved_name: '', name: 'user', draft: false, errors: [], dtos: [{ id: 'rq', saved_name: '', name: 'UserCreate', fields: [], draft: false, errors: [] }] }] as TreeDtoFile[],
 }
 
 describe('EndpointForm', () => {
@@ -63,36 +67,37 @@ describe('EndpointForm', () => {
     expect(html).not.toMatch(/>Delete endpoint</)
   })
 
-  it('у endpoint сервиса maker две таблицы полей: Request и Response', () => {
+  it('страница endpoint без таблиц полей: поля живут в Dto', () => {
     const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
-    expect(html.match(/<table/g)?.length).toBe(2)
-  })
-
-  it('у черновика endpoint таблицы тоже есть (FAQ 8)', () => {
-    const html = render(EndpointForm, { props: { node: endpointNode({}, { draft: true }) } }).body
-    expect(html.match(/<table/g)?.length).toBe(2)
-  })
-
-  it('поле с неизвестным типом в коде: ошибка видна в строке таблицы (бывший FieldForm.test)', () => {
-    const field = { id: 'f', saved_name: '', name: 'items', type: '', array: true, optional: false, source: '', draft: false, errors: [{ name: 'type', message: "field 'items': unknown type 'Controller'" }] }
-    const html = render(EndpointForm, { props: { node: endpointNode({}, { response: [field] }) } }).body
-    expect(html).toContain('unknown type')
-    expect(html).toContain('role="alert"')
-  })
-
-  it('у сервиса go таблиц полей нет (FAQ 13)', () => {
-    const html = render(EndpointForm, { props: { node: endpointNode({ template: 'go', has_fields: false }) } }).body
     expect(html).not.toContain('<table')
   })
-})
 
-describe('EndpointForm: «+ Поле» внизу Request и Response', () => {
-  it('плюс «Поле» под каждым списком полей, перед следующим разделом', () => {
-    const html = render(EndpointForm, { props: { node: endpointNode({}) } }).body
-    const request = listAddAt(html, 'Add field', 'Field')
-    const response = listAddAt(html.slice(request + 1), 'Add field', 'Field') + request + 1
-    expect(request).toBeGreaterThan(html.indexOf('>Request<'))
-    expect(request).toBeLessThan(html.indexOf('>Response<'))
-    expect(response).toBeGreaterThan(html.indexOf('>Response<'))
+  it('Request и Response — select с Dto раздела, ошибка выбора видна под полем', () => {
+    const html = render(EndpointForm, { props: { node: endpointNode(withDtos, { request_id: 'rq' }) } }).body
+    expect(html).toContain('aria-label="Request"')
+    expect(html).toContain('aria-label="Response"')
+    expect(html).toContain('UserCreate')
+    const failed = render(EndpointForm, { props: { node: endpointNode(withDtos, { errors: [{ name: 'response_id', message: 'unknown dto' }] }) } }).body
+    expect(failed).toContain('unknown dto')
+    expect(failed).toContain('role="alert"')
+  })
+
+  it('без выбора переход недоступен с причиной', () => {
+    const html = render(EndpointForm, { props: { node: endpointNode(withDtos) } }).body
+    expect(html).toMatch(/<button[^>]*(?:disabled[^>]*aria-label="Dto not selected"|aria-label="Dto not selected"[^>]*disabled)/)
+  })
+
+  it('выбранный Dto — переход активен', () => {
+    const html = render(EndpointForm, { props: { node: endpointNode(withDtos, { request_id: 'rq', response_id: 'rq' }) } }).body
+    expect(html).toContain('aria-label="Go to Dto"')
+    expect(html).not.toContain('Dto not selected')
+  })
+
+  it('выбор Response отправляет его id, остальные значения прежние', () => {
+    const node = endpointNode(withDtos, { request_id: 'rq', path: '/x' })
+    const d = node.data as TreeEndpoint
+    expect(endpointUpdate(d, dtoChange('response', 'rq'))).toMatchObject({ id: 'ep', name: 'list', method: 'GET', path: '/x', request_id: 'rq', response_id: 'rq' })
+    expect(endpointUpdate(d, dtoChange('request', ''))).toMatchObject({ name: 'list', path: '/x', request_id: undefined, response_id: undefined })
   })
 })
+

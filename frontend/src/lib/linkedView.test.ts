@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linkViews } from './linkedView'
+import { linkViews, noteViews } from './linkedView'
 
 describe('linkViews: строки ответа сервера — строки окна', () => {
   it('подпись — текст строки, метки m2m и draft, owner по умолчанию null', () => {
@@ -20,5 +20,13 @@ describe('linkViews: строки ответа сервера — строки �
   it('переименование таблицы — как у колонки: слева таблица, справа изменение', () => {
     const [row] = linkViews([{ id: 't', text: 'user_profile', new_name: 'people_profile', kind: 'table', actions: ['rename', 'keep'], default: 'rename', causes: ['u'], m2m: true, draft: false }])
     expect(row.cells).toEqual([{ caption: 'Table', value: 'user_profile' }, { caption: 'Name', value: 'user_profile → people_profile' }])
+  })
+})
+
+describe('noteViews: предупреждения по группам (№3, замечание 1)', () => {
+  it('один endpoint в двух группах — разные ключи и своя группа у каждого', () => {
+    const notes = [...noteViews([{ text: 'user / get', causes: ['d'] }], 'emptied'), ...noteViews([{ text: 'user / get', causes: ['d'] }], 'manual')]
+    expect(notes.map((n) => n.group)).toEqual(['emptied', 'manual'])
+    expect(new Set(notes.map((n) => n.key)).size).toBe(2)
   })
 })

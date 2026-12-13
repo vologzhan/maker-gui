@@ -1,7 +1,7 @@
 import { call } from '../http'
-import type * as request from '../request/tree'
-import type * as response from '../response/tree'
+import * as request from '../request'
+import type * as response from '../response'
 
 export const tree = {
-  get: (req: request.TreeGet) => call<response.TreeGet>('Get', '/api/tree' + '', req),
+  get: () => call<response.TreeGet>('Get', '/api/tree' + ''),
 }

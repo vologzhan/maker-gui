@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeRelation, TreeService } from '../api/response/tree'
+import type { TreeAttribute, TreeController, TreeDto, TreeDtoFile, TreeEndpoint, TreeEntity, TreeRelation, TreeService } from '../api/response/tree'
 import { nodeIssue, worst } from './issues'
 import { buildTree, flatten, type TreeNode } from './tree'
 
@@ -12,13 +12,15 @@ const relation = (over: Partial<TreeRelation> = {}): TreeRelation => ({
 })
 const entity = (over: Partial<TreeEntity> = {}): TreeEntity => ({ draft: false, errors: [], id: 'e', saved_name: '', name: 'product', attributes: [attr()], m2m: false, link_columns: [], link_tables: [], relations: [], ...over })
 const endpoint = (over: Partial<TreeEndpoint> = {}): TreeEndpoint => ({
-  id: 'ep', saved_name: '', name: 'list', method: 'get', path: '', full_path: '', draft: false, errors: [], request: [], response: [], ...over,
+  id: 'ep', saved_name: '', name: 'list', method: 'get', path: '', full_path: '', draft: false, errors: [], request_id: null, response_id: null, ...over,
 })
-const controller = (over: Partial<TreeController> = {}): TreeController => ({ draft: false, errors: [], id: 'c', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [endpoint()], ...over })
+const controller = (over: Partial<TreeController> = {}): TreeController => ({ draft: false, errors: [], id: 'c', saved_name: '', name: 'item', path: '/api/item', endpoints: [endpoint()], ...over })
+const dto = (over: Partial<TreeDto> = {}): TreeDto => ({ id: 'd', saved_name: '', name: 'tag', fields: [], draft: false, errors: [], ...over })
+const dtoFile = (over: Partial<TreeDtoFile> = {}): TreeDtoFile => ({ id: 'f', saved_name: '', name: 'item', dtos: [dto()], draft: false, errors: [], ...over })
 
 function tree(entities: TreeEntity[], controllers: TreeController[], over: Partial<TreeService> = {}): TreeNode[] {
   const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 's', name: 'shop', template: 'go',
-    has_entities: true, has_controllers: true, has_fields: false, fixed: false, entities, controllers, ...over }
+    has_entities: true, has_api: true, fixed: false, entities, controllers, requests: [], responses: [], ...over }
   return flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] }))
 }
 const byKind = (nodes: TreeNode[], kind: string) => nodes.filter((n) => n.kind === kind)
@@ -48,7 +50,7 @@ describe('nodeIssue: ошибки и предупреждения формы в 
     const taken = [{ name: 'name', message: "table 'product' already exists" }]
     expect(nodeIssue(byKind(tree([entity({ errors: taken })], []), 'entity')[0])).toBe('error')
     expect(nodeIssue(byKind(tree([], [controller({ errors: taken })]), 'controller')[0])).toBe('error')
-    expect(nodeIssue(byKind(tree([], [controller({ dtos: [{ id: 'd', saved_name: '', name: 'tag', fields: [], draft: true, errors: taken }] })]), 'controller')[0])).toBe('error')
+    expect(nodeIssue(byKind(tree([], [], { requests: [dtoFile({ dtos: [dto({ draft: true, errors: taken })] })] }), 'dto')[0])).toBe('error')
     expect(nodeIssue(byKind(tree([], [], { errors: taken }), 'service')[0])).toBe('error')
     expect(nodeIssue(byKind(tree([entity({ relations: [relation({ errors: [{ name: 'name', message: 'required' }] })] })], []), 'entity')[0])).toBe('error')
   })
@@ -67,6 +69,20 @@ describe('nodeIssue: ошибки и предупреждения формы в 
   it('на самом элементе ошибка и предупреждение — красный', () => {
     const nodes = tree([entity({ attributes: [attr({ errors: [{ name: 'type', message: 'required' }] })], relations: [relation({ warn: 'self' })] })], [])
     expect(nodeIssue(byKind(nodes, 'entity')[0])).toBe('error')
+  })
+
+  it('Dto с незаполненным полем — ошибка у Dto, файла и раздела Request', () => {
+    const bad = dto({ fields: [{ id: 'x', saved_name: '', name: 'a', type: '', array: false, optional: false, header: '', draft: true, errors: [{ name: 'type', message: 'required' }],
+      from_path: false, from_header: false, from_body: false, from_query: false, dto_id: null }] })
+    const nodes = tree([], [], { requests: [dtoFile({ dtos: [bad] })] })
+    expect(nodeIssue(byKind(nodes, 'dto')[0])).toBe('error')
+    expect(nodeIssue(byKind(nodes, 'dtoFile')[0])).toBe('error')
+    expect(nodeIssue(byKind(nodes, 'dtoSection').find((n) => n.section === 'request')!)).toBe('error')
+    expect(nodeIssue(byKind(nodes, 'dtoSection').find((n) => n.section === 'response')!)).toBe(null)
+  })
+
+  it('файл без имени — ошибка у файла', () => {
+    expect(nodeIssue(byKind(tree([], [], { requests: [dtoFile({ name: '' })] }), 'dtoFile')[0])).toBe('error')
   })
 
   it('endpoint с незаполненным полем — ошибка у endpoint, контроллера и выше', () => {

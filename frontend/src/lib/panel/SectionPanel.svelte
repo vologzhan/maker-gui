@@ -8,6 +8,7 @@
   import EntityList from './EntityList.svelte'
   import ServiceList from './ServiceList.svelte'
   import PageHeader from './PageHeader.svelte'
+  import SectionLinks from './SectionLinks.svelte'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -19,6 +20,8 @@
   {#if node.kind === 'services'}
     <ActionRow group={{ title: null, items: [reloadAction()] }} />
     <ServiceList {node} />
+  {:else if node.kind === 'api'}
+    <SectionLinks {node} />
   {:else if node.kind === 'controllers'}
     <GroupList {node} />
   {:else}

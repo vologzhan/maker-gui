@@ -40,8 +40,8 @@ import { toasts } from './toasts.svelte'
 import { treeStore } from './state.svelte'
 
 const goService: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
-  id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false,
-  has_fields: false, fixed: false,
+  id: 'go', name: 'shop', template: 'go', has_entities: true, has_api: false, requests: [], responses: [],
+  fixed: false,
   entities: [{ draft: false, errors: [], 
     id: 'ent', saved_name: '', name: 'product', m2m: false, link_columns: [], link_tables: [], relations: [],
     attributes: [{ id: 'col', saved_name: '', saved_type: '', name_db: 'column', type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
@@ -52,13 +52,15 @@ const goService: TreeService = { draft: false, errors: [], has_migrations: true,
 }
 
 const makerService: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-  id: 'mk', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
-  has_fields: true, fixed: true, entities: [],
+  id: 'mk', name: 'maker-gui', template: 'maker', has_entities: false, has_api: true,
+  requests: [{ id: 'file', saved_name: '', name: 'field_api', draft: false, errors: [], dtos: [{ draft: false, errors: [], id: 'dto', saved_name: '', name: 'FieldItem', fields: [] }] }],
+  responses: [],
+  fixed: true, entities: [],
   controllers: [{ draft: false, errors: [], 
-    id: 'ctl', saved_name: '', name: 'field', path: '/api/field', dtos: [{ draft: false, errors: [], id: 'dto', saved_name: '', name: 'FieldItem', fields: [] }],
+    id: 'ctl', saved_name: '', name: 'field', path: '/api/field',
     endpoints: [{ 
       id: 'ep', saved_name: '', name: 'create', method: 'Post', path: '/create', full_path: '/api/field/create',
-      draft: false, errors: [], request: [], response: [],
+      draft: false, errors: [], request_id: null, response_id: null,
     }],
   }],
 }
@@ -76,9 +78,9 @@ beforeEach(() => {
   mocks.get.mockResolvedValue(data)
   mocks.attrCreate.mockResolvedValue({})
   mocks.attrUpdate.mockResolvedValue({})
-  mocks.ctlUpdate.mockResolvedValue({})
+  mocks.ctlUpdate.mockResolvedValue({ errors: [], linked: null })
   mocks.entCreate.mockResolvedValue({})
-  mocks.epUpdate.mockResolvedValue({})
+  mocks.epUpdate.mockResolvedValue({ errors: [], linked: null })
   mocks.epCreate.mockResolvedValue({})
   mocks.ctlCreate.mockResolvedValue({})
   createDialog.request = null
@@ -123,29 +125,40 @@ describe('menuItems', () => {
     expect(sectionCreates(section)[0]).toEqual(expect.objectContaining({ text: 'Controller', label: 'Add controller', request: { kind: 'controller', anchor: section } }))
   })
 
-  it('endpoint с полями: «+ Field» в группах Request и Response, затем «Переименовать» и «Удалить»', () => {
-    const ep = find(buildTree(data), 'create')
-    const groups = menuGroups(ep)
-    expect(groups.map((g) => g.title)).toEqual(['Request', 'Response', null])
-    expect(groups[0].items).toEqual([expect.objectContaining({ op: 'create', text: 'Field', request: { kind: 'field', anchor: ep, part: 'request', method: 'POST', dtoNames: expect.any(Array) } })])
-    expect(groups[1].items).toEqual([expect.objectContaining({ op: 'create', text: 'Field', request: { kind: 'field', anchor: ep, part: 'response', method: 'POST', dtoNames: expect.any(Array) } })])
-    expect(groups[2].items.map((i) => i.op)).toEqual(['rename', 'delete'])
+  it('endpoint — только «Переименовать» и «Удалить»: поля живут в Dto', () => {
+    const groups = menuGroups(find(buildTree(data), 'create'))
+    expect(groups.map((g) => g.items.map((i) => i.op))).toEqual([['rename', 'delete']])
   })
 
-  it('контроллер с полями: «+ Endpoint» и «+ Dto type», затем переименование и удаление', () => {
+  it('контроллер: «+ Endpoint», затем переименование и удаление', () => {
     const ctl = find(buildTree(data), 'field')
     const groups = menuGroups(ctl)
-    expect(groups[0].items.map((i) => i.text)).toEqual(['Endpoint', 'Dto type'])
+    expect(groups[0].items.map((i) => i.text)).toEqual(['Endpoint'])
     expect(groups[1].items.map((i) => i.op)).toEqual(['rename', 'delete'])
   })
 
-  it('контроллер — пункты «Добавить endpoint» и «Добавить тип DTO» через модалку (FAQ 9)', () => {
+  it('контроллер — пункт «Добавить endpoint» через модалку (FAQ 9)', () => {
     const ctl = find(buildTree(data), 'field')
-    const creates = menuItems(ctl).filter((i) => i.op === 'create')
-    expect(creates).toEqual([
-      expect.objectContaining({ request: { kind: 'endpoint', anchor: ctl } }),
-      expect.objectContaining({ request: { kind: 'dto', anchor: ctl } }),
-    ])
+    expect(menuItems(ctl).filter((i) => i.op === 'create')).toEqual([expect.objectContaining({ request: { kind: 'endpoint', anchor: ctl } })])
+  })
+
+  it('файл — «+ Dto» через модалку, затем переименование и удаление', () => {
+    const file = find(buildTree(data), 'field_api')
+    expect(menuItems(file).filter((i) => i.op === 'create')).toEqual([expect.objectContaining({ label: 'Add Dto', request: { kind: 'dto', anchor: file } })])
+    expect(menuItems(file).filter((i) => i.op !== 'create').map((i) => i.op)).toEqual(['rename', 'delete'])
+  })
+
+  it('раздел Request — «+ File» через модалку с якорем-разделом', () => {
+    const section = flatten(buildTree(data)).find((n) => n.kind === 'dtoSection' && n.section === 'request')
+    if (!section) throw new Error('нет раздела Request')
+    expect(sectionCreates(section)).toEqual([expect.objectContaining({ label: 'Add file', request: { kind: 'file', anchor: section } })])
+  })
+
+  it('Dto — «+ Field» с источниками по методам endpoint, затем переименование и удаление', () => {
+    const dto = find(buildTree(data), 'FieldItem')
+    const creates = menuItems(dto).filter((i) => i.op === 'create')
+    expect(creates).toEqual([expect.objectContaining({ label: 'Add field', request: expect.objectContaining({ kind: 'field', anchor: dto }) })])
+    expect(menuItems(dto).filter((i) => i.op !== 'create').map((i) => i.op)).toEqual(['rename', 'delete'])
   })
 
   it('фиксированный сервис maker — меню пустое', () => {
@@ -214,7 +227,7 @@ describe('окно создания (TASK 3, №5, №7)', () => {
   })
 
   it('«Добавить контроллер» открывает окно с запросом controller и якорем-разделом, без запроса к API', async () => {
-    const ctlData: TreeGet = { ...data, services: [{ ...goService, has_controllers: true }] }
+    const ctlData: TreeGet = { ...data, services: [{ ...goService, has_api: true, requests: [], responses: [] }] }
     const ctlSection = flatten(buildTree(ctlData)).find((n) => n.kind === 'controllers')
     if (!ctlSection) throw new Error('нет раздела контроллеров')
     const item = menuItems(ctlSection)[0] as CreateAction
@@ -255,7 +268,7 @@ describe('окно создания (TASK 3, №5, №7)', () => {
   })
 
   it('«Создать» контроллер шлёт имя и путь', async () => {
-    const ctlData: TreeGet = { ...data, services: [{ ...goService, has_controllers: true }] }
+    const ctlData: TreeGet = { ...data, services: [{ ...goService, has_api: true, requests: [], responses: [] }] }
     const ctlSection = flatten(buildTree(ctlData)).find((n) => n.kind === 'controllers')
     if (!ctlSection) throw new Error('нет раздела контроллеров')
     await submitCreate({ kind: 'controller', anchor: ctlSection }, values({ name: 'user', path: '/api/user' }))
@@ -286,13 +299,13 @@ describe('renameNode', () => {
   it('переименование endpoint шлёт метод в верхнем регистре', async () => {
     const ep = find(buildTree(data), 'create')
     await renameNode(ep, 'make')
-    expect(mocks.epUpdate).toHaveBeenCalledWith({ id: 'ep', name: 'make', method: 'POST', path: '/create' })
+    expect(mocks.epUpdate).toHaveBeenCalledWith({ id: 'ep', name: 'make', method: 'POST', path: '/create', version: '', choices: [] })
   })
 
   it('переименование контроллера шлёт текущий path: правило FAQ 15 применяет бэкенд', async () => {
     const ctl = find(buildTree(data), 'field')
     await renameNode(ctl, 'form')
-    expect(mocks.ctlUpdate).toHaveBeenCalledWith({ id: 'ctl', name: 'form', path: '/api/field' })
+    expect(mocks.ctlUpdate).toHaveBeenCalledWith({ id: 'ctl', name: 'form', path: '/api/field', version: '', choices: [] })
   })
 })
 
@@ -317,7 +330,7 @@ describe('подписи меню сервиса и раздела таблиц 
 
 describe('создание связки (FAQ 28)', () => {
   it('в разделе таблиц нет отдельного пункта связки', () => {
-    const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [{ draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go', has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [], entities: [] } as unknown as TreeService] }))
+    const section = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [{ draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go', has_entities: true, has_api: false, requests: [], responses: [], fixed: false, controllers: [], entities: [] } as unknown as TreeService] }))
       .find((n) => n.kind === 'entities')
     if (!section) throw new Error('нет раздела таблиц')
     expect(sectionCreates(section)).toEqual([expect.objectContaining({ request: { kind: 'entity', anchor: section } })])
@@ -364,16 +377,16 @@ describe('модалка создания и ошибки полей (FAQ 11, 25
 
   it('Р8: переименование с ошибкой поля — тост первым сообщением и переход на узел', async () => {
     const ep = find(buildTree(data), 'create')
-    mocks.epUpdate.mockResolvedValue({ errors: [{ name: 'name', message: 'занято' }] })
+    mocks.epUpdate.mockResolvedValue({ errors: [{ name: 'name', message: 'занято' }], linked: null })
     await renameNode(ep, 'make')
     expect(toasts.map((t) => t.text)).toContain('занято')
     expect(treeStore.selected?.key).toBe(ep.key)
   })
 
-  it('меню контроллера и endpoint создаёт DTO и поле через модалку', () => {
-    const ctl = find(treeStore.roots, 'field')
-    expect(menuItems(ctl).find((i) => i.op === 'create' && i.request.kind === 'dto')).toBeDefined()
-    const ep = find(treeStore.roots, 'create')
-    expect(menuItems(ep).find((i) => i.op === 'create' && i.request.kind === 'field')).toBeDefined()
+  it('меню файла создаёт Dto, меню Dto создаёт поле через модалку', () => {
+    const file = find(treeStore.roots, 'field_api')
+    expect(menuItems(file).find((i) => i.op === 'create' && i.request.kind === 'dto')).toBeDefined()
+    const dto = find(treeStore.roots, 'FieldItem')
+    expect(menuItems(dto).find((i) => i.op === 'create' && i.request.kind === 'field')).toBeDefined()
   })
 })

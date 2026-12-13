@@ -4,13 +4,13 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"github.com/vologzhan/maker-gui/backend/models"
+	"github.com/vologzhan/maker-gui/models"
 )
 
 // FkColumnName — имя FK-колонки id таблицы entityId на таблицу fkTable по правилу models.FkName
 // (FAQ 10, 23, №3): занятыми считаются колонки, черновики и ручные имена связей таблицы. Цель —
 // записанная таблица или черновик; сама колонка id не учитывается среди занятых.
-func (r *Repository) FkColumnName(entityId, id uuid.UUID, fkTable string) (string, error) {
+func (r *Repositories) FkColumnName(entityId, id uuid.UUID, fkTable string) (string, error) {
 	pk, err := r.targetPrimaryKey(r.parentOf(entityId), fkTable)
 	if err != nil {
 		return "", err
@@ -31,7 +31,7 @@ func (r *Repository) FkColumnName(entityId, id uuid.UUID, fkTable string) (strin
 
 // targetPrimaryKey — имя PK таблицы fkTable сервиса serviceId: записанной — по колонке PK;
 // черновика — по его колонке PK, без неё id (как у новой таблицы).
-func (r *Repository) targetPrimaryKey(serviceId uuid.UUID, fkTable string) (string, error) {
+func (r *Repositories) targetPrimaryKey(serviceId uuid.UUID, fkTable string) (string, error) {
 	if s, ok := r.services[serviceId]; ok {
 		entities, err := s.Entities()
 		if err != nil {

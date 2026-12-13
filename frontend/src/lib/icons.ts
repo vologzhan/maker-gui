@@ -5,7 +5,7 @@ export type IconSize = 'small' | 'base' | 'large'
 /**
  * trash, plus, goTo (arrow-top-right-on-square) и folder — Heroicons outline 24px, лицензия MIT (https://github.com/tailwindlabs/heroicons).
  * Copyright (c) Tailwind Labs, Inc. — MIT.
- * letterC и letterT (hexagon-letter-c, hexagon-letter-t) — Tabler Icons outline 24px, лицензия MIT (https://github.com/tabler/tabler-icons).
+ * letterC и letterT (hexagon-letter-c, hexagon-letter-t) — Tabler Icons outline 24px, лицензия MIT (https://github.com/tabler/tabler-icons); letterD и letterF — тот же шестиугольник с буквами D и F.
  * Copyright (c) 2020-2026 Paweł Kuna — MIT.
  */
 export const icons = {
@@ -27,6 +27,14 @@ export const icons = {
   letterC: {
     viewBox: '0 0 24 24',
     d: 'M19.875 6.27a2.225 2.225 0 0 1 1.125 1.948v7.284c0 .809 -.443 1.555 -1.158 1.948l-6.75 4.27a2.269 2.269 0 0 1 -2.184 0l-6.75 -4.27a2.225 2.225 0 0 1 -1.158 -1.948v-7.285c0 -.809 .443 -1.554 1.158 -1.947l6.75 -3.98a2.33 2.33 0 0 1 2.25 0l6.75 3.98h-.033M14 10a2 2 0 1 0 -4 0v4a2 2 0 1 0 4 0',
+  },
+  letterD: {
+    viewBox: '0 0 24 24',
+    d: 'M19.875 6.27a2.225 2.225 0 0 1 1.125 1.948v7.284c0 .809 -.443 1.555 -1.158 1.948l-6.75 4.27a2.269 2.269 0 0 1 -2.184 0l-6.75 -4.27a2.225 2.225 0 0 1 -1.158 -1.948v-7.285c0 -.809 .443 -1.554 1.158 -1.947l6.75 -3.98a2.33 2.33 0 0 1 2.25 0l6.75 3.98h-.033M10 8h1.5a2.5 2.5 0 0 1 2.5 2.5v3a2.5 2.5 0 0 1 -2.5 2.5h-1.5z',
+  },
+  letterF: {
+    viewBox: '0 0 24 24',
+    d: 'M19.875 6.27a2.225 2.225 0 0 1 1.125 1.948v7.284c0 .809 -.443 1.555 -1.158 1.948l-6.75 4.27a2.269 2.269 0 0 1 -2.184 0l-6.75 -4.27a2.225 2.225 0 0 1 -1.158 -1.948v-7.285c0 -.809 .443 -1.554 1.158 -1.947l6.75 -3.98a2.33 2.33 0 0 1 2.25 0l6.75 3.98h-.033M10 16v-8h4M10 12h3',
   },
   letterT: {
     viewBox: '0 0 24 24',

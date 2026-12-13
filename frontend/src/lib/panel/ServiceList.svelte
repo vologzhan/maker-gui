@@ -20,5 +20,5 @@
     <NameField hideLabel name={data.name} disabled={data.fixed} message={fieldMessage(data.errors, 'name')} onsave={(name) => saveForm(() => service.update(serviceUpdate(data, { name })))} />
     <TemplateField node={child} />
   {/snippet}
-  {#snippet body(child)}<SectionLinks service={child} />{/snippet}
+  {#snippet body(child)}<SectionLinks node={child} />{/snippet}
 </CollapseList>

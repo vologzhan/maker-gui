@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"github.com/vologzhan/maker-gui/backend/models"
+	"github.com/vologzhan/maker-gui/models"
 )
 
 // Запись черновиков (FAQ 2, 6, 7): put сохраняет значения узла в черновик, settle в цикле
@@ -40,6 +40,8 @@ type draftKind[V models.DraftValues] struct {
 	errorsOf func(parentId, id uuid.UUID, v V) (models.FieldErrors, error)
 	ready    func(d *Draft[V]) bool
 	write    func(d *Draft[V]) error
+	// created — черновик узла появился (в том числе поверх записанного); nil — ничего не нужно
+	created func(id, parentId uuid.UUID)
 }
 
 // writeFailure — ошибка без поля при записи черновика id.
@@ -49,19 +51,19 @@ type writeFailure struct {
 }
 
 type settler interface {
-	settleStep(r *Repository) (bool, *writeFailure, error)
+	settleStep(r *Repositories) (bool, *writeFailure, error)
 }
 
 // settlers — виды узлов, родительские раньше дочерних.
-func (r *Repository) settlers() []settler {
+func (r *Repositories) settlers() []settler {
 	return []settler{
 		r.serviceKind(), r.entityKind(), r.attributeKind(),
-		r.controllerKind(), r.endpointKind(), r.dtoKind(), r.fieldKind(),
+		r.controllerKind(), r.fileKind(), r.dtoKind(), r.fieldKind(), r.endpointKind(),
 	}
 }
 
 // settle пишет готовые черновики, пока запись что-то меняет.
-func (r *Repository) settle() (*writeFailure, error) {
+func (r *Repositories) settle() (*writeFailure, error) {
 	for {
 		progress := false
 		for _, kind := range r.settlers() {
@@ -78,7 +80,7 @@ func (r *Repository) settle() (*writeFailure, error) {
 }
 
 // settleStep пишет готовые черновики вида; true — хотя бы один записан.
-func (k draftKind[V]) settleStep(r *Repository) (bool, *writeFailure, error) {
+func (k draftKind[V]) settleStep(r *Repositories) (bool, *writeFailure, error) {
 	wrote := false
 	for _, d := range slices.Clone(k.store.items) {
 		if !k.ready(d) {
@@ -109,7 +111,7 @@ func (k draftKind[V]) settleStep(r *Repository) (bool, *writeFailure, error) {
 // writeDraft выполняет писатель. Пути ссылок черновиков снимаются до мутации: если запись
 // упадёт посреди мутации, перечитывание переносит черновики по старым именам. Неожиданная
 // ошибка (не ошибка полей) перечитывает исходники, если Flush этого ещё не сделал.
-func (r *Repository) writeDraft(write func() error) error {
+func (r *Repositories) writeDraft(write func() error) error {
 	r.writeLinks = r.draftPaths()
 	defer func() { r.writeLinks = nil }()
 
@@ -126,7 +128,7 @@ func (r *Repository) writeDraft(write func() error) error {
 // put сохраняет значения узла id в черновик и записывает готовые черновики. Ответ — ошибки
 // узла после записи (пусто — узел записан); ошибка без поля — одна ошибка с пустым name.
 // PutStrict: ошибки узла возвращаются как error (400), черновик не остаётся.
-func put[V models.DraftValues](r *Repository, k draftKind[V], parentId, id uuid.UUID, v V, how Put) (models.FieldErrors, error) {
+func put[V models.DraftValues](r *Repositories, k draftKind[V], parentId, id uuid.UUID, v V, how Put) (models.FieldErrors, error) {
 	strict := how == PutStrict
 	if strict {
 		errs, err := k.errorsOf(parentId, id, v)
@@ -138,7 +140,11 @@ func put[V models.DraftValues](r *Repository, k draftKind[V], parentId, id uuid.
 		}
 	}
 
+	isNew := !k.store.has(id)
 	k.store.save(id, parentId, v)
+	if isNew && k.created != nil {
+		k.created(id, parentId)
+	}
 	fail, err := r.settle()
 	if err != nil {
 		return nil, err
@@ -171,7 +177,7 @@ func (k draftKind[V]) nodeErrors(id uuid.UUID, fail *writeFailure) (models.Field
 	return append(errs, d.WriteErrors...), nil
 }
 
-func (r *Repository) serviceKind() draftKind[models.ServiceValues] {
+func (r *Repositories) serviceKind() draftKind[models.ServiceValues] {
 	return draftKind[models.ServiceValues]{
 		store: &r.serviceDrafts,
 		errorsOf: func(_, id uuid.UUID, v models.ServiceValues) (models.FieldErrors, error) {
@@ -182,23 +188,14 @@ func (r *Repository) serviceKind() draftKind[models.ServiceValues] {
 	}
 }
 
-func (r *Repository) controllerKind() draftKind[models.ControllerValues] {
-	return draftKind[models.ControllerValues]{
-		store:    &r.controllerDrafts,
-		errorsOf: r.ControllerErrors,
-		ready:    func(d *Draft[models.ControllerValues]) bool { return r.isService(d.ParentId) },
-		write:    r.writeController,
-	}
-}
-
-func (r *Repository) isService(id uuid.UUID) bool {
+func (r *Repositories) isService(id uuid.UUID) bool {
 	_, ok := r.services[id]
 	return ok
 }
 
 // PutService сохраняет сервис id (FAQ 2): у нового набор — v.Template, у существующего — его набор.
 // Сервис фиксированного набора не сохраняется даже в черновик (403).
-func (r *Repository) PutService(id uuid.UUID, v models.ServiceValues, how Put) (models.FieldErrors, error) {
+func (r *Repositories) PutService(id uuid.UUID, v models.ServiceValues, how Put) (models.FieldErrors, error) {
 	root, err := r.serviceRoot(id, v.Template, how)
 	if err != nil {
 		return nil, err
@@ -216,7 +213,7 @@ func (r *Repository) PutService(id uuid.UUID, v models.ServiceValues, how Put) (
 }
 
 // serviceRoot — набор записанного сервиса или черновика id (у черновика — template, если задан); при создании — набор template.
-func (r *Repository) serviceRoot(id uuid.UUID, template string, how Put) (*models.Root, error) {
+func (r *Repositories) serviceRoot(id uuid.UUID, template string, how Put) (*models.Root, error) {
 	if s, ok := r.services[id]; ok {
 		return s.Root(), nil
 	}
@@ -234,7 +231,7 @@ func (r *Repository) serviceRoot(id uuid.UUID, template string, how Put) (*model
 }
 
 // writeService создаёт сервис с id черновика или переименовывает записанный.
-func (r *Repository) writeService(d *Draft[models.ServiceValues]) error {
+func (r *Repositories) writeService(d *Draft[models.ServiceValues]) error {
 	if s, ok := r.services[d.Id]; ok {
 		if err := s.Rename(d.Values.Name); err != nil {
 			return err
@@ -254,29 +251,7 @@ func (r *Repository) writeService(d *Draft[models.ServiceValues]) error {
 	return s.Flush()
 }
 
-// PutController сохраняет контроллер id; при создании родитель — сервис или черновик сервиса serviceId.
-func (r *Repository) PutController(serviceId, id uuid.UUID, v models.ControllerValues, how Put) (models.FieldErrors, error) {
-	serviceId, err := r.controllerParent(serviceId, id, how)
-	if err != nil {
-		return nil, err
-	}
-
-	return put(r, r.controllerKind(), serviceId, id, v, how)
-}
-
-// controllerParent — сервис записанного контроллера или черновика id; при создании — serviceId.
-func (r *Repository) controllerParent(serviceId, id uuid.UUID, how Put) (uuid.UUID, error) {
-	written := func(id uuid.UUID) (uuid.UUID, bool) {
-		c, ok := r.controllers[id]
-		if !ok {
-			return uuid.Nil, false
-		}
-		return c.Service().Id(), true
-	}
-	return nodeParent(how, id, serviceId, written, &r.controllerDrafts, r.serviceExists, "controller")
-}
-
-func (r *Repository) serviceExists(id uuid.UUID) bool {
+func (r *Repositories) serviceExists(id uuid.UUID) bool {
 	return r.isService(id) || r.serviceDrafts.has(id)
 }
 
@@ -297,25 +272,4 @@ func nodeParent[V models.DraftValues](how Put, id, parentId uuid.UUID, written f
 	}
 
 	return parentId, nil
-}
-
-// writeController создаёт контроллер с id черновика или изменяет записанный.
-func (r *Repository) writeController(d *Draft[models.ControllerValues]) error {
-	if c, ok := r.controllers[d.Id]; ok {
-		if err := c.Update(d.Values.Name, d.Values.Path); err != nil {
-			return err
-		}
-		return c.Service().Flush()
-	}
-	s, err := r.Service(d.ParentId)
-	if err != nil {
-		return err
-	}
-	c, err := models.NewController(s, d.Id, d.Values.Name, d.Values.Path)
-	if err != nil {
-		return err
-	}
-	r.CreateController(c)
-
-	return s.Flush()
 }

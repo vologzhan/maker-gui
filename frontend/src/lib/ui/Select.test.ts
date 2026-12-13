@@ -21,9 +21,9 @@ describe('Select', () => {
   })
 
   it('секции — недоступная строка с подписью и небольшим сдвигом вариантов, значение из секции выбрано', () => {
-    const groups = [{ label: 'Tables', options: [{ value: 't:user', label: 'user' }] }]
+    const groups = [{ key: 'tables', label: 'Tables', options: [{ value: 't:user', label: 'user' }] }]
     const body = html({ options: undefined, groups, value: 't:user' })
-    expect(body).toMatch(/<option value="group:Tables" disabled[^>]*>Tables</)
+    expect(body).toMatch(/<option value="group:tables" disabled[^>]*>Tables</)
     expect(body).not.toContain('optgroup')
     expect(body).toMatch(/<option value="t:user"[^>]*selected[^>]*>\u2002user</)
     expect(body).not.toContain('hidden')
@@ -34,5 +34,11 @@ describe('Select', () => {
     expect(body).toMatch(/<option value="user"[^>]*>USER</)
     expect(body).toContain('aria-label="FK table"')
     expect(body).toMatch(/<select[^>]*class="[^"]*\binvalid\b/)
+  })
+
+  it('группы с одинаковым именем различаются ключом (id файла)', () => {
+    const body = html({ value: 'b', groups: [{ key: 'f1', label: 'order', options: [{ value: 'a', label: 'A' }] }, { key: 'f2', label: 'order', options: [{ value: 'b', label: 'B' }] }] })
+    expect(body).toContain('value="group:f1"')
+    expect(body).toContain('value="group:f2"')
   })
 })

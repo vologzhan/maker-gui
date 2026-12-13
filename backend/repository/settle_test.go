@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/vologzhan/maker-gui/backend/models"
+	"github.com/vologzhan/maker-gui/models"
 )
 
 // Строгое создание, пока другой черновик не записался (ошибка без поля у его id), — ошибки
@@ -18,7 +18,7 @@ func TestStrictCreateKeepsDraftWhenOtherDraftFails(t *testing.T) {
 	dir, rep, _, _ := makerShop(t)
 	serviceId := mustTree(t, rep).Services[0].Id
 	goodsId := uuid.New()
-	require.NoError(t, os.Mkdir(filepath.Join(dir, "shop/backend/request/goods.go"), 0o755))
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "shop/backend/api/request/goods.go"), 0o755))
 	_, err := rep.PutController(serviceId, goodsId, models.ControllerValues{Name: "goods"}, PutDraft)
 	require.NoError(t, err)
 
@@ -30,7 +30,7 @@ func TestStrictCreateKeepsDraftWhenOtherDraftFails(t *testing.T) {
 	assert.Equal(t, []string{"goods", "cart"}, controllerDraftNames(t, rep))
 }
 
-func controllerDraftNames(t *testing.T, rep *Repository) []string {
+func controllerDraftNames(t *testing.T, rep *Repositories) []string {
 	t.Helper()
 	var names []string
 	for _, s := range mustTree(t, rep).Services {

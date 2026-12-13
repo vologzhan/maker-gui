@@ -1,18 +1,11 @@
-import type { Time, Uuid } from '../types'
+import type * as types from '../types'
+import type * as response from '.'
 
 export type FieldCreate = {
-  errors: FieldFieldError[]
+  errors: response.FieldError[]
 }
 
 export type FieldUpdate = {
-  errors: FieldFieldError[]
-}
-
-export type FieldDelete = {
-}
-
-export type FieldFieldError = {
-  name: string
-  message: string
+  errors: response.FieldError[]
 }
 

@@ -1,7 +1,7 @@
 import { call } from '../http'
-import type * as request from '../request/▶controller-name◀'
-import type * as response from '../response/▶controller-name◀'
+import * as request from '../request'
+import type * as response from '../response'
 
 export const ▶controllerName◀ = {
-⏩  ▶endpointName◀: (req: request.▶ControllerName◀▶EndpointName◀) => call<response.▶ControllerName◀▶EndpointName◀>('▶Endpoint➡Method◀', '▶Controller➡Path≔◀' + '▶Endpoint➡Path≔◀', req),⏪
+⏩  ▶endpointName◀: (▶Endpoint➡HasRequest↔req: request.▶Endpoint➡RequestTs◀◀) => call<▶Endpoint➡ResponseTs◀>('▶Endpoint➡Method◀', '▶Controller➡Path≔◀' + '▶Endpoint➡Path≔◀'▶Endpoint➡HasRequest↔, req, request.▶Endpoint➡RequestTs◀◀),⏪
 }

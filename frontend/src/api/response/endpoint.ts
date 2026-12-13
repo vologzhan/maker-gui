@@ -1,18 +1,12 @@
-import type { Time, Uuid } from '../types'
+import type * as types from '../types'
+import type * as response from '.'
 
 export type EndpointCreate = {
-  errors: EndpointFieldError[]
+  errors: response.FieldError[]
 }
 
 export type EndpointUpdate = {
-  errors: EndpointFieldError[]
-}
-
-export type EndpointDelete = {
-}
-
-export type EndpointFieldError = {
-  name: string
-  message: string
+  errors: response.FieldError[]
+  linked: response.LinkList | null
 }
 

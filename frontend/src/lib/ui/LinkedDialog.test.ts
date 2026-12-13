@@ -31,4 +31,15 @@ describe('LinkedDialog', () => {
     expect(html).toContain('Type &quot;shop&quot; to confirm')
     expect(html.indexOf('radiogroup')).toBeLessThan(html.indexOf('to confirm'))
   })
+
+  it('предупреждения по группам: заголовок блока; endpoint в обеих группах выводится дважды', () => {
+    const notes = [
+      { key: 'emptied:0', group: 'emptied' as const, text: 'user / get', causes: ['dto'] },
+      { key: 'manual:0', group: 'manual' as const, text: 'user / get', causes: ['dto'] },
+    ]
+    const html = render(LinkedDialog, { props: { ...props, notes, links: [], choices: {} } }).body
+    expect(html).toContain('Request or Response will become empty')
+    expect(html).toContain('Hand-written code to check')
+    expect(html.match(/user \/ get/g)).toHaveLength(2)
+  })
 })

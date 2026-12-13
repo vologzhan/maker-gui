@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fkNameFollows } from './panel/columnRows'
 import { refName } from './fieldType'
-import { dtoNamesOfController } from './panel/fieldRows'
 import { linkTableOptions } from './createDialog'
-import type { TreeController } from '../api/response/tree'
 import type { TreeNode } from './tree'
 
 describe('имя FK-колонки при выборе таблицы (FAQ 10, Р7)', () => {
@@ -22,11 +20,6 @@ describe('списки целей с черновиками (№15)', () => {
   it('безымянный черновик — uuid, названный — имя', () => {
     expect(refName('', 'uuid-1')).toBe('uuid-1')
     expect(refName('tag', 'uuid-2')).toBe('tag')
-  })
-
-  it('типы DTO контроллера включают черновики', () => {
-    const controller = { dtos: [{ id: 'd1', saved_name: '', name: 'tag', draft: false, errors: [], fields: [] }, { id: 'd2', saved_name: '', name: '', draft: true, errors: [], fields: [] }] } as unknown as TreeController
-    expect(dtoNamesOfController(controller)).toEqual(['tag', 'd2'])
   })
 
   it('таблицы m2m включают черновики', () => {

@@ -1,49 +1,70 @@
-import type { Time, Uuid } from '../types'
+import type { Sources } from '../http'
+import type * as types from '../types'
+import type * as request from '.'
 
 export type ServiceCreate = {
-  id: Uuid
+  id: types.Uuid
   name: string
   template: string
   draft: boolean
 }
 
+export const ServiceCreate: Sources<ServiceCreate> = {
+  id: 'body',
+  name: 'body',
+  template: 'body',
+  draft: 'body',
+}
+
 export type ServiceUpdate = {
-  id: Uuid
+  id: types.Uuid
   name: string
   template: string
 }
 
-export type ServiceDelete = {
-  id: Uuid
+export const ServiceUpdate: Sources<ServiceUpdate> = {
+  id: 'path',
+  name: 'body',
+  template: 'body',
 }
 
-export type ServiceReload = {
+export type ServiceDelete = {
+  id: types.Uuid
+}
+
+export const ServiceDelete: Sources<ServiceDelete> = {
+  id: 'path',
 }
 
 export type ServiceMigrate = {
-  id: Uuid
+  id: types.Uuid
+}
+
+export const ServiceMigrate: Sources<ServiceMigrate> = {
+  id: 'path',
 }
 
 export type ServiceContainers = {
-  id: Uuid
+  id: types.Uuid
+}
+
+export const ServiceContainers: Sources<ServiceContainers> = {
+  id: 'path',
 }
 
 export type ServiceComposeUp = {
-  id: Uuid
+  id: types.Uuid
+}
+
+export const ServiceComposeUp: Sources<ServiceComposeUp> = {
+  id: 'path',
 }
 
 export type ServiceComposeDown = {
-  id: Uuid
+  id: types.Uuid
 }
 
-export type ServiceContainer = {
-  name: string
-  status: string
-  ports: string
-}
-
-export type ServiceFieldError = {
-  name: string
-  message: string
+export const ServiceComposeDown: Sources<ServiceComposeDown> = {
+  id: 'path',
 }
 

@@ -4,13 +4,16 @@ import { endpoint } from '../../api/controller/endpoint'
 import { entity } from '../../api/controller/entity'
 import { service } from '../../api/controller/service'
 import { dto } from '../../api/controller/dto'
+import { dtoFile } from '../../api/controller/dto-file'
 import { field } from '../../api/controller/field'
 import { saveOrReport } from '../actions'
 import { focusRow } from '../focusRow'
-import { typeOptions } from '../fieldType'
+import type { SourceFlags } from '../fieldType'
+import { NO_SOURCES } from '../fieldType'
 import { treeStore } from '../state.svelte'
 import { createColumnBody, timestampColumnBody, type TimestampColumn } from './columnRows'
-import { createFieldBody, type TablePart } from './fieldRows'
+import { createFieldBody } from './fieldRows'
+import type { DtoSection } from '../tree'
 import { HTTP_METHODS } from './requests'
 
 async function addRow(send: (id: string) => Promise<unknown>, rowKey = (id: string) => id): Promise<void> {
@@ -39,13 +42,16 @@ export function addTimestampColumn(entityId: string, column: TimestampColumn) {
   return addRow((id) => attribute.create(timestampColumnBody(entityId, id, column)))
 }
 
-export function addField(parentId: string, part: TablePart, method: string, dtoNames: string[]) {
-  const types = typeOptions(treeStore.fieldTypes, dtoNames)
-  return addRow((id) => field.create(createFieldBody(parentId, part, id, types[0] ?? '', method)))
+export function addField(dtoId: string, sources: SourceFlags = NO_SOURCES) {
+  return addRow((id) => field.create(createFieldBody(dtoId, id, treeStore.fieldTypes[0] ?? '', '', sources)))
 }
 
-export function addDto(controllerId: string) {
-  return addRow((id) => dto.create({ controller_id: controllerId, id, name: '', draft: true }))
+export function addDto(fileId: string) {
+  return addRow((id) => dto.create({ file_id: fileId, id, name: '', draft: true }))
+}
+
+export function addDraftFile(serviceId: string, section: DtoSection) {
+  return addRow((id) => dtoFile.create({ service_id: serviceId, id, section, name: '', draft: true }), (id) => `dtoFile:${id}`)
 }
 
 export function addDraftService() {

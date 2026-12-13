@@ -5,13 +5,13 @@ import { navigate, visibleNodes } from './keys'
 
 function service(): TreeService {
   return { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-    id: 's', name: 'svc', template: 'maker', has_entities: false, has_controllers: true,
-    has_fields: false, fixed: true, entities: [],
+    id: 's', name: 'svc', template: 'maker', has_entities: false, has_api: true, requests: [], responses: [],
+    fixed: true, entities: [],
     controllers: [
-      { draft: false, errors: [], id: 'c1', saved_name: '', name: 'a', path: '/a', dtos: [], endpoints: [
-        { id: 'e1', saved_name: '', name: 'one', method: 'Get', path: '/', full_path: '/a', draft: false, errors: [], request: [], response: [] },
+      { draft: false, errors: [], id: 'c1', saved_name: '', name: 'a', path: '/a', endpoints: [
+        { id: 'e1', saved_name: '', name: 'one', method: 'Get', path: '/', full_path: '/a', draft: false, errors: [], request_id: null, response_id: null },
       ] },
-      { draft: false, errors: [], id: 'c2', saved_name: '', name: 'b', path: '/b', dtos: [], endpoints: [] },
+      { draft: false, errors: [], id: 'c2', saved_name: '', name: 'b', path: '/b', endpoints: [] },
     ],
   }
 }
@@ -38,15 +38,15 @@ describe('visibleNodes', () => {
 
   it('показывает детей раскрытых узлов в порядке дерева', () => {
     const roots = buildTree(data)[0].children
-    const names = visibleNodes(roots, expandedBy(['svc', 'Controllers', 'a'])).map((n) => n.name)
-    expect(names).toEqual(['svc', 'Controllers', 'a', 'one', 'b'])
+    const names = visibleNodes(roots, expandedBy(['svc', 'API', 'Controllers', 'a'])).map((n) => n.name)
+    expect(names).toEqual(['svc', 'API', 'Controllers', 'a', 'one', 'b', 'Requests', 'Responses'])
   })
 })
 
 describe('navigate', () => {
   it('вниз с последнего ребёнка раскрытого узла переходит к следующему соседу родителя', () => {
     const roots = buildTree(data)[0].children
-    const isExpanded = expandedBy(['svc', 'Controllers', 'a'])
+    const isExpanded = expandedBy(['svc', 'API', 'Controllers', 'a'])
     const last = find(roots, 'one')
     const action = navigate(roots, last, 'ArrowDown', isExpanded)
     expect(action).toEqual({ type: 'select', node: find(roots, 'b') })

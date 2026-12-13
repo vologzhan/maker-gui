@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeDto, TreeGet, TreeService } from '../api/response/tree'
+import type { TreeAttribute, TreeController, TreeDto, TreeDtoFile, TreeEndpoint, TreeEntity, TreeField, TreeGet, TreeService } from '../api/response/tree'
 import { columnRemoveDialog, dtoRemoveDialog, fieldRemoveDialog, removeDialog, removedParts } from './removeDialog'
 import { buildTree, flatten, type TreeNode } from './tree'
 
 const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-  id: 'svc', name: 'maker-gui', template: 'maker', has_entities: true, has_controllers: true,
-  has_fields: true, fixed: false,
+  id: 'svc', name: 'maker-gui', template: 'maker', has_entities: true, has_api: true, fixed: false,
   entities: [{ draft: false, errors: [], id: 'ent', saved_name: '', name: 'user', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
-  controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', dtos: [],
-    endpoints: [{ id: 'ep', saved_name: '', name: 'list', method: 'GET', path: '', full_path: '/api/item', draft: false, errors: [], request: [], response: [] }],
+  controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item',
+    endpoints: [{ id: 'ep', saved_name: '', name: 'list', method: 'GET', path: '', full_path: '/api/item', draft: false, errors: [], request_id: null, response_id: null }],
   }],
+  requests: [], responses: [],
 }
 const data: TreeGet = { templates: [], field_types: [], column_types: [], services: [svc] }
 
@@ -25,11 +25,11 @@ function nodeIn(service: TreeService, kind: TreeNode['kind']): TreeNode {
   return node
 }
 
-const endpoint = (name: string, request: TreeField[] = [], response: TreeField[] = []): TreeEndpoint =>
-  ({ id: name, saved_name: '', name, method: 'GET', path: '', full_path: '', draft: false, errors: [], request, response })
+const endpoint = (name: string): TreeEndpoint =>
+  ({ id: name, saved_name: '', name, method: 'GET', path: '', full_path: '', draft: false, errors: [], request_id: null, response_id: null })
 
-const controller = (name: string, endpoints: TreeEndpoint[], dtos: TreeDto[] = []): TreeController =>
-  ({ id: name, saved_name: '', name, path: '', dtos, endpoints, draft: false, errors: [] })
+const controller = (name: string, endpoints: TreeEndpoint[]): TreeController =>
+  ({ id: name, saved_name: '', name, path: '', endpoints, draft: false, errors: [] })
 
 const table = (name: string, attributes: TreeAttribute[] = []): TreeEntity =>
   ({ id: name, saved_name: '', name, attributes, m2m: false, link_columns: [], link_tables: [], relations: [], draft: false, errors: [] })
@@ -39,9 +39,12 @@ const attr = (name: string, extra: Partial<TreeAttribute> = {}): TreeAttribute =
   draft: false, type: 'int', length: 0, unique: false, link: false, pk_row: false, errors: [], ...extra,
 })
 
-const field = (name: string): TreeField => ({ id: name, saved_name: '', name, type: 'string', array: false, optional: false, source: '', draft: false, errors: [] })
+const field = (name: string): TreeField => ({ id: name, saved_name: '', name, type: 'string', array: false, optional: false, header: '', draft: false, errors: [],
+  from_path: false, from_header: false, from_body: false, from_query: false, dto_id: null })
 
 const dto = (name: string, fields: TreeField[] = []): TreeDto => ({ id: name, saved_name: '', name, fields, draft: false, errors: [] })
+
+const dtoFile = (name: string, dtos: TreeDto[] = []): TreeDtoFile => ({ id: name, saved_name: '', name, dtos, draft: false, errors: [] })
 
 const empty: TreeService = { ...svc, entities: [], controllers: [] }
 
@@ -74,24 +77,32 @@ describe('removeDialog', () => {
     expect(dlg.requireName).toBeNull()
   })
 
-  it('endpoint и таблица: свой заголовок, без ввода имени', () => {
+  it('endpoint и таблица: свой заголовок, без ввода имени; endpoint без состава', () => {
     expect(removeDialog(nodeOf('endpoint')).title).toContain('Delete endpoint')
+    expect(removeDialog(nodeOf('endpoint')).text).toBe('The endpoint will be deleted.')
     expect(removeDialog(nodeOf('entity')).title).toContain('Delete table')
     expect(removeDialog(nodeOf('entity')).requireName).toBeNull()
   })
 
-  it('колонка, поле и тип DTO: заголовок с именем (FAQ 7)', () => {
+  it('файл: заголовок с именем, состав — его Dto', () => {
+    const withDto = { ...svc, requests: [dtoFile('user_profile', [dto('UserCreate')])] }
+    const node = nodeIn(withDto, 'dtoFile')
+    expect(removeDialog(node).title).toBe('Delete file "user_profile"?')
+    expect(removeDialog(node).parts).toEqual([{ kind: 'dto', names: ['UserCreate'] }])
+  })
+
+  it('колонка, поле и Dto: заголовок с именем (FAQ 7)', () => {
     expect(columnRemoveDialog(attr('title')).title).toBe('Delete column "title"?')
     expect(fieldRemoveDialog(field('query')).title).toBe('Delete field "query"?')
-    expect(dtoRemoveDialog(dto('tag', [field('a'), field('b')]))).toMatchObject({ title: 'Delete dto type "tag"?', requireName: null })
+    expect(dtoRemoveDialog(dto('tag', [field('a'), field('b')]))).toMatchObject({ title: 'Delete Dto "tag"?', requireName: null })
     expect(columnRemoveDialog(attr('title')).text).toBe('The column will be deleted.')
     expect(fieldRemoveDialog(field('query')).text).toBe('The field will be deleted.')
   })
 
-  it('тип DTO: состав — поля, без полей — фраза только о самом типе', () => {
+  it('Dto: состав — поля, без полей — фраза только о самом Dto', () => {
     expect(dtoRemoveDialog(dto('tag', [field('a'), field('b')])).text).toBe('This will also delete:')
     expect(dtoRemoveDialog(dto('tag', [field('a'), field('b')])).parts).toEqual([{ kind: 'field', names: ['a', 'b'] }])
-    expect(dtoRemoveDialog(dto('tag')).text).toBe('The dto type will be deleted.')
+    expect(dtoRemoveDialog(dto('tag')).text).toBe('The Dto will be deleted.')
     expect(dtoRemoveDialog(dto('tag')).parts).toEqual([])
   })
 })
@@ -99,10 +110,10 @@ describe('removeDialog', () => {
 describe('имя стёрто или изменено в черновике — в окне имя на диске', () => {
   const erased = { name: '', saved_name: 'old' }
 
-  it('колонка, поле и тип DTO', () => {
+  it('колонка, поле и Dto', () => {
     expect(columnRemoveDialog(attr('', { saved_name: 'title' })).title).toBe('Delete column "title"?')
     expect(fieldRemoveDialog({ ...field(''), saved_name: 'query' }).title).toBe('Delete field "query"?')
-    expect(dtoRemoveDialog({ ...dto(''), ...erased }).title).toBe('Delete dto type "old"?')
+    expect(dtoRemoveDialog({ ...dto(''), ...erased }).title).toBe('Delete Dto "old"?')
   })
 
   it('таблица, контроллер, endpoint и состав удаляемого', () => {
@@ -124,11 +135,13 @@ describe('имя стёрто или изменено в черновике — 
 })
 
 describe('removedParts: состав удаляемого по узлу', () => {
-  it('сервис: контроллеры, endpoint и таблицы по видам (FAQ 12)', () => {
+  it('сервис: контроллеры, endpoint, таблицы и файлы Request и Response (FAQ 12)', () => {
     const big: TreeService = {
       ...svc,
       controllers: [controller('item', [endpoint('list'), endpoint('get')]), controller('tag', [endpoint('a'), endpoint('b'), endpoint('c')])],
       entities: [table('user'), table('post'), table('tag')],
+      requests: [dtoFile('a', [dto('A1')])],
+      responses: [dtoFile('b'), dtoFile('c')],
     }
     const dlg = removeDialog(nodeIn(big, 'service'))
     expect(dlg.text).toBe('This will also delete:')
@@ -136,6 +149,7 @@ describe('removedParts: состав удаляемого по узлу', () => 
       ['controller', 2],
       ['endpoint', 5],
       ['entity', 3],
+      ['file', 3],
     ])
   })
 
@@ -145,14 +159,9 @@ describe('removedParts: состав удаляемого по узлу', () => 
     expect(removeDialog(node).text).toBe('The service will be deleted.')
   })
 
-  it('контроллер: endpoint и DTO', () => {
-    const node = nodeIn({ ...svc, controllers: [controller('item', [endpoint('list')], [dto('tag')])] }, 'controller')
-    expect(removeDialog(node).parts).toEqual([{ kind: 'endpoint', names: ['list'] }, { kind: 'dto', names: ['tag'] }])
-  })
-
-  it('endpoint: поля запроса и ответа', () => {
-    const node = nodeIn({ ...svc, controllers: [controller('item', [endpoint('list', [field('q')], [field('a'), field('b')])])] }, 'endpoint')
-    expect(removeDialog(node).parts).toEqual([{ kind: 'field', names: ['q', 'a', 'b'] }])
+  it('контроллер: только endpoint, Dto к нему не относятся', () => {
+    const node = nodeIn({ ...svc, controllers: [controller('item', [endpoint('list')])] }, 'controller')
+    expect(removeDialog(node).parts).toEqual([{ kind: 'endpoint', names: ['list'] }])
   })
 
   it('таблица: ни фразы, ни состава — только заголовок', () => {

@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/vologzhan/maker-gui/backend/models"
-	"github.com/vologzhan/maker-gui/backend/util/sql"
+	"github.com/vologzhan/maker-gui/models"
+	"github.com/vologzhan/maker-gui/util/sql"
 )
 
 // migration — текущая (незафиксированная) миграция сервиса (FAQ 14, 17–19):
@@ -18,7 +18,7 @@ type migration struct {
 }
 
 // Migration — текущая миграция сервиса; nil — её нет.
-func (r *Repository) Migration(serviceId uuid.UUID) *models.Migration {
+func (r *Repositories) Migration(serviceId uuid.UUID) *models.Migration {
 	if m, ok := r.migrations[serviceId]; ok {
 		return m.file
 	}
@@ -29,7 +29,7 @@ func (r *Repository) Migration(serviceId uuid.UUID) *models.Migration {
 // MigrateUp применяет миграции сервиса (`make migrate-up`) при запущенном docker: не был
 // запущен — поднимается на время миграции и останавливается после. При успехе текущая миграция
 // забывается — зафиксирована (FAQ 23, 27). При ошибке миграция остаётся.
-func (r *Repository) MigrateUp(ctx context.Context, s *models.Service) error {
+func (r *Repositories) MigrateUp(ctx context.Context, s *models.Service) error {
 	if err := models.WithCompose(ctx, s.Dir(), func() error { return s.MigrateUp(ctx) }); err != nil {
 		return err
 	}
@@ -44,18 +44,18 @@ func (r *Repository) MigrateUp(ctx context.Context, s *models.Service) error {
 // Пустая разница удаляет файлы миграции (FAQ 18). Изменения пишутся одним Flush.
 // После правки FK-колонки сервиса следуют за своими целями (FAQ 6), связи bun в моделях
 // выводятся заново с сохранением ручных имён (FAQ 31, 39).
-func (r *Repository) ChangeTables(s *models.Service, edit func() error) error {
+func (r *Repositories) ChangeTables(s *models.Service, edit func() error) error {
 	return r.changeTables(s, edit, nil)
 }
 
 // ChangeTablesNames — ChangeTables; rename меняет ручные имена связей, снятые до правки, перед
 // синхронизацией файлов.
-func (r *Repository) ChangeTablesNames(s *models.Service, edit func() error, rename func(models.RelationNames) error) error {
+func (r *Repositories) ChangeTablesNames(s *models.Service, edit func() error, rename func(models.RelationNames) error) error {
 	return r.changeTables(s, edit, rename)
 }
 
 // changeTables — правка таблиц; rename (если задан) меняет ручные имена связей до синхронизации файлов.
-func (r *Repository) changeTables(s *models.Service, edit func() error, rename func(models.RelationNames) error) error {
+func (r *Repositories) changeTables(s *models.Service, edit func() error, rename func(models.RelationNames) error) error {
 	before, err := s.FkTargets()
 	if err != nil {
 		return err
@@ -112,7 +112,7 @@ func (r *Repository) changeTables(s *models.Service, edit func() error, rename f
 
 // currentMigration — текущая миграция сервиса или новая: снимок схемы и имя
 // по времени первой правки.
-func (r *Repository) currentMigration(s *models.Service) (*migration, error) {
+func (r *Repositories) currentMigration(s *models.Service) (*migration, error) {
 	if m, ok := r.migrations[s.Id()]; ok {
 		return m, nil
 	}

@@ -1,33 +1,20 @@
-import type { Time, Uuid } from '../types'
+import type * as types from '../types'
+import type * as response from '.'
 
 export type DtoCreate = {
-  errors: DtoFieldError[]
+  errors: response.FieldError[]
 }
 
 export type DtoUpdate = {
-  errors: DtoFieldError[]
+  errors: response.FieldError[]
+  linked: response.LinkList | null
 }
 
 export type DtoDelete = {
-  linked: DtoLinked | null
+  linked: response.LinkList | null
 }
 
-export type DtoFieldError = {
+export type DtoName = {
   name: string
-  message: string
 }
 
-export type DtoLinked = {
-  version: string
-  links: DtoLink[]
-}
-
-export type DtoLink = {
-  id: Uuid
-  text: string
-  draft: boolean
-  kind: string
-  actions: string[]
-  default: string
-  causes: Uuid[]
-}

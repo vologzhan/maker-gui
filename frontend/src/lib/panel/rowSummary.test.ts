@@ -15,12 +15,12 @@ const table = (id: string, attributes: TreeAttribute[], over: Partial<TreeEntity
   id, name: id, saved_name: '', attributes, m2m: false, link_columns: [], link_tables: [], relations: [], draft: false, errors: [], ...over,
 })
 const ctl: TreeController = {
-  id: 'item', name: 'item', saved_name: '', path: '/api/item', dtos: [], draft: false, errors: [],
-  endpoints: [{ id: 'list', saved_name: '', name: 'list', method: 'get', path: '', full_path: '', draft: false, errors: [], request: [], response: [] }],
+  id: 'item', name: 'item', saved_name: '', path: '/api/item', draft: false, errors: [],
+  endpoints: [{ id: 'list', saved_name: '', name: 'list', method: 'get', path: '', full_path: '', draft: false, errors: [], request_id: null, response_id: null }],
 }
 
 function nodes(entities: TreeEntity[]): TreeNode[] {
-  const svc: TreeService = { id: 'shop', name: 'shop', saved_name: '', template: 'go', has_entities: true, has_controllers: true, has_fields: false,
+  const svc: TreeService = { id: 'shop', name: 'shop', saved_name: '', template: 'go', has_entities: true, has_api: true, requests: [], responses: [],
     fixed: false, entities, controllers: [ctl], migration: null, has_migrations: false, has_docker: false, draft: false, errors: [] }
   return flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] }))
 }

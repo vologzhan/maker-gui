@@ -123,7 +123,7 @@ async function prepareSources(/** @type {string} */ src) {
     await cp(join(PROJECTS, name), join(src, name), { recursive: true, filter, verbatimSymlinks: true })
   }
   const self = join(src, 'maker-gui')
-  for (const part of ['backend', 'frontend/src/api', 'go.mod', 'go.sum']) {
+  for (const part of ['backend', 'frontend/src/api']) {
     await cp(join(REPO, part), join(self, part), { recursive: true, filter })
   }
 }
@@ -183,24 +183,47 @@ async function seedService(api, name, template) {
   await api('POST', '/api/service', { id: sid, name, template })
 
   const cid = id()
-  await api('POST', `/api/controller/service/${sid}`, { id: cid, name: 'product' })
-  await api('PUT', `/api/controller/${cid}`, { name: 'product', path: '/api/product' })
+  await api('POST', `/api/controller/service/${sid}`, { id: cid, name: 'product', path: '', draft: false })
+  await api('PUT', `/api/controller/${cid}`, { id: cid, name: 'product', path: '/api/product', version: '', choices: [] })
 
-  const did = id()
-  await api('POST', `/api/dto/controller/${cid}`, { id: did, name: 'tag' })
-  await api('POST', `/api/field/parent/${did}`, { id: id(), part: 'dto', name: 'label', type: 'string' })
-  await api('POST', `/api/field/parent/${did}`, { id: id(), part: 'dto', name: 'weight', type: 'float', optional: true })
+  const dtoFileOf = async (/** @type {'requests' | 'responses'} */ key, /** @type {string} */ section) => {
+    const tree = await api('GET', '/api/tree')
+    const found = tree.services.find((/** @type {any} */ s) => s.id === sid)[key].find((/** @type {any} */ f) => f.name === 'product')
+    if (found) return found.id
+    const fid = id()
+    await api('POST', `/api/dto-file/service/${sid}`, { id: fid, section, name: 'product', draft: false })
+    return fid
+  }
+  const reqFile = await dtoFileOf('requests', 'request')
+  const resFile = await dtoFileOf('responses', 'response')
+
+  const field = (/** @type {string} */ parent, /** @type {object} */ f) =>
+    api('POST', `/api/field/dto/${parent}`, {
+      id: id(), name: '', type: 'string', array: false, optional: false, header: '', draft: false,
+      from_path: false, from_header: false, from_body: false, from_query: false, ...f,
+    })
+
+  const tagId = id()
+  await api('POST', `/api/dto/file/${resFile}`, { id: tagId, name: 'tag', draft: false })
+  await field(tagId, { name: 'label' })
+  await field(tagId, { name: 'weight', type: 'float', optional: true })
+
+  const resultId = id()
+  await api('POST', `/api/dto/file/${resFile}`, { id: resultId, name: 'search_result', draft: false })
+  await field(resultId, { name: 'items', type: 'object', array: true, dto_id: tagId })
+  await field(resultId, { name: 'total', type: 'int' })
+  await field(resultId, { name: 'created_at', type: 'datetime', optional: true })
+
+  const queryId = id()
+  await api('POST', `/api/dto/file/${reqFile}`, { id: queryId, name: 'search_query', draft: false })
+  await field(queryId, { name: 'query', from_body: true })
+  await field(queryId, { name: 'limit', type: 'int', optional: true, from_query: true })
+  await field(queryId, { name: 'user_id', from_header: true })
 
   const eid = id()
-  await api('POST', `/api/endpoint/controller/${cid}`, { id: eid, name: 'search', method: 'POST', path: '/search' })
-  await api('POST', `/api/endpoint/controller/${cid}`, { id: id(), name: 'archive', method: 'GET', path: '' })
-  const field = (/** @type {object} */ f) => api('POST', `/api/field/parent/${eid}`, { id: id(), ...f })
-  await field({ part: 'request', name: 'query', type: 'string', source: 'body' })
-  await field({ part: 'request', name: 'limit', type: 'int', optional: true, source: 'query' })
-  await field({ part: 'request', name: 'tags', type: 'tag', array: true, source: 'body' })
-  await field({ part: 'response', name: 'items', type: 'tag', array: true })
-  await field({ part: 'response', name: 'total', type: 'int' })
-  await field({ part: 'response', name: 'created_at', type: 'datetime', optional: true })
+  await api('POST', `/api/endpoint/controller/${cid}`, { id: eid, name: 'search', method: 'POST', path: '/search', draft: false })
+  await api('PUT', `/api/endpoint/${eid}`, { id: eid, name: 'search', method: 'POST', path: '/search', request_id: queryId, response_id: resultId, version: '', choices: [] })
+  await api('POST', `/api/endpoint/controller/${cid}`, { id: id(), name: 'archive', method: 'GET', path: '', draft: false })
 
   const tid = id()
   await api('POST', `/api/entity/service/${sid}`, { id: tid, name: 'product' })
@@ -243,9 +266,10 @@ function expandedOnly(/** @type {any} */ s) {
   const expanded = {}
   const add = (/** @type {string[]} */ path) => (expanded[JSON.stringify(path)] = true)
   add([s.name])
-  add([s.name, 'controllers'])
+  add([s.name, 'api'])
+  add([s.name, 'api', 'controllers'])
   add([s.name, 'entities'])
-  for (const c of s.controllers ?? []) add([s.name, 'controllers', c.name])
+  for (const c of s.controllers ?? []) add([s.name, 'api', 'controllers', c.name])
   return expanded
 }
 
@@ -329,7 +353,7 @@ async function shoot(page, base, out, svc, self, /** @type {Set<string> | null} 
   await page.getByRole('textbox', { name: 'Name' }).first().waitFor()
   await shot('00b-home-draft-row')
 
-  const ctl = [svc, 'controllers', 'product']
+  const ctl = [svc, 'api', 'controllers', 'product']
   await open(page, base, [svc])
   await shot('01-page-service')
   await hover(page.locator('.list-row').first(), '01b-hover-row-section')
@@ -362,7 +386,7 @@ async function shoot(page, base, out, svc, self, /** @type {Set<string> | null} 
   await shot('08-menu-entity')
   await page.keyboard.press('Escape')
 
-  await open(page, base, [svc, 'controllers'])
+  await open(page, base, [svc, 'api', 'controllers'])
   await shot('09a-page-controllers-collapsed')
   await expandRows()
   await shot('09-page-controllers')
@@ -403,12 +427,11 @@ async function shoot(page, base, out, svc, self, /** @type {Set<string> | null} 
   await epDlg.locator('input').nth(0).fill('list')
   await shot('10d-dialog-endpoint')
   await epDlg.getByRole('button', { name: 'Cancel' }).click()
-  await hover(page.locator('.dto .head').getByRole('button', { name: 'Delete dto type' }).first(), '10b-hover-remove-dto')
-  await page.locator('.dto .head').getByRole('button', { name: 'Delete dto type' }).first().click()
-  await page.getByRole('dialog').waitFor()
-  await shot('10f-dialog-delete-dto')
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
   await hover(page.locator('.page-header').getByRole('button', { name: 'Delete controller' }), '10c-hover-remove-page')
+  await page.locator('.page-header').getByRole('button', { name: 'Delete controller' }).click()
+  await page.getByRole('dialog').first().waitFor()
+  await shot('10f-dialog-remove-controller')
+  await page.getByRole('dialog').first().getByRole('button', { name: 'Cancel' }).click()
   await open(page, base, [...ctl, 'search'])
   await shot('11-page-endpoint')
   const epName = page.getByRole('textbox', { name: 'Name' }).first()
@@ -418,7 +441,6 @@ async function shoot(page, base, out, svc, self, /** @type {Set<string> | null} 
   await shot('11e-page-endpoint-path-follows')
   await epName.fill('search')
   await epName.blur()
-  await hover(page.locator('tr').nth(2).getByRole('button', { name: 'Delete field' }), '11b-hover-remove-field')
   await open(page, base, [...ctl, 'archive'])
   await shot('11c-page-endpoint-empty-path')
   const pathInput = page.locator('.suffix input[type="text"]')
@@ -428,6 +450,14 @@ async function shoot(page, base, out, svc, self, /** @type {Set<string> | null} 
   await shot('11d-page-endpoint-bad-path')
   await pathInput.fill('')
   await pathInput.blur()
+  await open(page, base, [svc, 'api'])
+  await shot('16a-page-api')
+  await open(page, base, [svc, 'api', 'requests'])
+  await shot('16b-page-request')
+  await open(page, base, [svc, 'api', 'requests', 'product'])
+  await shot('16c-page-file')
+  await open(page, base, [svc, 'api', 'requests', 'product', 'search_query'])
+  await shot('16d-page-dto')
   await open(page, base, [svc, 'entities'])
   await shot('12a-page-entities-collapsed')
   await expandRows()

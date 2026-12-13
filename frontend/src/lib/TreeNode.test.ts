@@ -6,8 +6,8 @@ import { icons } from './icons'
 
 function controllerNode(): TreeNode {
   const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go',
-    has_entities: false, has_controllers: true, has_fields: false, fixed: false,
-    entities: [], controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [] }] }
+    has_entities: false, has_api: true, requests: [], responses: [], fixed: false,
+    entities: [], controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', endpoints: [] }] }
   const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controller')
   if (!node) throw new Error('нет контроллера')
   return node
@@ -40,7 +40,7 @@ describe('TreeNode: строка меню (FAQ 3)', () => {
 describe('TreeNode: метка связки (FAQ 28)', () => {
   function entityRow(m2m: boolean) {
     const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go',
-      has_entities: true, has_controllers: false, has_fields: false, fixed: false, controllers: [],
+      has_entities: true, has_api: false, requests: [], responses: [], fixed: false, controllers: [],
       entities: [{ draft: false, errors: [], id: 'pt', saved_name: '', name: 'post_tag', attributes: [], m2m, link_columns: [], link_tables: [], relations: [] }] }
     const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'entity')
     if (!node) throw new Error('нет таблицы')
@@ -59,10 +59,11 @@ describe('TreeNode: метка связки (FAQ 28)', () => {
 describe('TreeNode: значок по типу узла', () => {
   function rowOf(kind: TreeNode['kind']): string {
     const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go',
-      has_entities: true, has_controllers: true, has_fields: false, fixed: false,
+      has_entities: true, has_api: true, responses: [], fixed: false,
       entities: [{ draft: false, errors: [], id: 'e', saved_name: '', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
-      controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [
-        { id: 'ep', saved_name: '', name: 'get', method: 'GET', path: '/x', full_path: '/api/item/x', draft: false, errors: [], request: [], response: [] },
+      requests: [{ draft: false, errors: [], id: 'rf', saved_name: '', name: 'user', dtos: [{ draft: false, errors: [], id: 'rd', saved_name: '', name: 'UserCreate', fields: [] }] }],
+      controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', endpoints: [
+        { id: 'ep', saved_name: '', name: 'get', method: 'GET', path: '/x', full_path: '/api/item/x', draft: false, errors: [], request_id: null, response_id: null },
       ] }] }
     const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === kind)
     if (!node) throw new Error(`нет узла ${kind}`)
@@ -74,9 +75,11 @@ describe('TreeNode: значок по типу узла', () => {
     for (const kind of ['services', 'service', 'controllers', 'entities', 'controller'] as const) expect(iconPath(rowOf(kind))).toBe(icons.folder.d)
   })
 
-  it('«C» у endpoint, «T» у таблицы', () => {
+  it('«C» у endpoint, «T» у таблицы, «F» у файла, «D» у Dto', () => {
     expect(iconPath(rowOf('endpoint'))).toBe(icons.letterC.d)
     expect(iconPath(rowOf('entity'))).toBe(icons.letterT.d)
+    expect(iconPath(rowOf('dtoFile'))).toBe(icons.letterF.d)
+    expect(iconPath(rowOf('dto'))).toBe(icons.letterD.d)
   })
 })
 

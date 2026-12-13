@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/vologzhan/maker-gui/backend/models"
+	"github.com/vologzhan/maker-gui/models"
 )
 
 func entityNodeId(t *testing.T, tree *Tree, name string) uuid.UUID {
@@ -76,29 +76,4 @@ func serviceIdOf(t *testing.T, tree *Tree) uuid.UUID {
 	t.Helper()
 	require.Len(t, tree.Services, 1)
 	return tree.Services[0].Id
-}
-
-func TestDeleteDraftWithDescendants(t *testing.T) {
-	_, rep, svc, ctl := makerShop(t)
-	ctlDraft := uuid.New()
-	rep.controllerDrafts.save(ctlDraft, svc.Id(), models.ControllerValues{Name: "order"})
-	epId := uuid.New()
-	rep.endpointDrafts.save(epId, ctlDraft, models.EndpointValues{Name: "get"})
-	fieldId := uuid.New()
-	rep.fieldDrafts.save(fieldId, epId, models.FieldValues{Part: models.PartRequest, Name: "id"})
-	otherEp := uuid.New()
-	rep.endpointDrafts.save(otherEp, ctl.Id(), models.EndpointValues{Name: "list"})
-
-	assert.True(t, rep.DeleteDraft(ctlDraft))
-	assert.Nil(t, rep.ControllerDraft(ctlDraft))
-	assert.Nil(t, rep.EndpointDraft(epId))
-	assert.Nil(t, rep.FieldDraft(fieldId))
-	assert.NotNil(t, rep.EndpointDraft(otherEp), "чужие черновики остаются")
-	assert.False(t, rep.DeleteDraft(ctlDraft))
-
-	underWritten := uuid.New()
-	rep.fieldDrafts.save(underWritten, otherEp, models.FieldValues{Part: models.PartRequest, Name: "q"})
-	rep.DeleteDraft(ctl.Id())
-	assert.Nil(t, rep.EndpointDraft(otherEp), "черновики детей записанного узла удаляются вместе с ним")
-	assert.Nil(t, rep.FieldDraft(underWritten))
 }

@@ -42,6 +42,7 @@
     warning={a.warning}
     requireName={a.requireName}
     links={a.links}
+    notes={a.notes}
     choices={a.choices}
     onchoices={setLinkChoices}
     confirmLabel={a.confirmLabel}

@@ -6,7 +6,7 @@
   import LabeledField from './LabeledField.svelte'
   import TextInput from './TextInput.svelte'
   import { TEXT } from '../dictionary'
-  import { shownRows, type Choices } from '../linkedRows'
+  import { relevantNotes, shownRows, type Choices, type NoteView } from '../linkedRows'
 
   let {
     title,
@@ -15,6 +15,7 @@
     warning = '',
     requireName = null,
     links = [],
+    notes = [],
     choices = {},
     onchoices,
     confirmLabel,
@@ -31,6 +32,7 @@
     warning?: string
     requireName?: string | null
     links?: LinkView[]
+    notes?: NoteView[]
     choices?: Choices
     onchoices: (next: Choices) => void
     confirmLabel: string
@@ -44,6 +46,9 @@
 
   let typed = $state('')
   const shown = $derived(shownRows(links, choices))
+  const relevant = $derived(relevantNotes(notes, links, choices))
+  const emptied = $derived(relevant.filter((n) => n.group === 'emptied'))
+  const manual = $derived(relevant.filter((n) => n.group === 'manual'))
   const ready = $derived(!locked && (requireName === null || typed === requireName))
   const wide = $derived(shown.length > 0)
 
@@ -57,11 +62,23 @@
 
 {#snippet content()}
   <RemovedSummary phrase={text} {parts} />
-  {#if warning}
+  {#if warning || relevant.length > 0}
     <div class="warnings">
-      {#each warning.split('\n') as line (line)}
+      {#each warning.split('\n').filter((line) => line !== '') as line (line)}
         <Message text={line} warning />
       {/each}
+      {#if emptied.length > 0}
+        <p class="head">{TEXT.emptiedNotes}</p>
+        {#each emptied as note (note.key)}
+          <Message text={note.text} warning />
+        {/each}
+      {/if}
+      {#if manual.length > 0}
+        <p class="head">{TEXT.manualNotes}</p>
+        {#each manual as note (note.key)}
+          <Message text={note.text} warning />
+        {/each}
+      {/if}
     </div>
   {/if}
   <ChoiceList {links} {choices} onchange={onchoices} />
@@ -75,6 +92,10 @@
 <Modal {title} {ready} {wide} {busy} {error} {confirmLabel} {confirmVariant} {start} {onconfirm} {oncancel} children={content} />
 
 <style>
+  .head {
+    font-weight: 600;
+    margin: 0.5rem 0 0.25rem;
+  }
   .warnings {
     display: flex;
     flex-direction: column;

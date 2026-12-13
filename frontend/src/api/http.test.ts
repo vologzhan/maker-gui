@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { call, HttpError } from './http'
+import { call, HttpError, type Sources } from './http'
 
 function mockFetch(status = 200, body: unknown = {}) {
   const fn = vi.fn(async (_url: string, _init?: RequestInit) => {
-    const text = body === undefined ? '' : JSON.stringify(body)
-    return new Response(text, {
+    return new Response(status === 204 ? null : JSON.stringify(body), {
       status,
       headers: { 'Content-Type': 'application/json' },
     })
@@ -23,24 +22,73 @@ afterEach(() => {
 })
 
 describe('call', () => {
-  it('Put подставляет :id из поля и шлёт остальные поля телом', async () => {
+  it('каждое поле попадает ровно в один источник', async () => {
     const fetch = mockFetch()
+    type Req = { id: string; trace: string; page: number; name: string; note: string }
+    const sources: Sources<Req> = { id: 'path', trace: 'header:X-Trace', page: 'query', name: 'body', note: 'none' }
 
-    await call('Put', '/api/x/:id', { id: 'abc', name: 'new' })
+    await call('Put', '/api/x/:id', { id: 'a b', trace: 't1', page: 2, name: 'new', note: 'n' }, sources)
 
-    expect(firstCall(fetch)[0]).toBe('/api/x/abc')
-    expect(firstCall(fetch)[1].method).toBe('PUT')
-    expect(JSON.parse(String(firstCall(fetch)[1].body))).toEqual({ name: 'new' })
+    const [url, init] = firstCall(fetch)
+    expect(url).toBe('/api/x/a%20b?page=2')
+    expect(init.method).toBe('PUT')
+    expect(Object.fromEntries(new Headers(init.headers))).toEqual({ 'content-type': 'application/json', 'x-trace': 't1' })
+    expect(JSON.parse(String(init.body))).toEqual({ name: 'new' })
   })
 
-  it('GET кладёт поля в query, а не в тело', async () => {
+  it('GET: query с повтором ключа и JSON, пустые поля не отправляются, тела нет', async () => {
     const fetch = mockFetch()
 
-    await call('Get', '/api/tree', { service: 'a b', deep: true })
+    await call(
+      'Get',
+      '/api/tree',
+      { service: 'a b', ids: [1, 2], filter: { a: 1 }, tags: [{ b: 2 }], skip: null, off: undefined, head: null, opt: undefined },
+      { service: 'query', ids: 'query', filter: 'query', tags: 'query', skip: 'query', off: 'query', head: 'header:X', opt: 'body' },
+    )
 
-    expect(firstCall(fetch)[0]).toBe('/api/tree?service=a+b&deep=true')
-    expect(firstCall(fetch)[1].method).toBe('GET')
+    const [url, init] = firstCall(fetch)
+    expect([...new URL(url, 'http://x').searchParams]).toEqual([
+      ['service', 'a b'],
+      ['ids', '1'],
+      ['ids', '2'],
+      ['filter', '{"a":1}'],
+      ['tags', '{"b":2}'],
+    ])
+    expect(init.method).toBe('GET')
+    expect(init.body).toBeUndefined()
+    expect([...new Headers(init.headers)]).toEqual([])
+  })
+
+  it('GET с заполненным полем body — ошибка с именем поля, запроса нет', async () => {
+    const fetch = mockFetch()
+
+    await expect(call('Get', '/api/tree', { deep: false }, { deep: 'body' })).rejects.toThrow(/deep.*GET/)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('null в body отправляется', async () => {
+    const fetch = mockFetch()
+
+    await call('Post', '/api/x', { title: null }, { title: 'body' })
+
+    expect(JSON.parse(String(firstCall(fetch)[1].body))).toEqual({ title: null })
+  })
+
+  it('без аргументов нет ни тела, ни query; 204 — undefined', async () => {
+    const fetch = mockFetch(204)
+
+    expect(await call<void>('Post', '/api/service/reload')).toBeUndefined()
+
+    expect(firstCall(fetch)[0]).toBe('/api/service/reload')
     expect(firstCall(fetch)[1].body).toBeUndefined()
+  })
+
+  it('незаполненный параметр пути — ошибка с именем поля', async () => {
+    const fetch = mockFetch()
+
+    await expect(call('Get', '/api/x/:id', { id: null }, { id: 'path' })).rejects.toThrow('no field id for /api/x/:id')
+    await expect(call('Get', '/api/x/:id', { id: '1' }, { id: 'query' })).rejects.toThrow(/id/)
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('возвращает распарсенный JSON ответа', async () => {

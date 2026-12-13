@@ -1,32 +1,72 @@
-import type { Time, Uuid } from '../types'
+import type { Sources } from '../http'
+import type * as types from '../types'
+import type * as request from '.'
 
 export type FieldCreate = {
-  parent_id: Uuid
-  id: Uuid
-  part: string
+  parent_id: types.Uuid
+  id: types.Uuid
+  dto_id?: types.Uuid
   name: string
   type: string
   array: boolean
   optional: boolean
-  source: string
+  header: string
   draft: boolean
+  from_path: boolean
+  from_header: boolean
+  from_body: boolean
+  from_query: boolean
+}
+
+export const FieldCreate: Sources<FieldCreate> = {
+  parent_id: 'path',
+  id: 'body',
+  dto_id: 'body',
+  name: 'body',
+  type: 'body',
+  array: 'body',
+  optional: 'body',
+  header: 'body',
+  draft: 'body',
+  from_path: 'body',
+  from_header: 'body',
+  from_body: 'body',
+  from_query: 'body',
 }
 
 export type FieldUpdate = {
-  id: Uuid
+  id: types.Uuid
   name: string
   type: string
   array: boolean
   optional: boolean
-  source: string
+  header: string
+  from_path: boolean
+  from_header: boolean
+  from_body: boolean
+  from_query: boolean
+  dto_id?: types.Uuid
+}
+
+export const FieldUpdate: Sources<FieldUpdate> = {
+  id: 'path',
+  name: 'body',
+  type: 'body',
+  array: 'body',
+  optional: 'body',
+  header: 'body',
+  from_path: 'body',
+  from_header: 'body',
+  from_body: 'body',
+  from_query: 'body',
+  dto_id: 'body',
 }
 
 export type FieldDelete = {
-  id: Uuid
+  id: types.Uuid
 }
 
-export type FieldFieldError = {
-  name: string
-  message: string
+export const FieldDelete: Sources<FieldDelete> = {
+  id: 'path',
 }
 

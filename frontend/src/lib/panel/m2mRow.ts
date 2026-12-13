@@ -79,8 +79,8 @@ function selectGroups(entity: TreeEntity, tables: string[], value: LinkPick | nu
   const columns = fks.filter((a) => a.id !== columnOf(entity, other)?.id)
   const names = value !== null && 'table' in value && !tables.includes(value.table) ? [...tables, value.table] : tables
   return [
-    { label: TEXT.linkColumns, options: columns.map((a) => ({ value: pickValue({ column: a.id }), label: savedName(a) })) },
-    { label: TEXT.linkTables, options: names.map((table) => ({ value: pickValue({ table }), label: table })) },
+    { key: 'columns', label: TEXT.linkColumns, options: columns.map((a) => ({ value: pickValue({ column: a.id }), label: savedName(a) })) },
+    { key: 'tables', label: TEXT.linkTables, options: names.map((table) => ({ value: pickValue({ table }), label: table })) },
   ].filter((group) => group.options.length > 0)
 }
 

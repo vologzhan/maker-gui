@@ -1,22 +1,30 @@
 import { ENTITY } from './dictionary'
 import { savedName } from './savedName'
+import type { FieldError } from '../api/response'
 import type {
   TreeController,
+  TreeDto,
+  TreeDtoFile,
   TreeEndpoint,
   TreeEntity,
-  TreeFieldError,
   TreeGet,
   TreeService,
 } from '../api/response/tree'
 
+export type DtoSection = 'request' | 'response'
+
 export type NodeKind =
   | 'services'
   | 'service'
+  | 'api'
   | 'entities'
   | 'entity'
   | 'controllers'
   | 'controller'
   | 'endpoint'
+  | 'dtoSection'
+  | 'dtoFile'
+  | 'dto'
 
 export type MenuKind = 'service' | 'section' | 'item' | 'none'
 
@@ -25,6 +33,8 @@ export type NodeData =
   | TreeEntity
   | TreeController
   | TreeEndpoint
+  | TreeDtoFile
+  | TreeDto
   | null
 
 export interface TreeNode {
@@ -35,31 +45,40 @@ export interface TreeNode {
   path: string[]
   menu: MenuKind
   draft: boolean
-  errors: TreeFieldError[]
+  errors: FieldError[]
+  section: DtoSection | null
   parent: TreeNode | null
   children: TreeNode[]
   data: NodeData
 }
 
-const VIRTUAL: ReadonlySet<NodeKind> = new Set<NodeKind>(['services', 'entities', 'controllers'])
+const VIRTUAL: ReadonlySet<NodeKind> = new Set<NodeKind>(['services', 'api', 'entities', 'controllers', 'dtoSection'])
+
+const SECTION_SEGMENT: Record<DtoSection, string> = { request: 'requests', response: 'responses' }
+const DTO_SECTIONS: DtoSection[] = ['request', 'response']
 
 export function isVirtual(kind: NodeKind): boolean {
   return VIRTUAL.has(kind)
 }
 
-type Extra = { draft: boolean; errors: TreeFieldError[] }
+type Extra = { draft: boolean; errors: FieldError[]; section?: DtoSection }
 
 const NO_EXTRA: Extra = { draft: false, errors: [] }
 
-export function hasError(errors: TreeFieldError[], name: string): boolean {
+export function nodeKey(kind: NodeKind, id: string, section: DtoSection | null = null): string {
+  return kind === 'dtoSection' && section ? `${kind}:${section}:${id}` : `${kind}:${id}`
+}
+
+export function hasError(errors: FieldError[], name: string): boolean {
   return errors.some((e) => e.name === name)
 }
 
-export function errorMessage(errors: TreeFieldError[], name: string): string {
+export function errorMessage(errors: FieldError[], name: string): string {
   return errors.find((e) => e.name === name)?.message ?? ''
 }
 
-function segmentOf(kind: NodeKind, id: string, name: string, parent: TreeNode | null): string {
+function segmentOf(kind: NodeKind, id: string, name: string, parent: TreeNode | null, section: DtoSection | null): string {
+  if (kind === 'dtoSection' && section) return SECTION_SEGMENT[section]
   if (isVirtual(kind)) return kind
   const taken = parent?.children.some((c) => !isVirtual(c.kind) && c.path.at(-1) === name) ?? false
   return name === '' || taken ? id : name
@@ -74,10 +93,11 @@ function makeNode(
   data: NodeData,
   extra: Extra = NO_EXTRA,
 ): TreeNode {
-  const segment = segmentOf(kind, id, data ? savedName(data) : name, parent)
+  const section = extra.section ?? parent?.section ?? null
+  const segment = segmentOf(kind, id, data ? savedName(data) : name, parent, section)
   const path = kind === 'services' ? [] : parent ? [...parent.path, segment] : [segment]
   const node: TreeNode = {
-    key: `${kind}:${id}`,
+    key: nodeKey(kind, id, kind === 'dtoSection' ? section : null),
     kind,
     id,
     name,
@@ -85,6 +105,7 @@ function makeNode(
     menu,
     draft: extra.draft,
     errors: extra.errors,
+    section,
     parent,
     children: [],
     data,
@@ -105,14 +126,27 @@ export function buildTree(data: TreeGet): TreeNode[] {
 
 function buildService(s: TreeService, parent: TreeNode): void {
   const root = makeNode('service', s.id, s.name, parent, s.fixed ? 'none' : 'service', s, s)
-  if (s.has_controllers) {
-    const section = makeNode('controllers', s.id, ENTITY.controller.many, root, 'section', null)
-    for (const c of s.controllers) buildController(c, section)
-  }
+  if (s.has_api) buildApi(s, root)
   if (s.has_entities) {
     const section = makeNode('entities', s.id, ENTITY.entity.many, root, 'section', null)
     for (const e of s.entities) buildEntity(e, section)
   }
+}
+
+function buildApi(s: TreeService, parent: TreeNode): void {
+  const api = makeNode('api', s.id, ENTITY.api.many, parent, 'section', null)
+  const controllers = makeNode('controllers', s.id, ENTITY.controller.many, api, 'section', null)
+  for (const c of s.controllers) buildController(c, controllers)
+  for (const section of DTO_SECTIONS) {
+    const files = section === 'request' ? s.requests : s.responses
+    const node = makeNode('dtoSection', s.id, ENTITY[section].many, api, 'section', null, { ...NO_EXTRA, section })
+    for (const f of files) buildDtoFile(f, node)
+  }
+}
+
+function buildDtoFile(f: TreeDtoFile, parent: TreeNode): void {
+  const node = makeNode('dtoFile', f.id, f.name, parent, 'item', f, f)
+  for (const d of f.dtos) makeNode('dto', d.id, d.name, node, 'item', d, d)
 }
 
 function buildEntity(e: TreeEntity, parent: TreeNode): void {
@@ -121,11 +155,7 @@ function buildEntity(e: TreeEntity, parent: TreeNode): void {
 
 function buildController(c: TreeController, parent: TreeNode): void {
   const node = makeNode('controller', c.id, c.name, parent, 'item', c, c)
-  for (const ep of c.endpoints) buildEndpoint(ep, node)
-}
-
-function buildEndpoint(ep: TreeEndpoint, parent: TreeNode): void {
-  makeNode('endpoint', ep.id, ep.name, parent, 'item', ep, ep)
+  for (const ep of c.endpoints) makeNode('endpoint', ep.id, ep.name, node, 'item', ep, ep)
 }
 
 export function flatten(roots: TreeNode[]): TreeNode[] {
@@ -144,12 +174,8 @@ function recordIds(node: TreeNode): string[] {
   switch (node.kind) {
     case 'entity':
       return (node.data as TreeEntity).attributes.map((a) => a.id)
-    case 'controller':
-      return (node.data as TreeController).dtos.flatMap((d) => [d.id, ...d.fields.map((f) => f.id)])
-    case 'endpoint': {
-      const { request, response } = node.data as TreeEndpoint
-      return [...request, ...response].map((f) => f.id)
-    }
+    case 'dto':
+      return (node.data as TreeDto).fields.map((f) => f.id)
     default:
       return []
   }
@@ -157,6 +183,23 @@ function recordIds(node: TreeNode): string[] {
 
 export function hasRecord(roots: TreeNode[], id: string): boolean {
   return flatten(roots).some((n) => n.id === id || recordIds(n).includes(id))
+}
+
+function usesDto(node: TreeNode, dtoId: string): boolean {
+  if (node.kind === 'endpoint') {
+    const e = node.data as TreeEndpoint
+    return e.request_id === dtoId || e.response_id === dtoId
+  }
+  if (node.kind === 'dto') return (node.data as TreeDto).fields.some((f) => f.dto_id === dtoId)
+  return false
+}
+
+export function dtoUsages(service: TreeNode, dtoId: string): TreeNode[] {
+  return flatten(service.children).filter((n) => usesDto(n, dtoId))
+}
+
+export function usageLabel(node: TreeNode): string {
+  return node.kind === 'endpoint' && node.parent ? `${node.parent.name} / ${node.name}` : node.name
 }
 
 export function samePath(a: string[], b: string[]): boolean {
@@ -180,9 +223,10 @@ export function resolveSelection(roots: TreeNode[], prev: { key: string | null; 
 export function resolveLegacyPath(path: string[]): string[] {
   if (path[1] === 'entities') return path.length >= 4 ? path.slice(0, 3) : path
   if (path[1] !== 'controllers') return path
-  if (path.length >= 5 && path[3] === 'dtos') return path.slice(0, 3)
-  if (path.length >= 5 && (path[4] === 'request' || path[4] === 'response')) return path.slice(0, 4)
-  return path
+  let keep = path.length
+  if (path.length >= 5 && path[3] === 'dtos') keep = 3
+  else if (path.length >= 5 && (path[4] === 'request' || path[4] === 'response')) keep = 4
+  return [path[0], 'api', 'controllers', ...path.slice(2, keep)]
 }
 
 export function hashFromPath(path: string[]): string {

@@ -5,23 +5,192 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
-	"github.com/vologzhan/maker-common/strcase"
-	"github.com/vologzhan/maker-gui/backend/models"
+	"github.com/vologzhan/maker-gui/models"
 )
 
-// Endpoint, DTO-типы и поля через put/settle (FAQ 6, 7, 15): поля незаписанного endpoint или
-// DTO-типа пишутся каскадом после родителя; ссылки полей на DTO-черновик по id переводятся в имя.
+// Контроллеры, endpoint, файлы Dto, Dto и поля через put/settle (FAQ 6, 7, 15). Ссылки на Dto —
+// id, поэтому после записи Dto черновики не переписываются.
 
-func (r *Repository) isController(id uuid.UUID) bool {
+// checkApi — у сервиса id (записанного или черновика) есть раздел API; проверяется до сохранения
+// черновика (№47).
+func (r *Repositories) checkApi(serviceId uuid.UUID) error {
+	if s, ok := r.services[serviceId]; ok {
+		return s.CheckApi()
+	}
+	d := r.serviceDrafts.find(serviceId)
+	if d == nil {
+		return nil
+	}
+	root, err := r.Root(d.Values.Template)
+	if err != nil {
+		return err
+	}
+	if !root.ServiceCaps().Api {
+		return echo.NewHTTPError(http.StatusBadRequest, "template set '"+root.Name()+"' has no API section")
+	}
+
+	return nil
+}
+
+// apiReady — в сервис id можно писать контроллеры и файлы: он записан, и API на диске не пропал.
+func (r *Repositories) apiReady(serviceId uuid.UUID) bool {
+	s, ok := r.services[serviceId]
+	return ok && s.HasApi()
+}
+
+func (r *Repositories) isController(id uuid.UUID) bool {
 	_, ok := r.controllers[id]
 	return ok
 }
 
-func (r *Repository) controllerExists(id uuid.UUID) bool {
+func (r *Repositories) controllerExists(id uuid.UUID) bool {
 	return r.isController(id) || r.controllerDrafts.has(id)
 }
 
-func (r *Repository) endpointKind() draftKind[models.EndpointValues] {
+func (r *Repositories) controllerKind() draftKind[models.ControllerValues] {
+	return draftKind[models.ControllerValues]{
+		store:    &r.controllerDrafts,
+		errorsOf: r.ControllerErrors,
+		ready:    func(d *Draft[models.ControllerValues]) bool { return r.apiReady(d.ParentId) },
+		write:    r.writeController,
+		created:  r.addOwnedFiles,
+	}
+}
+
+// addOwnedFiles — черновики файлов обоих разделов, которые создаст новый контроллер id (№28).
+func (r *Repositories) addOwnedFiles(id, serviceId uuid.UUID) {
+	if r.isController(id) {
+		return
+	}
+	for _, section := range models.Sections {
+		r.fileDrafts.save(uuid.New(), serviceId, models.DtoFileValues{Section: section, Owner: id})
+	}
+}
+
+// leaveOwner готовит файлы черновика контроллера id к его удалению: пустые удаляются, файлы с Dto
+// остаются без владельца под нынешним именем.
+func (r *Repositories) leaveOwner(id uuid.UUID) {
+	for _, d := range r.ownedFiles(id) {
+		if len(r.dtoDrafts.children(d.Id)) == 0 {
+			r.fileDrafts.remove(d.Id)
+			continue
+		}
+		d.Values.Name, d.Values.Owner = r.fileDraftName(d.Values), uuid.Nil
+	}
+}
+
+func (r *Repositories) ownedFiles(controllerId uuid.UUID) []*Draft[models.DtoFileValues] {
+	var out []*Draft[models.DtoFileValues]
+	for _, d := range r.fileDrafts.items {
+		if d.Values.Owner == controllerId {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// fileDraftName — имя файла v: своё или выведенное из черновика контроллера-владельца.
+func (r *Repositories) fileDraftName(v models.DtoFileValues) string {
+	if c := r.controllerDrafts.find(v.Owner); c != nil {
+		return models.SnakeName(c.Values.Name)
+	}
+	return v.Name
+}
+
+// PutController сохраняет контроллер id; при создании родитель — сервис или черновик сервиса serviceId.
+func (r *Repositories) PutController(serviceId, id uuid.UUID, v models.ControllerValues, how Put) (models.FieldErrors, error) {
+	serviceId, err := r.controllerParent(serviceId, id, how)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.checkApi(serviceId); err != nil {
+		return nil, err
+	}
+
+	return put(r, r.controllerKind(), serviceId, id, v, how)
+}
+
+// controllerParent — сервис записанного контроллера или черновика id; при создании — serviceId.
+func (r *Repositories) controllerParent(serviceId, id uuid.UUID, how Put) (uuid.UUID, error) {
+	written := func(id uuid.UUID) (uuid.UUID, bool) {
+		c, ok := r.controllers[id]
+		if !ok {
+			return uuid.Nil, false
+		}
+		return c.Service().Id(), true
+	}
+	return nodeParent(how, id, serviceId, written, &r.controllerDrafts, r.serviceExists, "controller")
+}
+
+// writeController создаёт контроллер с id черновика вместе с его файлами или изменяет записанный.
+func (r *Repositories) writeController(d *Draft[models.ControllerValues]) error {
+	if c, ok := r.controllers[d.Id]; ok {
+		return r.writeRenamed(d.Id, c.Service(), d.Values.Name, func() error { return c.Update(d.Values.Name, d.Values.Path) })
+	}
+	s, err := r.Service(d.ParentId)
+	if err != nil {
+		return err
+	}
+	written, err := r.writeGroups(s, d)
+	if err != nil {
+		return err
+	}
+	c, err := models.NewController(s, d.Id, d.Values.Name, d.Values.Path)
+	if err != nil {
+		return err
+	}
+	r.CreateController(c)
+	if err := s.Flush(); err != nil {
+		return err
+	}
+	for _, g := range written {
+		for _, dto := range r.dtoDrafts.children(g.draft) {
+			dto.ParentId = g.file
+		}
+		r.fileDrafts.remove(g.draft)
+	}
+
+	return nil
+}
+
+// writtenGroup — черновик файла, вместо которого на диске файл file (тот же id или уже бывший файл).
+type writtenGroup struct{ draft, file uuid.UUID }
+
+// writeGroups создаёт файлы с именем нового контроллера c; существующие остаются (№38). Ответ —
+// черновики, которые этими файлами стали: файлы контроллера и ручные с тем же именем.
+func (r *Repositories) writeGroups(s *models.Service, c *Draft[models.ControllerValues]) ([]writtenGroup, error) {
+	name := models.SnakeName(c.Values.Name)
+	var out []writtenGroup
+	for _, section := range models.Sections {
+		id := uuid.New()
+		var drafts []uuid.UUID
+		for _, d := range r.fileDrafts.children(s.Id()) {
+			_, isWritten := r.files[d.Id]
+			if isWritten || d.Values.Section != section || d.Values.Owner != c.Id && d.Values.Name != name {
+				continue
+			}
+			drafts = append(drafts, d.Id)
+			id = drafts[0]
+		}
+		file, err := s.FindDtoFile(section, name)
+		if err != nil {
+			return nil, err
+		}
+		if file == nil {
+			if file, err = models.NewDtoFile(s, section, id, name); err != nil {
+				return nil, err
+			}
+		}
+		r.CreateDtoFile(file)
+		for _, draft := range drafts {
+			out = append(out, writtenGroup{draft, file.Id()})
+		}
+	}
+
+	return out, nil
+}
+
+func (r *Repositories) endpointKind() draftKind[models.EndpointValues] {
 	return draftKind[models.EndpointValues]{
 		store:    &r.endpointDrafts,
 		errorsOf: r.EndpointErrors,
@@ -32,7 +201,7 @@ func (r *Repository) endpointKind() draftKind[models.EndpointValues] {
 
 // PutEndpoint сохраняет endpoint id; при создании родитель — контроллер или черновик контроллера.
 // Путь незаписанного endpoint, выведенный из имени, следует за именем (как у записанного).
-func (r *Repository) PutEndpoint(controllerId, id uuid.UUID, v models.EndpointValues, how Put) (models.FieldErrors, error) {
+func (r *Repositories) PutEndpoint(controllerId, id uuid.UUID, v models.EndpointValues, how Put) (models.FieldErrors, error) {
 	written := func(id uuid.UUID) (uuid.UUID, bool) {
 		e, ok := r.endpoints[id]
 		if !ok {
@@ -53,187 +222,219 @@ func (r *Repository) PutEndpoint(controllerId, id uuid.UUID, v models.EndpointVa
 	return put(r, r.endpointKind(), controllerId, id, v, how)
 }
 
-// writeEndpoint создаёт endpoint с id черновика или изменяет записанный; path-поля
-// регистрируются заново.
-func (r *Repository) writeEndpoint(d *Draft[models.EndpointValues]) error {
-	v := d.Values
-	e, ok := r.endpoints[d.Id]
-	if ok {
-		if err := e.Update(v.Name, v.Method, v.Path); err != nil {
-			return err
-		}
-	} else {
-		c, err := r.Controller(d.ParentId)
-		if err != nil {
-			return err
-		}
-		if e, err = models.NewEndpoint(c, d.Id, v.Name, v.Method, v.Path); err != nil {
-			return err
-		}
-		r.CreateEndpoint(e)
-	}
-	if err := r.resyncFields(e); err != nil {
-		return err
-	}
-
-	return e.Controller().Service().Flush()
-}
-
-func (r *Repository) dtoKind() draftKind[models.DtoValues] {
-	return draftKind[models.DtoValues]{
-		store:    &r.dtoDrafts,
-		errorsOf: r.DtoErrors,
-		ready:    func(d *Draft[models.DtoValues]) bool { return r.isController(d.ParentId) },
-		write:    r.writeDto,
-	}
-}
-
-// PutDto сохраняет DTO-тип id; при создании родитель — контроллер или черновик контроллера.
-// У контроллера, в шаблоне которого нет DTO-типов, — 400 без черновика.
-func (r *Repository) PutDto(controllerId, id uuid.UUID, v models.DtoValues, how Put) (models.FieldErrors, error) {
-	written := func(id uuid.UUID) (uuid.UUID, bool) {
-		d, ok := r.dtos[id]
-		if !ok {
-			return uuid.Nil, false
-		}
-		return d.Controller().Id(), true
-	}
-	controllerId, err := nodeParent(how, id, controllerId, written, &r.dtoDrafts, r.controllerExists, "dto")
-	if err != nil {
-		return nil, err
-	}
-	if c, ok := r.controllers[controllerId]; ok && !c.HasDtos() {
-		return nil, echo.NewHTTPError(http.StatusBadRequest, "template of controller '"+c.Name()+"' has no DTO types")
-	}
-
-	return put(r, r.dtoKind(), controllerId, id, v, how)
-}
-
-// writeDto создаёт DTO-тип с id черновика или переименовывает записанный; ссылки черновиков
-// полей на новый тип по id переводятся в его имя.
-func (r *Repository) writeDto(d *Draft[models.DtoValues]) error {
-	if dto, ok := r.dtos[d.Id]; ok {
-		old := dto.Name()
-		if err := dto.Update(d.Values.Name); err != nil {
-			return err
-		}
-		r.renameDtoDrafts(dto.Controller().Id(), old, dto.Name())
-
-		return dto.Controller().Service().Flush()
+// writeEndpoint создаёт endpoint с id черновика или изменяет записанный.
+func (r *Repositories) writeEndpoint(d *Draft[models.EndpointValues]) error {
+	if e, ok := r.endpoints[d.Id]; ok {
+		return r.writeRenamed(d.Id, e.Controller().Service(), d.Values.Name, func() error { return e.Update(d.Values) })
 	}
 	c, err := r.Controller(d.ParentId)
 	if err != nil {
 		return err
 	}
-	dto, err := models.NewDto(c, d.Id, d.Values.Name)
+	e, err := models.NewEndpoint(c, d.Id, d.Values)
 	if err != nil {
 		return err
 	}
-	r.CreateDto(dto)
-	if err := c.Service().Flush(); err != nil {
+	r.CreateEndpoint(e)
+
+	return c.Service().Flush()
+}
+
+func (r *Repositories) fileKind() draftKind[models.DtoFileValues] {
+	return draftKind[models.DtoFileValues]{
+		store:    &r.fileDrafts,
+		errorsOf: r.DtoFileErrors,
+		// файл черновика контроллера пишется вместе с контроллером
+		ready: func(d *Draft[models.DtoFileValues]) bool { return d.Values.Owner == uuid.Nil && r.apiReady(d.ParentId) },
+		write: r.writeDtoFile,
+	}
+}
+
+// PutDtoFile сохраняет файл Dto id; при создании родитель — сервис или черновик сервиса serviceId,
+// раздел — v.Section, дальше он не меняется. Ручное имя файла черновика контроллера снимает владельца.
+func (r *Repositories) PutDtoFile(serviceId, id uuid.UUID, v models.DtoFileValues, how Put) (models.FieldErrors, error) {
+	written := func(id uuid.UUID) (uuid.UUID, bool) {
+		f, ok := r.files[id]
+		if !ok {
+			return uuid.Nil, false
+		}
+		return f.Service().Id(), true
+	}
+	serviceId, err := nodeParent(how, id, serviceId, written, &r.fileDrafts, r.serviceExists, "file")
+	if err != nil {
+		return nil, err
+	}
+	if err := r.checkApi(serviceId); err != nil {
+		return nil, err
+	}
+	v.Name, v.Owner = models.SnakeName(v.Name), uuid.Nil
+	if f, ok := r.files[id]; ok {
+		v.Section = f.Section()
+	} else if d := r.fileDrafts.find(id); d != nil {
+		v.Section = d.Values.Section
+		if v.Name == r.fileDraftName(d.Values) {
+			v.Name, v.Owner = d.Values.Name, d.Values.Owner
+		}
+	}
+	if v.Section != models.SectionRequest && v.Section != models.SectionResponse {
+		return nil, models.FieldErr("section", "'%s' must be request or response", v.Section)
+	}
+
+	return put(r, r.fileKind(), serviceId, id, v, how)
+}
+
+// writeDtoFile создаёт файл с id черновика или переименовывает записанный.
+func (r *Repositories) writeDtoFile(d *Draft[models.DtoFileValues]) error {
+	if f, ok := r.files[d.Id]; ok {
+		return r.writeRenamed(d.Id, f.Service(), d.Values.Name, func() error { return f.Rename(d.Values.Name) })
+	}
+	s, err := r.Service(d.ParentId)
+	if err != nil {
 		return err
 	}
-	ref := d.Id.String()
-	for _, f := range r.fieldDrafts.items {
-		if f.Values.Type.Name == ref {
-			f.Values.Type.Name = strcase.ToSnake(dto.Name())
-		}
+	f, err := models.NewDtoFile(s, d.Values.Section, d.Id, d.Values.Name)
+	if err != nil {
+		return err
 	}
+	r.CreateDtoFile(f)
 
-	return nil
+	return s.Flush()
 }
 
-// renameDtoDrafts — черновики полей контроллера controllerId с типом old получают новое имя типа
-// name (№18): окна нет, ссылка следует за именем.
-func (r *Repository) renameDtoDrafts(controllerId uuid.UUID, old, name string) {
-	for _, d := range r.fieldDrafts.items {
-		if d.Values.Type.Name == old && r.parentOf(d.ParentId) == controllerId {
-			d.Values.Type.Name = name
-		}
+func (r *Repositories) dtoKind() draftKind[models.DtoValues] {
+	return draftKind[models.DtoValues]{
+		store:    &r.dtoDrafts,
+		errorsOf: r.DtoErrors,
+		ready:    func(d *Draft[models.DtoValues]) bool { _, ok := r.files[d.ParentId]; return ok },
+		write:    r.writeDto,
 	}
 }
 
-func (r *Repository) fieldKind() draftKind[models.FieldValues] {
+// PutDto сохраняет Dto id в файле fileId, записанном или черновике. Другой файл того же раздела у
+// существующего Dto — перенос (№30); uuid.Nil — файл прежний.
+func (r *Repositories) PutDto(fileId, id uuid.UUID, v models.DtoValues, how Put) (models.FieldErrors, error) {
+	fileId, err := r.dtoTarget(fileId, id, how)
+	if err != nil {
+		return nil, err
+	}
+	v.Name = models.SnakeName(v.Name)
+
+	return put(r, r.dtoKind(), fileId, id, v, how)
+}
+
+// dtoTarget — файл, в котором Dto id должен оказаться по запросу с файлом fileId.
+func (r *Repositories) dtoTarget(fileId, id uuid.UUID, how Put) (uuid.UUID, error) {
+	written := func(id uuid.UUID) (uuid.UUID, bool) {
+		_, ok := r.dtos[id]
+		return r.dtoFile(id), ok
+	}
+	fileExists := func(id uuid.UUID) bool { _, _, ok := r.filePlace(id); return ok }
+	current, err := nodeParent(how, id, fileId, written, &r.dtoDrafts, fileExists, "dto")
+	if err != nil || fileId == uuid.Nil {
+		return current, err
+	}
+	service, section, _ := r.filePlace(current)
+	if s, sec, ok := r.filePlace(fileId); !ok || s != service || sec != section {
+		return uuid.Nil, models.FieldErr("file_id", "file is not found in %s", section)
+	}
+
+	return fileId, nil
+}
+
+// writeDto создаёт Dto с id черновика или переносит и переименовывает записанный. Перенос — первым:
+// его ошибки возвращаются до любых изменений, а имя уже проверено.
+func (r *Repositories) writeDto(d *Draft[models.DtoValues]) error {
+	file, err := r.DtoFile(d.ParentId)
+	if err != nil {
+		return err
+	}
+	dto, ok := r.dtos[d.Id]
+	if !ok {
+		if dto, err = models.NewDto(file, d.Id, d.Values.Name); err != nil {
+			return err
+		}
+		r.CreateDto(dto)
+		return file.Service().Flush()
+	}
+
+	return r.writeRenamed(d.Id, file.Service(), d.Values.Name, func() error {
+		if err := dto.Move(file); err != nil {
+			return err
+		}
+		// и с прежним именем: запись файла приводит UserDTO к UserDto, ссылки должны последовать
+		return dto.Rename(d.Values.Name)
+	})
+}
+
+func (r *Repositories) fieldKind() draftKind[models.FieldValues] {
 	return draftKind[models.FieldValues]{
 		store:    &r.fieldDrafts,
 		errorsOf: r.FieldErrorsOf,
-		ready:    func(d *Draft[models.FieldValues]) bool { return r.isFieldParent(d.ParentId) },
+		ready:    func(d *Draft[models.FieldValues]) bool { _, ok := r.dtos[d.ParentId]; return ok },
 		write:    r.writeField,
 	}
 }
 
-// isFieldParent — записанный endpoint или DTO-тип.
-func (r *Repository) isFieldParent(id uuid.UUID) bool {
-	_, endpoint := r.endpoints[id]
-	_, dto := r.dtos[id]
-	return endpoint || dto
-}
-
-// PutField сохраняет поле id: родитель — endpoint (части request/response) или DTO-тип (часть dto),
-// записанный или черновик. Часть задаётся при создании; неподходящая родителю часть — 400 (Р1).
-func (r *Repository) PutField(parentId, id uuid.UUID, v models.FieldValues, how Put) (models.FieldErrors, error) {
-	if f, ok := r.fields[id]; ok {
-		v.Part = f.Part()
-	} else if d := r.fieldDrafts.find(id); d != nil {
-		v.Part = d.Values.Part
-	}
+// PutField сохраняет поле id; при создании родитель — Dto или черновик Dto. Раздел — раздел Dto.
+func (r *Repositories) PutField(dtoId, id uuid.UUID, v models.FieldValues, how Put) (models.FieldErrors, error) {
 	written := func(id uuid.UUID) (uuid.UUID, bool) {
 		f, ok := r.fields[id]
 		if !ok {
 			return uuid.Nil, false
 		}
-		return f.ParentId(), true
+		return f.Dto().Id(), true
 	}
-	exists := func(id uuid.UUID) bool { return r.isFieldParent(id) || r.endpointDrafts.has(id) || r.dtoDrafts.has(id) }
-	parentId, err := nodeParent(how, id, parentId, written, &r.fieldDrafts, exists, "field")
+	exists := func(id uuid.UUID) bool { return r.dtoFile(id) != uuid.Nil }
+	dtoId, err := nodeParent(how, id, dtoId, written, &r.fieldDrafts, exists, "field")
 	if err != nil {
 		return nil, err
 	}
-	if err := r.checkFieldPart(parentId, v.Part); err != nil {
-		return nil, err
-	}
+	_, v.Section, _ = r.filePlace(r.dtoFile(dtoId))
 
-	return put(r, r.fieldKind(), parentId, id, v, how)
+	return put(r, r.fieldKind(), dtoId, id, v, how)
 }
 
-// checkFieldPart — часть подходит родителю: dto — у DTO-типа, request/response — у endpoint;
-// у endpoint сервиса без полей в шаблоне — 400.
-func (r *Repository) checkFieldPart(parentId uuid.UUID, part models.Part) error {
-	_, dto := r.dtos[parentId]
-	if dto || r.dtoDrafts.has(parentId) {
-		if part != models.PartDto {
-			return models.FieldErr("part", "'%s' must be dto", part)
-		}
-		return nil
-	}
-	if part != models.PartRequest && part != models.PartResponse {
-		return models.FieldErr("part", "'%s' must be request or response", part)
-	}
-	if s, ok := r.services[r.parentOf(r.parentOf(parentId))]; ok && !s.HasFields() {
-		return echo.NewHTTPError(http.StatusBadRequest, "template of service '"+s.Name()+"' has no DTO fields")
-	}
-
-	return nil
-}
-
-// writeField создаёт поле с id черновика у записанного родителя или изменяет записанное.
-func (r *Repository) writeField(d *Draft[models.FieldValues]) error {
-	v := d.Values
+// writeField создаёт поле с id черновика у записанного Dto или изменяет записанное.
+func (r *Repositories) writeField(d *Draft[models.FieldValues]) error {
 	if f, ok := r.fields[d.Id]; ok {
-		if err := f.Update(v.Name, v.Type, v.Source); err != nil {
+		if err := f.Update(d.Values); err != nil {
 			return err
 		}
-		return f.Controller().Service().Flush()
+		return f.Dto().File().Service().Flush()
 	}
-	create, err := r.fieldCreator(d.ParentId, v.Part)
+	dto, err := r.Dto(d.ParentId)
 	if err != nil {
 		return err
 	}
-	f, err := create(d.Id, v)
+	f, err := models.NewField(dto, d.Id, d.Values)
 	if err != nil {
 		return err
 	}
 	r.CreateField(f)
 
-	return f.Controller().Service().Flush()
+	return dto.File().Service().Flush()
+}
+
+// filePlace — сервис и раздел файла id, записанного или черновика.
+func (r *Repositories) filePlace(id uuid.UUID) (uuid.UUID, models.Section, bool) {
+	if f, ok := r.files[id]; ok {
+		return f.Service().Id(), f.Section(), true
+	}
+	if d := r.fileDrafts.find(id); d != nil {
+		return d.ParentId, d.Values.Section, true
+	}
+
+	return uuid.Nil, "", false
+}
+
+// dtoFile — файл Dto id с учётом незаписанного переноса; uuid.Nil — такого Dto нет.
+func (r *Repositories) dtoFile(id uuid.UUID) uuid.UUID {
+	if d := r.dtoDrafts.find(id); d != nil {
+		return d.ParentId
+	}
+	if d, ok := r.dtos[id]; ok {
+		return d.File().Id()
+	}
+
+	return uuid.Nil
 }

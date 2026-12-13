@@ -4,14 +4,14 @@ import { buildTree, flatten, type TreeNode } from '../tree'
 import { backLink } from './backLink'
 
 const ep: TreeEndpoint = { id: 'ep', saved_name: '', name: 'list', method: 'GET', path: '/items', full_path: '/api/items', draft: false,
-  errors: [], request: [], response: [], }
+  errors: [], request_id: null, response_id: null, }
 
 function tree(): TreeNode[] {
   const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-    id: 'svc', name: 'shop', template: 'go', has_entities: true, has_controllers: true,
-    has_fields: false, fixed: false,
+    id: 'svc', name: 'shop', template: 'go', has_entities: true, has_api: true, requests: [], responses: [],
+    fixed: false,
     entities: [{ draft: false, errors: [], id: 'ent', saved_name: '', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
-    controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [ep] }],
+    controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', endpoints: [ep] }],
   }
   const data: TreeGet = { templates: [], field_types: [], column_types: [], services: [svc] }
   return flatten(buildTree(data))
@@ -30,12 +30,10 @@ describe('backLink: стрелка назад (TASK 2, FAQ 6)', () => {
     expect(back.node?.kind).toBe('services')
   })
 
-  it('разделы «Контроллеры» и «Таблицы»: на сервис', () => {
-    for (const kind of ['controllers', 'entities'] as const) {
-      const back = backLink(nodeOf(kind))
-      expect(back.label).toBe('shop')
-      expect(back.node?.kind).toBe('service')
-    }
+  it('раздел «Таблицы» — на сервис; «Контроллеры» — на раздел API', () => {
+    expect(backLink(nodeOf('entities')).node?.kind).toBe('service')
+    expect(backLink(nodeOf('controllers')).label).toBe('API')
+    expect(backLink(nodeOf('controllers')).node?.kind).toBe('api')
   })
 
   it('контроллер — на «Контроллеры», endpoint — на контроллер, таблица — на «Таблицы»', () => {

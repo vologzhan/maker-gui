@@ -1,5 +1,6 @@
 import { ENTITY, FIELD, TEXT } from './dictionary'
 import type { LinkCell, LinkView } from './ui/ChoiceList.svelte'
+import type { NoteGroup, NoteView } from './linkedRows'
 
 export type RawLink = {
   id: string
@@ -12,7 +13,10 @@ export type RawLink = {
   owner?: string | null
   m2m?: boolean
   draft: boolean
+  used_by?: string[]
 }
+
+export type RawNote = { text: string; causes: string[] }
 
 function cellsOf(l: RawLink): LinkCell[] {
   const value = (text: string) => (l.new_name ? TEXT.renamed(text, l.new_name) : text)
@@ -40,5 +44,10 @@ export function linkViews(links: RawLink[]): LinkView[] {
     default: l.default,
     causes: l.causes,
     owner: l.owner ?? null,
+    usedBy: l.used_by ?? [],
   }))
+}
+
+export function noteViews(notes: RawNote[], group: NoteGroup): NoteView[] {
+  return notes.map((n, i) => ({ key: `${group}:${i}`, group, text: n.text, causes: n.causes }))
 }

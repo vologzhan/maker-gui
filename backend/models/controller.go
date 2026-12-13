@@ -3,9 +3,9 @@ package models
 import (
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker"
-	"github.com/vologzhan/maker-common/slices"
+	slicesHelper "github.com/vologzhan/maker-common/slices"
 	"github.com/vologzhan/maker-common/strcase"
-	"github.com/vologzhan/maker-gui/backend/util/typeconv"
+	"github.com/vologzhan/maker-gui/util/typeconv"
 )
 
 const (
@@ -20,7 +20,6 @@ type Controller struct {
 	node      *maker.Node
 	service   *Service
 	endpoints []*Endpoint
-	dtos      []*Dto
 }
 
 func (c *Controller) Id() uuid.UUID     { return c.node.Id() }
@@ -89,6 +88,9 @@ func (c *Controller) MustEndpoints() []*Endpoint {
 // Update переименовывает контроллер и задаёт путь. Путь, выведенный из старого
 // имени, следует за именем (FAQ 15); заданный вручную или отредактированный — сохраняется.
 func (c *Controller) Update(name, path string) error {
+	if errs := notReserved(name, controllerReserved); len(errs) > 0 && name != c.Name() {
+		return errs
+	}
 	values := map[string]string{controllerName: name}
 	if path == "" {
 		path = c.Path()
@@ -97,135 +99,7 @@ func (c *Controller) Update(name, path string) error {
 		values[controllerPath] = followPath(c.Name(), c.Path(), name, path, defaultControllerPath)
 	}
 
-	// имена Go-типов DTO содержат имя контроллера: ссылки собираются до переименования
-	refs, err := c.typeRefs()
-	if err != nil {
-		return err
-	}
-
-	if err := c.node.SetValues(values); err != nil {
-		return err
-	}
-
-	for _, r := range refs {
-		if err := r.field.setType(r.typ); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-// Dtos — DTO-типы контроллера; пусто, если в шаблоне их нет.
-func (c *Controller) Dtos() ([]*Dto, error) {
-	if c.dtos == nil {
-		c.dtos = []*Dto{}
-		if !c.node.HasNamespace("dto") {
-			return c.dtos, nil
-		}
-
-		nodes, err := c.node.Children("dto")
-		if err != nil {
-			c.dtos = nil
-			return nil, err
-		}
-
-		for _, node := range nodes {
-			_ = newDto(node, c, nil)
-		}
-	}
-
-	return c.dtos, nil
-}
-
-// FindDto ищет DTO-тип по имени без учёта записи (snake/Pascal).
-func (c *Controller) FindDto(name string) (*Dto, error) {
-	dtos, err := c.Dtos()
-	if err != nil {
-		return nil, err
-	}
-
-	for _, d := range dtos {
-		if d.Name() == strcase.ToSnake(name) {
-			return d, nil
-		}
-	}
-
-	return nil, nil
-}
-
-func (c *Controller) dtoNames() ([]string, error) {
-	dtos, err := c.Dtos()
-	if err != nil {
-		return nil, err
-	}
-
-	names := make([]string, len(dtos))
-	for i, d := range dtos {
-		names[i] = d.Name()
-	}
-
-	return names, nil
-}
-
-// TypeFields — поля контроллера (request, response, DTO-типов) с типом DTO-тип name.
-func (c *Controller) TypeFields(name string) ([]*Field, error) {
-	refs, err := c.typeRefs()
-	if err != nil {
-		return nil, err
-	}
-	var out []*Field
-	for _, r := range refsTo(refs, name) {
-		out = append(out, r.field)
-	}
-
-	return out, nil
-}
-
-// typeRefs — поля контроллера (request, response, DTO-типов), ссылающиеся на DTO-типы.
-// Поля с неизвестным типом пропускаются: это не ссылки.
-func (c *Controller) typeRefs() ([]typeRef, error) {
-	if !c.node.HasNamespace("dto") {
-		return nil, nil
-	}
-
-	var fields []*Field
-
-	endpoints, err := c.Endpoints()
-	if err != nil {
-		return nil, err
-	}
-	for _, e := range endpoints {
-		for _, part := range []Part{PartRequest, PartResponse} {
-			f, err := e.fields(part)
-			if err != nil {
-				return nil, err
-			}
-			fields = append(fields, f...)
-		}
-	}
-
-	dtos, err := c.Dtos()
-	if err != nil {
-		return nil, err
-	}
-	for _, d := range dtos {
-		f, err := d.Fields()
-		if err != nil {
-			return nil, err
-		}
-		fields = append(fields, f...)
-	}
-
-	var refs []typeRef
-	for _, f := range fields {
-		t, err := f.Type()
-		if err == nil && !typeconv.IsScalar(t.Name) {
-			refs = append(refs, typeRef{f, t})
-		}
-	}
-
-	return refs, nil
+	return c.node.SetValues(values)
 }
 
 func (c *Controller) Delete() error {
@@ -233,13 +107,27 @@ func (c *Controller) Delete() error {
 		return err
 	}
 
-	c.service.controllers = slices.Delete(c.service.controllers, c)
+	c.service.controllers = slicesHelper.Delete(c.service.controllers, c)
 
 	return nil
 }
 
-// NewController — контроллер; пустой path — путь по умолчанию от имени.
+// NewController — контроллер вместе с файлами Dto его имени в обоих разделах: существующие файлы
+// остаются как есть (№28, №38). Пустой path — путь по умолчанию от имени.
 func NewController(service *Service, id uuid.UUID, name, path string) (*Controller, error) {
+	if err := service.CheckApi(); err != nil {
+		return nil, err
+	}
+	if errs := notReserved(name, controllerReserved); len(errs) > 0 {
+		return nil, errs
+	}
+	if _, err := service.Controllers(); err != nil {
+		return nil, err
+	}
+	missing, err := service.missingGroups(name)
+	if err != nil {
+		return nil, err
+	}
 	if path == "" {
 		path = defaultControllerPath(name)
 	}
@@ -251,11 +139,38 @@ func NewController(service *Service, id uuid.UUID, name, path string) (*Controll
 		return nil, err
 	}
 
-	return newController(node, service, []*Endpoint{}, []*Dto{}), nil
+	controller := newController(node, service, []*Endpoint{})
+	for _, section := range missing {
+		if _, err := NewDtoFile(service, section, uuid.New(), name); err != nil {
+			return nil, err
+		}
+	}
+
+	return controller, nil
 }
 
-func newController(node *maker.Node, service *Service, endpoints []*Endpoint, dtos []*Dto) *Controller {
-	controller := &Controller{node, service, endpoints, dtos}
+// missingGroups — разделы, где нет файла с именем контроллера name; имя файла проверяется.
+func (s *Service) missingGroups(name string) ([]Section, error) {
+	var out []Section
+	for _, section := range Sections {
+		file, err := s.FindDtoFile(section, name)
+		if err != nil {
+			return nil, err
+		}
+		if file != nil {
+			continue
+		}
+		if err := s.checkDtoFileName(section, SnakeName(name), nil); err != nil {
+			return nil, err
+		}
+		out = append(out, section)
+	}
+
+	return out, nil
+}
+
+func newController(node *maker.Node, service *Service, endpoints []*Endpoint) *Controller {
+	controller := &Controller{node, service, endpoints}
 	service.controllers = append(service.controllers, controller)
 
 	return controller

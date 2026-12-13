@@ -13,7 +13,7 @@ type HandlerFunc[Req, Res any] func(ctx context.Context, req Req) (Res, error)
 func Handler[Req, Res any](h HandlerFunc[Req, Res]) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		var req Req
-		if err := c.Bind(&req); err != nil {
+		if err := bind(c, &req); err != nil {
 			return err
 		}
 
@@ -32,6 +32,6 @@ func Handler[Req, Res any](h HandlerFunc[Req, Res]) echo.HandlerFunc {
 			return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 		}
 
-		return c.JSON(http.StatusOK, res)
+		return respond(c, res)
 	}
 }

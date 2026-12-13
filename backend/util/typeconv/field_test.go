@@ -1,79 +1,90 @@
 package typeconv
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestFieldTypes(t *testing.T) {
+func TestScalarTypes(t *testing.T) {
 	tests := []struct{ name, goType, tsType string }{
 		{"string", "string", "string"},
 		{"int", "int", "number"},
 		{"float", "float64", "number"},
 		{"json", "json.RawMessage", "unknown"},
 		{"bool", "bool", "boolean"},
-		{"uuid", "uuid.UUID", "Uuid"},
-		{"datetime", "time.Time", "Time"},
-		{"tag", "ItemTag", "ItemTag"},
-		{"tag_group", "ItemTagGroup", "ItemTagGroup"},
+		{"uuid", "uuid.UUID", "types.Uuid"},
+		{"datetime", "time.Time", "types.Time"},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.goType, TypeGo(tt.name, "item"))
-			assert.Equal(t, tt.tsType, TypeTs(tt.name, "item"))
+		assert.Equal(t, tt.goType, ScalarGo(tt.name))
+		assert.Equal(t, tt.tsType, ScalarTs(tt.name))
 
-			back, err := FromTypeGo(tt.goType, "item", []string{"tag", "TagGroup"})
-			require.NoError(t, err)
-			assert.Equal(t, tt.name, back)
-		})
+		back, ok := ScalarByGo(tt.goType)
+		assert.True(t, ok, tt.goType)
+		assert.Equal(t, tt.name, back)
 	}
-
-	_, err := FromTypeGo("Controller", "item", []string{"tag"})
-	assert.EqualError(t, err, "unknown type 'Controller'")
-	_, err = FromTypeGo("ItemTag", "other", []string{"tag"})
-	assert.Error(t, err, "имя Go-типа DTO содержит имя контроллера")
+	for _, other := range []string{"int64", "Address", "Time", ""} {
+		_, ok := ScalarByGo(other)
+		assert.False(t, ok, "%q не скаляр", other)
+	}
 }
 
 func TestScalarList(t *testing.T) {
 	assert.Equal(t, []string{"int", "datetime", "uuid", "string", "float", "json", "bool"}, Scalars)
 	assert.False(t, IsScalar("int64"), "int64 больше не тип поля")
 	assert.False(t, IsScalar("time"), "time переименован в datetime")
-	_, err := FromTypeGo("int64", "item", nil)
-	assert.Error(t, err, "поле int64 читается с ошибкой типа")
+	assert.False(t, IsScalar(Object))
 }
 
-func TestSourceTags(t *testing.T) {
-	for source, tag := range map[string]string{"path": "param", "query": "query", "body": "json"} {
-		got, err := SourceTag(source)
-		require.NoError(t, err)
-		assert.Equal(t, tag, got)
+// Все 16 наборов источников: теги → разбор возвращает те же источники и заголовок.
+func TestFieldTagsRoundTrip(t *testing.T) {
+	for mask := range 16 {
+		var sources []string
+		for i, s := range SourcePriority {
+			if mask&(1<<i) != 0 {
+				sources = append(sources, s)
+			}
+		}
+		tag, err := FieldTags("user_id", sources, "User-Id")
+		require.NoError(t, err, tag)
 
-		back, err := TagSource(tag)
-		require.NoError(t, err)
-		assert.Equal(t, source, back)
+		gotSources, gotHeader := ParseFieldTags(tag)
+		assert.Equal(t, sources, gotSources, tag)
+		wantHeader := ""
+		if slices.Contains(sources, SourceHeader) {
+			wantHeader = "User-Id"
+		}
+		assert.Equal(t, wantHeader, gotHeader, tag)
+
+		if !slices.Contains(sources, SourceBody) {
+			assert.Contains(t, tag, `json:"-"`, "без body json:\"-\"")
+		}
 	}
+}
 
-	_, err := SourceTag("header")
-	assert.Error(t, err)
-	_, err = TagSource("form")
+func TestFieldTagsExample(t *testing.T) {
+	tag, err := FieldTags("user_id", SourcePriority, "")
+	require.NoError(t, err)
+	assert.Equal(t, `path:"user_id" header:"User-Id" query:"user_id" json:"user_id"`, tag)
+
+	_, err = FieldTags("user_id", []string{"form"}, "")
 	assert.Error(t, err)
 }
 
-func TestPathParams(t *testing.T) {
-	tests := map[string][]string{
-		"":                     nil,
-		"/list":                nil,
-		"/:id":                 {"id"},
-		"/:id/x/:item_id":      {"id", "item_id"},
-		"/service/:service-id": {"service_id"},
-		"/:id/:id":             {"id"},
-		"/a:b/:":               nil,
-	}
-	for path, want := range tests {
-		assert.Equal(t, want, PathParams(path), path)
-	}
+func TestHeaderName(t *testing.T) {
+	assert.Equal(t, "User-Id", HeaderName("user_id"))
+	assert.Equal(t, "Content-Type", HeaderName("content_type"))
+	assert.Equal(t, "Token", HeaderName("token"))
+}
+
+func TestTopSource(t *testing.T) {
+	assert.Equal(t, SourcePath, TopSource([]string{SourceQuery, SourcePath, SourceBody}))
+	assert.Equal(t, SourceHeader, TopSource([]string{SourceBody, SourceHeader}))
+	assert.Equal(t, SourceBody, TopSource([]string{SourceQuery, SourceBody}))
+	assert.Equal(t, "", TopSource(nil), "без источников не отправляется")
 }
 
 func TestParseColumnType(t *testing.T) {

@@ -3,11 +3,11 @@
   import ListRow from './ListRow.svelte'
   import RowGrid from './RowGrid.svelte'
 
-  let { service }: { service: TreeNode } = $props()
+  let { node }: { node: TreeNode } = $props()
 </script>
 
-<RowGrid columns={3} empty={service.children.length === 0}>
-  {#each service.children as section (section.key)}
+<RowGrid columns={3} empty={node.children.length === 0}>
+  {#each node.children as section (section.key)}
     <ListRow node={section}>
       {#snippet cells()}
         <span class="cell count">· {section.children.length}</span>

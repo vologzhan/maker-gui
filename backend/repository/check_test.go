@@ -6,8 +6,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/vologzhan/maker-gui/backend/models"
-	"github.com/vologzhan/maker-gui/backend/util/typeconv"
+	"github.com/vologzhan/maker-gui/models"
+	"github.com/vologzhan/maker-gui/util/typeconv"
 )
 
 func errorNames(errs models.FieldErrors) []string {
@@ -51,7 +51,7 @@ func TestControllerDraftNameTaken(t *testing.T) {
 	assert.Equal(t, []string{"name"}, errorNames(errs), "имя черновика соседа занято")
 }
 
-func goShop(t *testing.T) (*Repository, *models.Service, *models.Entity) {
+func goShop(t *testing.T) (*Repositories, *models.Service, *models.Entity) {
 	t.Helper()
 	rep := New(templateSet(t, "go", t.TempDir()))
 	root, err := rep.Root("")
@@ -114,83 +114,4 @@ func TestServiceAndEntityErrorsInContext(t *testing.T) {
 	errs, err = rep.EntityErrors(svc.Id(), product.Id(), models.EntityValues{Name: "product"})
 	require.NoError(t, err)
 	assert.Empty(t, errs)
-}
-
-func TestEndpointDtoFieldErrorsInContext(t *testing.T) {
-	_, rep, svc, ctl := makerShop(t)
-	epId := uuid.New()
-	rep.endpointDrafts.save(epId, ctl.Id(), models.EndpointValues{Name: "get", Method: "GET", Path: "/:id"})
-	dtoDraft := uuid.New()
-	rep.dtoDrafts.save(dtoDraft, ctl.Id(), models.DtoValues{Name: "tag"})
-
-	errs, err := rep.EndpointErrors(ctl.Id(), uuid.New(), models.EndpointValues{Name: "get", Method: "GET"})
-	require.NoError(t, err)
-	assert.Equal(t, []string{"name"}, errorNames(errs), "имя черновика endpoint занято")
-	errs, err = rep.EndpointErrors(ctl.Id(), uuid.New(), models.EndpointValues{Name: "tag", Method: "GET"})
-	require.NoError(t, err)
-	assert.Equal(t, []string{"name"}, errorNames(errs), "имя DTO занято")
-
-	errs, err = rep.DtoErrors(ctl.Id(), uuid.New(), models.DtoValues{Name: "get"})
-	require.NoError(t, err)
-	assert.Equal(t, []string{"name"}, errorNames(errs), "имя endpoint занято")
-	errs, err = rep.DtoErrors(ctl.Id(), uuid.New(), models.DtoValues{Name: "int"})
-	require.NoError(t, err)
-	assert.Equal(t, []string{"name"}, errorNames(errs), "скаляр")
-
-	body := models.FieldValues{Part: models.PartRequest, Name: "id", Type: scalarType("int"), Source: "body"}
-	errs, err = rep.FieldErrorsOf(epId, uuid.New(), body)
-	require.NoError(t, err)
-	assert.Equal(t, []string{"name"}, errorNames(errs), "занято параметром path черновика endpoint")
-
-	ref := models.FieldValues{Part: models.PartResponse, Name: "tags", Type: scalarType(dtoDraft.String())}
-	errs, err = rep.FieldErrorsOf(epId, uuid.New(), ref)
-	require.NoError(t, err)
-	assert.Equal(t, []string{"type: DTO type 'tag' is not saved"}, errorTexts(errs))
-
-	ctlDraft := uuid.New()
-	rep.controllerDrafts.save(ctlDraft, svc.Id(), models.ControllerValues{Name: "order"})
-	errs, err = rep.EndpointErrors(ctlDraft, uuid.New(), models.EndpointValues{Name: "get", Method: "GET"})
-	require.NoError(t, err)
-	assert.Empty(t, errs, "у другого контроллера свои имена")
-}
-
-func TestTreeDraftsOfAllKinds(t *testing.T) {
-	_, rep, svc, ctl := makerShop(t)
-	ctlDraft := uuid.New()
-	rep.controllerDrafts.save(ctlDraft, svc.Id(), models.ControllerValues{Path: "/v1/orders"})
-	epDraft := uuid.New()
-	rep.endpointDrafts.save(epDraft, ctlDraft, models.EndpointValues{Name: "get", Method: "GET", Path: "/:id"})
-	dtoDraft := uuid.New()
-	rep.dtoDrafts.save(dtoDraft, ctl.Id(), models.DtoValues{Name: "tag"})
-	fieldId := uuid.New()
-	rep.fieldDrafts.save(fieldId, dtoDraft, models.FieldValues{Part: models.PartDto, Name: "self", Type: scalarType(dtoDraft.String())})
-	rep.controllerDrafts.save(ctl.Id(), svc.Id(), models.ControllerValues{Name: "goods"})
-	svcDraft := uuid.New()
-	rep.serviceDrafts.save(svcDraft, uuid.Nil, models.ServiceValues{Template: "maker", Name: "blog"})
-
-	tree := mustTree(t, rep)
-	require.Len(t, tree.Services, 2)
-	assert.Equal(t, svcDraft, tree.Services[1].Id, "черновик сервиса — в конце списка")
-	assert.True(t, tree.Services[1].Draft)
-	assert.True(t, tree.Services[1].Caps.Controllers, "возможности — по шаблону набора")
-
-	ctls := tree.Services[0].Controllers
-	require.Len(t, ctls, 2)
-	assert.Equal(t, ctl.Id(), ctls[0].Id)
-	assert.True(t, ctls[0].Draft, "черновик поверх записанного контроллера")
-	assert.Equal(t, "goods", ctls[0].Values.Name)
-	assert.Empty(t, ctls[0].Errors)
-
-	assert.Equal(t, ctlDraft, ctls[1].Id)
-	assert.True(t, ctls[1].Draft)
-	assert.Equal(t, models.FieldErrors{{Name: "name", Message: "required"}}, ctls[1].Errors)
-	require.Len(t, ctls[1].Endpoints, 1, "дети незаписанного контроллера")
-	assert.Equal(t, "/v1/orders/:id", ctls[1].Endpoints[0].FullPath)
-
-	require.Len(t, ctls[0].Dtos, 1)
-	dto := ctls[0].Dtos[0]
-	assert.True(t, dto.Draft)
-	require.Len(t, dto.Fields, 1)
-	assert.Equal(t, "tag", dto.Fields[0].Values.Type.Name, "ссылка на черновик — текущим именем")
-	assert.Equal(t, []string{"type: DTO type 'tag' is not saved"}, errorTexts(dto.Fields[0].Errors))
 }

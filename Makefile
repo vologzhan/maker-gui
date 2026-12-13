@@ -1,10 +1,14 @@
 FRONTEND_DIR=frontend
+EMBED_DIR=backend/embed
 
 build:
-	go build -o maker_app
+	find $(EMBED_DIR) -mindepth 1 -maxdepth 1 ! -name .gitkeep -exec rm -rf {} +
+	cp -rL templates $(EMBED_DIR)/templates
+	cp -rL $(FRONTEND_DIR)/dist $(EMBED_DIR)/dist
+	cd backend && go build -o ../maker_app
 
 run-dev:
-	go run -tags dev .
+	cd backend && go run -tags dev .
 
 build-front:
 	cd $(FRONTEND_DIR) && npm run build

@@ -6,7 +6,7 @@ import { dockerGroup } from '../nodeActions'
 import ActionRow from './ActionRow.svelte'
 
 const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: true, saved_name: '', migration: null,
-  id: 'go', name: 'shop', template: 'go', has_entities: false, has_controllers: false, has_fields: false, fixed: false,
+  id: 'go', name: 'shop', template: 'go', has_entities: false, has_api: false, requests: [], responses: [], fixed: false,
   entities: [], controllers: [] }
 
 describe('блок Docker: строка кнопок (TASK 8, 13; FAQ 6, 7)', () => {

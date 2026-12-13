@@ -7,9 +7,9 @@ import { buildTree, flatten, type TreeNode } from '../tree'
 import Panel from './Panel.svelte'
 
 const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-  id: 'a', name: 'shop', template: 'go', has_entities: true, has_controllers: true, has_fields: false, fixed: false,
+  id: 'a', name: 'shop', template: 'go', has_entities: true, has_api: true, requests: [], responses: [], fixed: false,
   entities: [{ draft: false, errors: [], id: 'e', saved_name: '', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
-  controllers: [{ draft: false, errors: [], id: 'c', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [] }],
+  controllers: [{ draft: false, errors: [], id: 'c', saved_name: '', name: 'item', path: '/api/item', endpoints: [] }],
 }
 const data: TreeGet = { templates: ['go'], field_types: [], column_types: [], services: [svc] }
 

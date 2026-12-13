@@ -3,7 +3,7 @@ package repository
 import (
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker-common/strcase"
-	"github.com/vologzhan/maker-gui/backend/models"
+	"github.com/vologzhan/maker-gui/models"
 )
 
 // draftLink — ссылка черновика на узел (его id или id родителя) и отметка потери черновика.
@@ -20,7 +20,7 @@ type draftLink struct {
 // beforeReload переводит ссылки черновиков в пути имён.
 // Во время записи пути берутся из снимка до мутации (writeLinks): после неудачной записи
 // дерево движка уже несёт новые имена, а с диска прочитаются старые.
-func (r *Repository) beforeReload() {
+func (r *Repositories) beforeReload() {
 	links := r.writeLinks
 	r.writeLinks = nil
 	if links == nil {
@@ -32,7 +32,7 @@ func (r *Repository) beforeReload() {
 }
 
 // draftPaths — ссылки черновиков на прочитанные модели по путям имён.
-func (r *Repository) draftPaths() map[string][]draftLink {
+func (r *Repositories) draftPaths() map[string][]draftLink {
 	out := map[string][]draftLink{}
 	add := func(l draftLink) {
 		if path, ok := r.namePath(*l.id); ok {
@@ -48,11 +48,19 @@ func (r *Repository) draftPaths() map[string][]draftLink {
 			add(draftLink{&d.Values.LinkColumns[i], new(bool)})
 		}
 	}
+	// то же у ссылок на Dto: потерянная остаётся ошибкой поля
+	for _, d := range r.fieldDrafts.items {
+		add(draftLink{&d.Values.Type.Dto, new(bool)})
+	}
+	for _, d := range r.endpointDrafts.items {
+		add(draftLink{&d.Values.Request, new(bool)})
+		add(draftLink{&d.Values.Response, new(bool)})
+	}
 	return out
 }
 
 // adoptDraftLinks переводит ссылки с пути модели, зарегистрированной после перечитывания, на её id.
-func (r *Repository) adoptDraftLinks(id uuid.UUID) {
+func (r *Repositories) adoptDraftLinks(id uuid.UUID) {
 	if len(r.reloadLinks) == 0 {
 		return
 	}
@@ -67,7 +75,7 @@ func (r *Repository) adoptDraftLinks(id uuid.UUID) {
 }
 
 // loseUnresolvedLinks отмечает потерянными черновики, чьи ссылки не нашли узла после перечитывания.
-func (r *Repository) loseUnresolvedLinks() {
+func (r *Repositories) loseUnresolvedLinks() {
 	for _, links := range r.reloadLinks {
 		for _, l := range links {
 			*l.lost = true
@@ -77,7 +85,7 @@ func (r *Repository) loseUnresolvedLinks() {
 }
 
 // namePath — путь узла: набор шаблонов и имена от сервиса с видами узлов.
-func (r *Repository) namePath(id uuid.UUID) (string, bool) {
+func (r *Repositories) namePath(id uuid.UUID) (string, bool) {
 	if s, ok := r.services[id]; ok {
 		return servicePath(s), true
 	}
@@ -93,17 +101,14 @@ func (r *Repository) namePath(id uuid.UUID) (string, bool) {
 	if e, ok := r.endpoints[id]; ok {
 		return endpointPath(e), true
 	}
+	if f, ok := r.files[id]; ok {
+		return filePath(f), true
+	}
 	if d, ok := r.dtos[id]; ok {
 		return dtoPath(d), true
 	}
 	if f, ok := r.fields[id]; ok {
-		parent := ""
-		if f.Dto() != nil {
-			parent = dtoPath(f.Dto())
-		} else {
-			parent = endpointPath(f.Endpoint())
-		}
-		return parent + step(string(f.Part()), f.Name()), true
+		return dtoPath(f.Dto()) + step("field", f.Name()), true
 	}
 
 	return "", false
@@ -127,6 +132,11 @@ func endpointPath(e *models.Endpoint) string {
 	return controllerPath(e.Controller()) + step("endpoint", e.Name())
 }
 
+func filePath(f *models.DtoFile) string {
+	return servicePath(f.Service()) + step(string(f.Section()), f.Name())
+}
+
+// dtoPath — без файла: имя Dto одно на раздел (№37), поэтому ссылки переживают и перенос вручную.
 func dtoPath(d *models.Dto) string {
-	return controllerPath(d.Controller()) + step("dto", d.Name())
+	return servicePath(d.File().Service()) + step(string(d.Section())+"-dto", d.Name())
 }

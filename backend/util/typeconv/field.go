@@ -2,18 +2,24 @@ package typeconv
 
 import (
 	"fmt"
-	"regexp"
+	"reflect"
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/vologzhan/maker-common/strcase"
 )
 
-// FieldType — логический тип поля DTO: скаляр или DTO-тип того же контроллера (имя в snake_case).
+// Object — тип поля «вложенный Dto»: какой именно, задаёт FieldType.Dto.
+const Object = "object"
+
+// FieldType — логический тип поля Dto: скаляр или object с id Dto того же раздела
+// (uuid.Nil — Dto не выбран).
 type FieldType struct {
-	Name     string `json:"name"`
-	Array    bool   `json:"array"`
-	Optional bool   `json:"optional"`
+	Name     string    `json:"name"`
+	Dto      uuid.UUID `json:"dto_id"`
+	Array    bool      `json:"array"`
+	Optional bool      `json:"optional"`
 }
 
 // Scalars — скалярные типы полей в порядке списка в интерфейсе (FAQ 8).
@@ -23,23 +29,16 @@ var scalarGo = map[string]string{
 	"datetime": "time.Time", "uuid": "uuid.UUID", "float": "float64", "json": "json.RawMessage",
 }
 
+// scalarTs — TS-типы скаляров; Time и Uuid импортируются через types (Р5).
 var scalarTs = map[string]string{
-	"int": "number", "datetime": "Time", "uuid": "Uuid", "string": "string",
+	"int": "number", "datetime": "types.Time", "uuid": "types.Uuid", "string": "string",
 	"float": "number", "json": "unknown", "bool": "boolean",
 }
 
 func IsScalar(name string) bool { return slices.Contains(Scalars, name) }
 
-// DtoTypeName — имя типа DTO в коде (Go и TS): контроллер item, DTO tag → ItemTag.
-func DtoTypeName(controller, dto string) string {
-	return strcase.ToPascal(controller) + strcase.ToPascal(dto)
-}
-
-// TypeGo — базовый Go-тип поля (без * и []).
-func TypeGo(name, controller string) string {
-	if !IsScalar(name) {
-		return DtoTypeName(controller, name)
-	}
+// ScalarGo — базовый Go-тип скаляра (без * и []).
+func ScalarGo(name string) string {
 	if goType, ok := scalarGo[name]; ok {
 		return goType
 	}
@@ -47,76 +46,123 @@ func TypeGo(name, controller string) string {
 	return name
 }
 
-// TypeTs — базовый TS-тип поля (без [] и null).
-func TypeTs(name, controller string) string {
-	if !IsScalar(name) {
-		return DtoTypeName(controller, name)
-	}
+// ScalarTs — базовый TS-тип скаляра (без [] и null).
+func ScalarTs(name string) string { return scalarTs[name] }
 
-	return scalarTs[name]
-}
-
-// FromTypeGo — логическое имя типа по базовому Go-типу; dtos — имена DTO-типов контроллера.
-func FromTypeGo(typeGo, controller string, dtos []string) (string, error) {
+// ScalarByGo — скаляр по базовому Go-типу; false — тип не скалярный.
+func ScalarByGo(typeGo string) (string, bool) {
 	for _, name := range Scalars {
-		if TypeGo(name, controller) == typeGo {
-			return name, nil
-		}
-	}
-	for _, dto := range dtos {
-		if DtoTypeName(controller, dto) == typeGo {
-			return strcase.ToSnake(dto), nil
+		if ScalarGo(name) == typeGo {
+			return name, true
 		}
 	}
 
-	return "", fmt.Errorf("unknown type '%s'", typeGo)
+	return "", false
 }
 
 // Источники поля request и их теги в Go.
 const (
-	SourcePath  = "path"
-	SourceQuery = "query"
-	SourceBody  = "body"
+	SourcePath   = "path"
+	SourceHeader = "header"
+	SourceQuery  = "query"
+	SourceBody   = "body"
 )
 
-var sourceTags = map[string]string{SourcePath: "param", SourceQuery: "query", SourceBody: "json"}
+// SourcePriority — источники поля от старшего к младшему (№32): старший не перезаписывается младшим.
+var SourcePriority = []string{SourcePath, SourceHeader, SourceBody, SourceQuery}
 
-// SourceTag — тег Go для источника поля request.
-func SourceTag(source string) (string, error) {
-	tag, ok := sourceTags[source]
-	if !ok {
-		return "", fmt.Errorf("unknown source '%s'", source)
-	}
+// SourceFlags — источники поля отдельными флагами, как в API и интерфейсе.
+type SourceFlags struct{ Path, Header, Body, Query bool }
 
-	return tag, nil
-}
-
-// TagSource — источник поля request по тегу Go.
-func TagSource(tag string) (string, error) {
-	for source, t := range sourceTags {
-		if t == tag {
-			return source, nil
-		}
-	}
-
-	return "", fmt.Errorf("unknown tag '%s'", tag)
-}
-
-var pathParam = regexp.MustCompile(`^:([A-Za-z0-9_\-]+)$`)
-
-// PathParams — имена параметров пути (/:id/x/:item_id → id, item_id) в snake_case, без повторов.
-func PathParams(path string) []string {
+// List — отмеченные источники в порядке SourcePriority.
+func (f SourceFlags) List() []string {
 	var out []string
-	for _, segment := range strings.Split(path, "/") {
-		m := pathParam.FindStringSubmatch(segment)
-		if m == nil {
-			continue
-		}
-		name := strcase.ToSnake(m[1])
-		if !slices.Contains(out, name) {
-			out = append(out, name)
+	for i, on := range []bool{f.Path, f.Header, f.Body, f.Query} {
+		if on {
+			out = append(out, SourcePriority[i])
 		}
 	}
 
 	return out
+}
+
+// FieldTags — теги Go поля request: path, header, query, json. Без body — json:"-" (№32).
+// Для header без имени заголовка берётся имя из поля (№39).
+func FieldTags(name string, sources []string, header string) (string, error) {
+	for _, source := range sources {
+		if !slices.Contains(SourcePriority, source) {
+			return "", fmt.Errorf("unknown source '%s'", source)
+		}
+	}
+	if header == "" {
+		header = HeaderName(name)
+	}
+
+	var tags []string
+	if slices.Contains(sources, SourcePath) {
+		tags = append(tags, fmt.Sprintf(`path:%q`, name))
+	}
+	if slices.Contains(sources, SourceHeader) {
+		tags = append(tags, fmt.Sprintf(`header:%q`, header))
+	}
+	if slices.Contains(sources, SourceQuery) {
+		tags = append(tags, fmt.Sprintf(`query:%q`, name))
+	}
+	if slices.Contains(sources, SourceBody) {
+		tags = append(tags, fmt.Sprintf(`json:%q`, name))
+	} else {
+		tags = append(tags, `json:"-"`)
+	}
+
+	return strings.Join(tags, " "), nil
+}
+
+// ParseFieldTags — источники поля и имя заголовка из тегов FieldTags; незнакомые теги игнорируются.
+// Источники — в порядке SourcePriority; заголовок пуст, если источника header нет.
+func ParseFieldTags(tag string) ([]string, string) {
+	st := reflect.StructTag(tag)
+	var sources []string
+	header := ""
+	for _, source := range SourcePriority {
+		switch source {
+		case SourceHeader:
+			if v, ok := st.Lookup("header"); ok {
+				sources = append(sources, source)
+				header = v
+			}
+		case SourceBody:
+			if v, ok := st.Lookup("json"); ok && v != "-" {
+				sources = append(sources, source)
+			}
+		default:
+			if _, ok := st.Lookup(source); ok {
+				sources = append(sources, source)
+			}
+		}
+	}
+
+	return sources, header
+}
+
+// TopSource — самый приоритетный из отмеченных источников (№40); без источников — "".
+func TopSource(sources []string) string {
+	for _, source := range SourcePriority {
+		if slices.Contains(sources, source) {
+			return source
+		}
+	}
+
+	return ""
+}
+
+// HeaderName — имя HTTP-заголовка по имени поля: user_id → User-Id (№33, №39).
+func HeaderName(name string) string {
+	parts := strings.Split(strcase.ToSnake(name), "_")
+	for i, part := range parts {
+		if part != "" {
+			parts[i] = strings.ToUpper(part[:1]) + part[1:]
+		}
+	}
+
+	return strings.Join(parts, "-")
 }

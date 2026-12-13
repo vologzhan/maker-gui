@@ -1,18 +1,16 @@
-import type { Time, Uuid } from '../types'
+import type * as types from '../types'
+import type * as response from '.'
 
 export type ControllerCreate = {
-  errors: ControllerFieldError[]
+  errors: response.FieldError[]
 }
 
 export type ControllerUpdate = {
-  errors: ControllerFieldError[]
+  errors: response.FieldError[]
+  linked: response.LinkList | null
 }
 
 export type ControllerDelete = {
-}
-
-export type ControllerFieldError = {
-  name: string
-  message: string
+  linked: response.LinkList | null
 }
 

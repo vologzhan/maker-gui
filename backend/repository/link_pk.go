@@ -2,8 +2,8 @@ package repository
 
 import (
 	"github.com/google/uuid"
-	"github.com/vologzhan/maker-gui/backend/models"
-	"github.com/vologzhan/maker-gui/backend/util/sql"
+	"github.com/vologzhan/maker-gui/models"
+	"github.com/vologzhan/maker-gui/util/sql"
 )
 
 // confirmType — ошибка черновика смены типа PK, который записался бы сам, но у правки есть список (Р1).
@@ -19,7 +19,7 @@ type PkLinks struct {
 // UpdateAttribute — PUT колонки id (TASK п. 3, №15, №20): правка строки PK со списком связанных
 // сущностей, остальные колонки — как PutAttribute. Не nil-список — ничего не записано и черновик
 // не менялся. Ошибки значений самой колонки — черновик без списка.
-func (r *Repository) UpdateAttribute(id uuid.UUID, v models.AttributeValues, req LinkRequest) (models.FieldErrors, *PkLinks, error) {
+func (r *Repositories) UpdateAttribute(id uuid.UUID, v models.AttributeValues, req LinkRequest) (models.FieldErrors, *PkLinks, error) {
 	parentId, err := r.attributeParent(uuid.Nil, id, PutUpdate)
 	if err != nil {
 		return nil, nil, err
@@ -52,7 +52,7 @@ func (r *Repository) UpdateAttribute(id uuid.UUID, v models.AttributeValues, req
 
 // pkEditLinks — список правки строки PK id таблицы parentId значениями v; asked — имя, заданное в
 // правке. Пуст, если это не строка PK (записанная или незаписанной таблицы) или у значений есть ошибки.
-func (r *Repository) pkEditLinks(parentId, id uuid.UUID, asked string, v models.AttributeValues) (models.LinkGraph, PkLinks, error) {
+func (r *Repositories) pkEditLinks(parentId, id uuid.UUID, asked string, v models.AttributeValues) (models.LinkGraph, PkLinks, error) {
 	a, written := r.attributes[id]
 	_, tableWritten := r.entities[parentId]
 	if !v.PkRow || tableWritten && !written {
@@ -87,7 +87,7 @@ func (r *Repository) pkEditLinks(parentId, id uuid.UUID, asked string, v models.
 
 // pkWarning — предупреждение о смене типа PK таблицы e (№15, №24, Р6): миграция от базы текущей
 // миграции (её нет — нынешней схемы) к схеме после правки ключа.
-func (r *Repository) pkWarning(e *models.Entity, name string, v models.AttributeValues) (models.PkWarning, error) {
+func (r *Repositories) pkWarning(e *models.Entity, name string, v models.AttributeValues) (models.PkWarning, error) {
 	s := e.Service()
 	cur, err := s.Schema()
 	if err != nil {
@@ -105,7 +105,7 @@ func (r *Repository) pkWarning(e *models.Entity, name string, v models.Attribute
 
 // updateAttribute изменяет записанную колонку attr таблицы e; у строки PK — с автоименами ссылок
 // по выбору из put (Р1) в той же правке таблиц, затем черновики.
-func (r *Repository) updateAttribute(e *models.Entity, attr *models.Attribute, v models.AttributeValues) error {
+func (r *Repositories) updateAttribute(e *models.Entity, attr *models.Attribute, v models.AttributeValues) error {
 	g, links, err := r.pkEditLinks(e.Id(), attr.Id(), v.NameDb, v)
 	if err != nil {
 		return err

@@ -32,7 +32,7 @@ func Unlock(ctx context.Context) {
 func Handler[Req, Res any](h HandlerFunc[Req, Res]) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		var req Req
-		if err := c.Bind(&req); err != nil {
+		if err := bind(c, &req); err != nil {
 			return err
 		}
 
@@ -48,7 +48,7 @@ func Handler[Req, Res any](h HandlerFunc[Req, Res]) echo.HandlerFunc {
 			return failure(c, err, http.StatusInternalServerError)
 		}
 
-		return c.JSON(http.StatusOK, res)
+		return respond(c, res)
 	}
 }
 

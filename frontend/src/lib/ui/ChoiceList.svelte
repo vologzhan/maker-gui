@@ -3,7 +3,7 @@
 
   export type LinkCell = { caption: string; value: string }
 
-  export type LinkView = LinkRow & { cells: LinkCell[]; marks: string[] }
+  export type LinkView = LinkRow & { cells: LinkCell[]; marks: string[]; usedBy?: string[] }
 </script>
 
 <script lang="ts">
@@ -36,6 +36,7 @@
           id={s.row.id}
           cells={s.row.cells}
           marks={s.row.marks}
+          usedBy={s.row.usedBy ?? []}
           kind={s.row.kind}
           depth={s.depth}
           parent={s.parent}

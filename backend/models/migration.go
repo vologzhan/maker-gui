@@ -13,8 +13,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker"
 	"github.com/vologzhan/maker-common/strcase"
-	"github.com/vologzhan/maker-gui/backend/util/sql"
-	"github.com/vologzhan/maker-gui/backend/util/typeconv"
+	"github.com/vologzhan/maker-gui/util/sql"
+	"github.com/vologzhan/maker-gui/util/typeconv"
 )
 
 const (

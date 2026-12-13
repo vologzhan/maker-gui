@@ -13,37 +13,59 @@ export class HttpError extends Error {
   }
 }
 
-type Fields = Record<string, unknown>
+export type Source = 'path' | 'query' | 'body' | 'none' | `header:${string}`
 
-export async function call<T = unknown>(method: string, path: string, req: object = {}): Promise<T> {
+export type Sources<T> = { [K in keyof T]-?: Source }
+
+const HEADER = 'header:'
+
+function isFilled(value: unknown): boolean {
+  return value !== undefined && value !== null
+}
+
+function toText(value: unknown): string {
+  return typeof value === 'object' ? JSON.stringify(value) : String(value)
+}
+
+function toTexts(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(toText) : [toText(value)]
+}
+
+export async function call<T = unknown>(
+  method: string,
+  path: string,
+  req: object = {},
+  sources: Record<string, Source> = {},
+): Promise<T> {
   const verb = method.toUpperCase()
-  const fields: Fields = { ...(req as Fields) }
+  const params: Record<string, string> = {}
+  const query = new URLSearchParams()
+  const headers = new Headers()
+  let body: Record<string, unknown> | undefined
 
-  const url = path.replace(/:(\w+)/g, (_, name: string) => {
-    if (!(name in fields)) throw new Error(`нет поля ${name} для ${path}`)
-    const value = encodeURIComponent(String(fields[name]))
-    delete fields[name]
-    return value
-  })
-
-  let target = url
-  let body: string | undefined
-  if (verb === 'GET') {
-    const query = new URLSearchParams()
-    for (const [key, value] of Object.entries(fields)) {
-      if (value === undefined || value === null) continue
-      query.append(key, String(value))
+  for (const [name, source] of Object.entries(sources)) {
+    const value = (req as Record<string, unknown>)[name]
+    if (source === 'body') {
+      if (verb !== 'GET') body = { ...body, [name]: value }
+      else if (isFilled(value)) throw new Error(`field ${name} is sent in body, but GET has no body: ${path}`)
+      continue
     }
-    const qs = query.toString()
-    if (qs) target = `${url}?${qs}`
-  } else {
-    body = JSON.stringify(fields)
+    if (!isFilled(value)) continue
+    if (source === 'path') params[name] = toText(value)
+    if (source === 'query') toTexts(value).forEach((text) => query.append(name, text))
+    if (source.startsWith(HEADER)) toTexts(value).forEach((text) => headers.append(source.slice(HEADER.length), text))
   }
 
-  const res = await fetch(target, {
+  const url = path.replace(/:(\w+)/g, (_, name: string) => {
+    if (!(name in params)) throw new Error(`no field ${name} for ${path}`)
+    return encodeURIComponent(params[name])
+  })
+  if (body) headers.set('Content-Type', 'application/json')
+
+  const res = await fetch(query.size > 0 ? `${url}?${query}` : url, {
     method: verb,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body,
+    headers,
+    body: body && JSON.stringify(body),
   })
 
   if (!res.ok) {

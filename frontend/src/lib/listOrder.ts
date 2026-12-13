@@ -1,5 +1,5 @@
-import type { TreeController, TreeGet, TreeService } from '../api/response/tree'
-import { flatten, type TreeNode } from './tree'
+import type { TreeController, TreeDtoFile, TreeGet, TreeService } from '../api/response/tree'
+import { flatten, nodeKey, type TreeNode } from './tree'
 
 export class ListOrder {
   private lists = new Map<string, string[]>()
@@ -9,10 +9,7 @@ export class ListOrder {
   }
 
   forget(node: TreeNode): void {
-    for (const { key } of flatten([node])) {
-      this.lists.delete(key)
-      this.lists.delete(dtosKey(key))
-    }
+    for (const { key } of flatten([node])) this.lists.delete(key)
   }
 
   private service(s: TreeService): TreeService {
@@ -20,12 +17,17 @@ export class ListOrder {
       ...s,
       entities: this.keep(`entities:${s.id}`, s.entities),
       controllers: this.keep(`controllers:${s.id}`, s.controllers).map((c) => this.controller(c)),
+      requests: this.keep(nodeKey('dtoSection', s.id, 'request'), s.requests).map((f) => this.file(f)),
+      responses: this.keep(nodeKey('dtoSection', s.id, 'response'), s.responses).map((f) => this.file(f)),
     }
   }
 
   private controller(c: TreeController): TreeController {
-    const key = `controller:${c.id}`
-    return { ...c, endpoints: this.keep(key, c.endpoints), dtos: this.keep(dtosKey(key), c.dtos) }
+    return { ...c, endpoints: this.keep(`controller:${c.id}`, c.endpoints) }
+  }
+
+  private file(f: TreeDtoFile): TreeDtoFile {
+    return { ...f, dtos: this.keep(`dtoFile:${f.id}`, f.dtos) }
   }
 
   private keep<T extends { id: string }>(key: string, items: T[]): T[] {
@@ -35,8 +37,4 @@ export class ListOrder {
     this.lists.set(key, kept.map((item) => item.id))
     return kept
   }
-}
-
-function dtosKey(controllerKey: string): string {
-  return `dtos/${controllerKey}`
 }

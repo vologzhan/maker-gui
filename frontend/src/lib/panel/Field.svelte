@@ -5,6 +5,7 @@
   import { reportSaveError } from '../actions'
   import Checkbox from '../ui/Checkbox.svelte'
   import Select from '../ui/Select.svelte'
+  import type { SelectGroup } from '../ui/selectGroup'
   import TextInput from '../ui/TextInput.svelte'
   import Message from '../ui/Message.svelte'
   import { issueNode, liveErrors, newFieldId } from '../issues.svelte'
@@ -18,6 +19,7 @@
     kind = 'text',
     value,
     options = [],
+    groups = [],
     optionLabel = (option: string) => option,
     placeholder = '',
     message = '',
@@ -32,6 +34,7 @@
     kind?: FieldKind
     value: Value
     options?: string[]
+    groups?: SelectGroup[]
     optionLabel?: (option: string) => string
     placeholder?: string
     message?: string
@@ -107,7 +110,7 @@
   {#if kind === 'checkbox'}
     <Checkbox {label} checked={local as boolean} disabled={disabled || busy} onchange={(v) => commit(v, 'change')} />
   {:else if kind === 'select'}
-    <Select {label} {options} {optionLabel} disabled={disabled || busy} invalid={needsValue || error !== null} value={local as string} onchange={(v) => commit(v, 'change')} />
+    <Select {label} {options} {groups} {optionLabel} disabled={disabled || busy} invalid={needsValue || error !== null} value={local as string} onchange={(v) => commit(v, 'change')} />
   {:else}
     <TextInput
       {label}

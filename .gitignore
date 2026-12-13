@@ -1,2 +1,4 @@
 /.idea
 /.task
+/backend/embed/*
+!/backend/embed/.gitkeep

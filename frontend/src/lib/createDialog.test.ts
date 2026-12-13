@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createTitle, emptyValues, initialValues, withLink, withName, linkTableOptions, type CreateKind, type CreateValues } from './createDialog'
+import { NO_SOURCES } from './fieldType'
+import { createTitle, emptyValues, initialValues, NEW_FILE, withLink, withName, linkTableOptions, type CreateKind, type CreateValues } from './createDialog'
 import type { TreeNode } from './tree'
 
 function values(change: Partial<CreateValues> = {}): CreateValues {
@@ -7,12 +8,12 @@ function values(change: Partial<CreateValues> = {}): CreateValues {
 }
 
 function node(kind: TreeNode['kind'], name: string, children: TreeNode[] = [], draft = false): TreeNode {
-  return { key: `${kind}:${name}`, kind, id: name, saved_name: '', name, path: [], menu: 'item', draft, errors: [], parent: null, children, data: null } as TreeNode
+  return { key: `${kind}:${name}`, kind, id: name, saved_name: '', name, path: [], section: null, menu: 'item', draft, errors: [], parent: null, children, data: null } as TreeNode
 }
 
 describe('окно создания (№11, №18)', () => {
   it('новое окно: имя и путь пустые, метод GET', () => {
-    expect(emptyValues()).toEqual({ name: '', path: '', method: 'GET', m2m: false, links: ['', ''], template: '', type: '' })
+    expect(emptyValues()).toEqual({ name: '', path: '', method: 'GET', m2m: false, links: ['', ''], template: '', type: '', dtoId: '', file: '', fileName: '' })
   })
 
   it('имя по умолчанию следует за выбранными таблицами, пока не изменено вручную', () => {
@@ -61,10 +62,24 @@ describe('окно создания: путь следует за именем (
 })
 
 describe('окно создания поля', () => {
-  it('тип по умолчанию — первый из скалярных типов и типов DTO', () => {
-    const request = { kind: 'field' as const, anchor: node('endpoint', 'get'), part: 'request' as const, method: 'GET', dtoNames: ['tag'] }
-    expect(initialValues(request, ['string', 'int']).type).toBe('string')
-    expect(initialValues(request, []).type).toBe('tag')
+  it('тип по умолчанию — первый из типов, Dto не выбран', () => {
+    const request = { kind: 'field' as const, anchor: node('dto', 'tag'), sources: NO_SOURCES, groups: [] }
+    expect(initialValues(request, ['object', 'int'])).toMatchObject({ type: 'object', dtoId: '' })
+    expect(initialValues(request, []).type).toBe('')
+  })
+})
+
+describe('окно создания Dto из endpoint', () => {
+  const files = [{ id: 'f-product', name: 'product' }, { id: 'f-orders', name: 'orders' }]
+
+  it('файл по умолчанию — с именем контроллера', () => {
+    const request = { kind: 'endpointDto' as const, anchor: node('endpoint', 'search'), section: 'request' as const, files, controllerName: 'product' }
+    expect(initialValues(request, [])).toMatchObject({ file: 'f-product', fileName: 'product' })
+  })
+
+  it('файла с именем контроллера нет — новый файл с этим именем', () => {
+    const request = { kind: 'endpointDto' as const, anchor: node('endpoint', 'search'), section: 'request' as const, files: [], controllerName: 'product' }
+    expect(initialValues(request, [])).toMatchObject({ file: NEW_FILE, fileName: 'product' })
   })
 })
 

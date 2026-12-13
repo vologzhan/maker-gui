@@ -4,8 +4,8 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"github.com/vologzhan/maker-gui/backend/models"
-	"github.com/vologzhan/maker-gui/backend/util/typeconv"
+	"github.com/vologzhan/maker-gui/models"
+	"github.com/vologzhan/maker-gui/util/typeconv"
 )
 
 // LinkRequest — выбор пользователя в окне связанных сущностей (№8, №20): Preview — только
@@ -18,7 +18,7 @@ type LinkRequest struct {
 
 // DeleteTable удаляет таблицу id — записанную или черновик — со связанными сущностями по выбору
 // req (TASK п. 4, №1, №2, №18, №20). Не nil-список — ничего не записано: нужен (новый) выбор.
-func (r *Repository) DeleteTable(id uuid.UUID, req LinkRequest) (*models.LinkList, error) {
+func (r *Repositories) DeleteTable(id uuid.UUID, req LinkRequest) (*models.LinkList, error) {
 	serviceId, err := r.tableService(id)
 	if err != nil {
 		return nil, err
@@ -44,7 +44,7 @@ func (r *Repository) DeleteTable(id uuid.UUID, req LinkRequest) (*models.LinkLis
 }
 
 // tableService — сервис записанной таблицы или черновика таблицы id; нет ни того, ни другого — 404.
-func (r *Repository) tableService(id uuid.UUID) (uuid.UUID, error) {
+func (r *Repositories) tableService(id uuid.UUID) (uuid.UUID, error) {
 	if e, ok := r.entities[id]; ok {
 		return e.Service().Id(), nil
 	}
@@ -80,7 +80,7 @@ func (p *deleteOps) written() bool {
 }
 
 // deletePlan — действия ops; ссылки на root разрываются, сама root удаляется; проверка до первой мутации.
-func (r *Repository) deletePlan(serviceId, root uuid.UUID, g models.LinkGraph, ops []models.LinkOp) (*deleteOps, error) {
+func (r *Repositories) deletePlan(serviceId, root uuid.UUID, g models.LinkGraph, ops []models.LinkOp) (*deleteOps, error) {
 	p := &deleteOps{
 		gone: map[uuid.UUID]bool{root: true}, refs: map[string]uuid.UUID{}, graph: g,
 		draftLinks: map[uuid.UUID][]int{},
@@ -117,7 +117,7 @@ func (r *Repository) deletePlan(serviceId, root uuid.UUID, g models.LinkGraph, o
 }
 
 // addTable — таблица id к удалению; её черновики (и черновики колонок) удаляются после записи.
-func (p *deleteOps) addTable(r *Repository, id uuid.UUID) {
+func (p *deleteOps) addTable(r *Repositories, id uuid.UUID) {
 	if e, ok := r.entities[id]; ok {
 		p.tables = append(p.tables, e)
 	}
@@ -127,7 +127,7 @@ func (p *deleteOps) addTable(r *Repository, id uuid.UUID) {
 // addColumn — действие над колонкой: у записанной Unlink разрывает ссылку на диске, только если
 // её цель удаляется; черновик поверх неё теряет цель по тому же правилу (№18). Колонки связки-
 // черновика с целями ещё нет: Unlink разрывает её цель (Р4).
-func (p *deleteOps) addColumn(r *Repository, op models.LinkOp) error {
+func (p *deleteOps) addColumn(r *Repositories, op models.LinkOp) error {
 	if op.Kind == models.OpDeleteTable || op.Kind == models.OpUnlinkTable {
 		return nil
 	}
@@ -172,7 +172,7 @@ func (p *deleteOps) unlinkedType(ref string) typeconv.ColumnType {
 
 // applyDelete — записанное одной правкой таблиц (один Flush, одна миграция): колонки разрываются, удаляются, затем связки и сама таблица. После записи меняются
 // черновики (№18, №20), затем обычный settle.
-func (r *Repository) applyDelete(serviceId uuid.UUID, p *deleteOps) error {
+func (r *Repositories) applyDelete(serviceId uuid.UUID, p *deleteOps) error {
 	if p.written() {
 		s := r.services[serviceId]
 		err := r.writeDraft(func() error {
@@ -190,7 +190,7 @@ func (r *Repository) applyDelete(serviceId uuid.UUID, p *deleteOps) error {
 
 // afterDelete — черновики после записи (№18): ссылки на удаляемую таблицу становятся int/uuid по её PK,
 // связки после Unlink — обычными таблицами, связки-черновики разбиваются (Р4), удалённое — без черновиков.
-func (r *Repository) afterDelete(p *deleteOps) {
+func (r *Repositories) afterDelete(p *deleteOps) {
 	for _, id := range p.draftUnlink {
 		if d := r.attrDrafts.find(id); d != nil && d.Values.Type.Name == typeconv.ColumnFk && p.goneRef(d.Values.FkTable) {
 			d.Values.Type = p.unlinkedType(d.Values.FkTable)
@@ -208,7 +208,7 @@ func (r *Repository) afterDelete(p *deleteOps) {
 	}
 }
 
-func (r *Repository) deleteWritten(s *models.Service, p *deleteOps) error {
+func (r *Repositories) deleteWritten(s *models.Service, p *deleteOps) error {
 	for _, e := range p.plain {
 		if _, err := e.SetLinks(false, nil, nil); err != nil {
 			return err
@@ -236,7 +236,7 @@ func (r *Repository) deleteWritten(s *models.Service, p *deleteOps) error {
 }
 
 // plainDrafts — черновики таблицы id и её колонок без признаков связки m2m.
-func (r *Repository) plainDrafts(id uuid.UUID) {
+func (r *Repositories) plainDrafts(id uuid.UUID) {
 	if d := r.entityDrafts.find(id); d != nil {
 		d.Values.M2m, d.Values.LinkColumns = false, nil
 		d.WriteErrors = nil
@@ -250,7 +250,7 @@ func (r *Repository) plainDrafts(id uuid.UUID) {
 // splitDraftLink — Unlink связки-черновика d (Р4, №32): вместо целей — две колонки-черновика: у
 // разорванных целей slots — int/uuid по PK цели, у оставшейся — FK. Имена — автоимена целей по
 // снимку до правки, у безымянной цели имя пустое.
-func (r *Repository) splitDraftLink(d *Draft[models.EntityValues], slots []int, p *deleteOps) {
+func (r *Repositories) splitDraftLink(d *Draft[models.EntityValues], slots []int, p *deleteOps) {
 	taken := draftNames(r.attrDrafts.children(d.Id), columnName)
 	for i, ref := range d.Values.LinkTables {
 		v := models.AttributeValues{Type: typeconv.ColumnType{Name: typeconv.ColumnFk}, FkTable: ref}

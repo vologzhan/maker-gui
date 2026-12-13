@@ -11,8 +11,8 @@ const ROW_RE = (heading: string, label: string) =>
 
 function serviceNode(fixed: boolean, over: Partial<TreeService> = {}): TreeNode {
   const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
-    id: 'svc', name: 'maker-gui', template: 'maker', has_entities: false, has_controllers: true,
-    has_fields: true, fixed, entities: [], controllers: [], ...over,
+    id: 'svc', name: 'maker-gui', template: 'maker', has_entities: false, has_api: true, requests: [], responses: [],
+    fixed, entities: [], controllers: [], ...over,
   }
   const data: TreeGet = { templates: [], field_types: [], column_types: [], services: [svc] }
   const node = flatten(buildTree(data)).find((n) => n.kind === 'service')
@@ -41,29 +41,29 @@ describe('ServicePanel: шаблон в строке заголовка, раз�
   })
 
   it('каждый раздел — строка списка (ListRow, подсветка при наведении)', () => {
-    const svc = { has_entities: true, controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [] }], entities: [{ draft: false, errors: [], id: 'e', saved_name: '', name: 'e', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }] }
+    const svc = { has_entities: true, controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', endpoints: [] }], entities: [{ draft: false, errors: [], id: 'e', saved_name: '', name: 'e', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }] }
     const html = strip(render(ServicePanel, { props: { node: serviceNode(false, svc) } }).body)
-    expect(html).toMatch(/<li class="list-row[^"]*">(?:(?!<\/li>)[\s\S])*?>Controllers<\/a>(?:(?!<\/li>)[\s\S])*?· 1(?:(?!<\/li>)[\s\S])*?<\/li>\s*<li class="list-row[^"]*">(?:(?!<\/li>)[\s\S])*?>Tables<\/a>/)
+    expect(html).toMatch(/<li class="list-row[^"]*">(?:(?!<\/li>)[\s\S])*?>API<\/a>(?:(?!<\/li>)[\s\S])*?· 3(?:(?!<\/li>)[\s\S])*?<\/li>\s*<li class="list-row[^"]*">(?:(?!<\/li>)[\s\S])*?>Tables<\/a>/)
   })
 })
 
 const section = (name: string, n: number) => new RegExp(`>${name}</a>\\s*<span class="cell[^"]*">· ${n}</span>`)
 
 describe('ServicePanel: ссылки разделов со счётчиками (TASK 1.3, FAQ 9)', () => {
-  const ctl = { draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', dtos: [], endpoints: [] }
+  const ctl = { draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', endpoints: [] }
   const ent = (id: string) => ({ draft: false, errors: [], id, saved_name: '', name: id, attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] })
 
   it('одна группа и две таблицы: «Контроллеры · 1» и «Таблицы · 2» в одной строке', () => {
     const node = serviceNode(false, { has_entities: true, controllers: [ctl], entities: [ent('a'), ent('b')] })
     const html = strip(render(ServicePanel, { props: { node } }).body)
-    expect(html).toMatch(section('Controllers', 1))
+    expect(html).toMatch(section('API', 3))
     expect(html).toMatch(section('Tables', 2))
-    expect(html.indexOf('>Controllers<')).toBeLessThan(html.indexOf('>Tables<'))
+    expect(html.indexOf('>API<')).toBeLessThan(html.indexOf('>Tables<'))
   })
 
   it('без таблиц: ссылки «Таблицы» нет', () => {
     const html = strip(render(ServicePanel, { props: { node: serviceNode(false, { has_entities: false, controllers: [ctl] }) } }).body)
-    expect(html).toMatch(section('Controllers', 1))
+    expect(html).toMatch(section('API', 3))
     expect(html).not.toContain('>Tables<')
   })
 
@@ -74,7 +74,7 @@ describe('ServicePanel: ссылки разделов со счётчиками 
     expect(at('<h2>maker-gui</h2>')).toBeGreaterThanOrEqual(0)
     expect(at('<h2>maker-gui</h2>')).toBeLessThan(at('aria-label="Template"'))
     expect(at('aria-label="Template"')).toBeLessThan(at('class="title'))
-    expect(at('class="title')).toBeLessThan(at('>Controllers<'))
+    expect(at('class="title')).toBeLessThan(at('>API<'))
   })
 
   it('поле называется «Имя», текста «Имя сервиса» нет (TASK 11)', () => {

@@ -42,11 +42,15 @@
   const KIND_ICON: Partial<Record<TreeNode['kind'], IconDef>> = {
     services: icons.folder,
     service: icons.folder,
+    api: icons.folder,
     controllers: icons.folder,
     entities: icons.folder,
+    dtoSection: icons.folder,
     controller: icons.folder,
     entity: icons.letterT,
     endpoint: icons.letterC,
+    dtoFile: icons.letterF,
+    dto: icons.letterD,
   }
   const kindIcon = $derived(KIND_ICON[node.kind])
   const service = $derived(node.kind === 'service' ? (node.data as TreeService) : null)

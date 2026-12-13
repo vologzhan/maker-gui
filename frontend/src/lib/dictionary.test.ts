@@ -7,7 +7,7 @@ describe('подписи + и корзины (FAQ 13)', () => {
     expect(addLabel('controller')).toBe('Add controller')
     expect(addLabel('entity')).toBe('Add table')
     expect(addLabel('endpoint')).toBe('Add endpoint')
-    expect(addLabel('dto')).toBe('Add dto type')
+    expect(addLabel('dto')).toBe('Add Dto')
     expect(addLabel('field')).toBe('Add field')
     expect(addLabel('column')).toBe('Add column')
   })
@@ -17,7 +17,7 @@ describe('подписи + и корзины (FAQ 13)', () => {
     expect(removeLabel('controller')).toBe('Delete controller')
     expect(removeLabel('entity')).toBe('Delete table')
     expect(removeLabel('endpoint')).toBe('Delete endpoint')
-    expect(removeLabel('dto')).toBe('Delete dto type')
+    expect(removeLabel('dto')).toBe('Delete Dto')
     expect(removeLabel('field')).toBe('Delete field')
     expect(removeLabel('column')).toBe('Delete column')
   })
@@ -26,7 +26,7 @@ describe('подписи + и корзины (FAQ 13)', () => {
 describe('addProps: текст и подпись плюса', () => {
   it('текст — имя вида в именительном падеже, подпись — «Добавить <что>»', () => {
     expect(['service', 'controller', 'entity', 'endpoint', 'dto', 'field', 'column'].map((k) => addProps(k as never).text)).toEqual([
-      'Service', 'Controller', 'Table', 'Endpoint', 'Dto type', 'Field', 'Column',
+      'Service', 'Controller', 'Table', 'Endpoint', 'Dto', 'Field', 'Column',
     ])
   })
 
@@ -38,7 +38,7 @@ describe('addProps: текст и подпись плюса', () => {
 describe('noneLabel: пустой список — «No» и множественное число со строчной буквы, без точки', () => {
   it('выводится из many', () => {
     expect(noneLabel('column')).toBe('No columns')
-    expect(noneLabel('dto')).toBe('No dto types')
+    expect(noneLabel('dto')).toBe('No Dtos')
   })
 })
 
@@ -46,7 +46,7 @@ describe('plural: число и вид в одном тексте', () => {
   it('единственное и множественное число по ENTITY, строчными', () => {
     expect(plural('controller', 2)).toBe('2 controllers')
     expect(plural('endpoint', 1)).toBe('1 endpoint')
-    expect(plural('dto', 1)).toBe('1 dto type')
+    expect(plural('dto', 1)).toBe('1 Dto')
     expect(plural('column', 0)).toBe('0 columns')
   })
 })

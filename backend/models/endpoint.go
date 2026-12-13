@@ -1,26 +1,37 @@
 package models
 
 import (
-	"slices"
+	"maps"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker"
-	slicesHelper "github.com/vologzhan/maker-common/slices"
-	"github.com/vologzhan/maker-gui/backend/util/typeconv"
+	"github.com/vologzhan/maker-common/slices"
+	"github.com/vologzhan/maker-gui/util/typeconv"
 )
 
 const (
 	endpointName   = "name"
 	endpointMethod = "method"
 	endpointPath   = "path"
+	endpointBody   = "body"
+	// endpointHasRequest — у функции TS есть аргумент
+	endpointHasRequest = "has_request"
 )
+
+const (
+	// emptyType — тип запроса или ответа без Dto (№8)
+	emptyType = httpPackage + ".Empty"
+	// httpPackage — имя пакета util/http в файле endpoint
+	httpPackage = "http"
+)
+
+// endpointRefs — поле формы, в котором выбирается Dto раздела.
+var endpointRefs = map[Section]string{SectionRequest: "request_id", SectionResponse: "response_id"}
 
 type Endpoint struct {
 	node       *maker.Node
 	controller *Controller
-	request    []*Field
-	response   []*Field
 }
 
 func (e *Endpoint) Id() uuid.UUID           { return e.node.Id() }
@@ -47,96 +58,167 @@ func (e *Endpoint) FullPath() string {
 	return e.controller.Path() + e.Path()
 }
 
-// Request — поля request в порядке кода.
-func (e *Endpoint) Request() ([]*Field, error) { return e.fields(PartRequest) }
-
-// Response — поля response в порядке кода.
-func (e *Endpoint) Response() ([]*Field, error) { return e.fields(PartResponse) }
-
-func (e *Endpoint) fields(part Part) ([]*Field, error) {
-	list := &e.request
-	if part == PartResponse {
-		list = &e.response
+// Dto — выбранный Dto раздела; nil — http.Empty. Тип в коде, которого в разделе нет, — ошибка поля.
+func (e *Endpoint) Dto(section Section) (*Dto, error) {
+	typ := e.node.ValueString(string(section))
+	if typ == emptyType {
+		return nil, nil
 	}
 
-	if *list == nil {
-		fields, err := fieldsOf(e.node, part, e, nil)
-		if err != nil {
-			return nil, err
-		}
-		*list = fields
+	dto, err := e.controller.service.findDto(section, func(d *Dto) bool { return d.typeName() == typ })
+	if err != nil {
+		return nil, err
+	}
+	if dto == nil {
+		return nil, FieldErr(endpointRefs[section], "unknown type '%s'", typ)
 	}
 
-	return *list, nil
+	return dto, nil
 }
 
-func (e *Endpoint) Update(name, method, path string) error {
-	if err := e.controller.CheckEndpointNameFree(name); err != nil {
+// HandlerChanged — тело Handle написал человек: оно не равно заготовке maker (Р8).
+func (e *Endpoint) HandlerChanged() bool {
+	return e.node.ValueString(endpointBody) != handlerBody(e.node.ValueString(string(SectionResponse)))
+}
+
+// handlerBody — заготовка тела Handle: без Response — 204 (№8).
+func handlerBody(response string) string {
+	if response == emptyType {
+		return "\treturn nil, nil"
+	}
+
+	return "\tpanic(\"implement me\") // todo"
+}
+
+// HttpNameTaken — имя http в файле endpoint занято ручным импортом (net/http): http.Empty в нём не
+// соберётся, пока импорту не зададут псевдоним (Р10).
+func (e *Endpoint) HttpNameTaken() (bool, error) {
+	path, err := e.node.ImportPath(httpPackage)
+	if err != nil {
+		return false, err
+	}
+
+	return path != e.controller.service.node.ValueString(serviceModule)+"/util/http", nil
+}
+
+// Update меняет все значения endpoint. Тело Handle меняется вместе с Response, только пока это
+// нетронутая заготовка (№45).
+func (e *Endpoint) Update(v EndpointValues) error {
+	dtos, err := e.controller.service.endpointDtos(v)
+	if err != nil {
+		return err
+	}
+	if err := e.checkHttpName(dtos); err != nil {
 		return err
 	}
 
 	if e.HasPath() {
-		path = followPath(e.Name(), e.Path(), name, path, defaultEndpointPath)
+		v.Path = followPath(e.Name(), e.Path(), v.Name, v.Path, defaultEndpointPath)
 	}
+	values := newEndpointValues(v)
+	e.setDtoValues(values, dtos)
 
-	if err := e.node.SetValues(newEndpointValues(name, method, path)); err != nil {
-		return err
-	}
-
-	return e.syncPathFields()
+	return e.node.SetValues(values)
 }
 
-// syncPathFields приводит path-поля request к параметрам path (FAQ 36): новый
-// параметр — поле uuid, исчезнувший — поле удаляется, тип оставшихся сохраняется.
-// Обычное поле с именем нового параметра становится path-полем.
-func (e *Endpoint) syncPathFields() error {
-	if !e.node.HasNamespace(partNamespace[PartRequest]) {
-		return nil
-	}
-
-	fields, err := e.Request()
-	if err != nil {
-		return err
-	}
-
-	params := typeconv.PathParams(e.Path())
-
-	for _, f := range slices.Clone(fields) {
-		if f.isPath() && !slices.Contains(params, f.Name()) {
-			if err := f.delete(); err != nil {
-				return err
-			}
+// checkHttpName — раздел, который становится пустым, требует свободного имени http.
+func (e *Endpoint) checkHttpName(dtos map[Section]*Dto) error {
+	for _, section := range Sections {
+		if dtos[section] != nil || e.node.ValueString(string(section)) == emptyType {
+			continue
 		}
-	}
-
-	for _, param := range params {
-		if err := e.addPathField(param); err != nil {
+		taken, err := e.HttpNameTaken()
+		if err != nil {
 			return err
+		}
+		if taken {
+			return FieldErr(endpointRefs[section], "name 'http' in the file of endpoint '%s' is taken by another import: give net/http an alias", e.Name())
 		}
 	}
 
 	return nil
 }
 
-func (e *Endpoint) addPathField(param string) error {
-	for _, f := range e.request {
-		if f.Name() != param {
-			continue
-		}
-		if f.isPath() {
-			return nil
-		}
+// setDtoValues добавляет к values Dto разделов dtos и нетронутую заготовку тела под новый Response.
+func (e *Endpoint) setDtoValues(values map[string]string, dtos map[Section]*Dto) {
+	for section, dto := range dtos {
+		maps.Copy(values, endpointDtoValues(section, dto))
+	}
+	if response, ok := values[string(SectionResponse)]; ok && !e.HandlerChanged() {
+		values[endpointBody] = handlerBody(response)
+	}
+}
 
-		tag, err := typeconv.SourceTag(typeconv.SourcePath)
-		if err != nil {
-			return err
-		}
-		return f.node.SetValues(map[string]string{fieldTag: tag})
+// DropDto убирает выбор раздела при удалении Dto (№20). В отличие от Update проходит и при занятом
+// имени http: такой файл человек правит сам (Р10).
+func (e *Endpoint) DropDto(section Section) error {
+	values := map[string]string{}
+	e.setDtoValues(values, map[Section]*Dto{section: nil})
+
+	return e.node.SetValues(values)
+}
+
+// endpointDtoValues — Go- и TS-типы раздела section; dto == nil — раздел пуст.
+func endpointDtoValues(section Section, dto *Dto) map[string]string {
+	typ, name, full := emptyType, "", "void"
+	if dto != nil {
+		typ, name, full = dto.typeName(), dto.goName(), dto.typeName()
 	}
 
-	_, err := newEndpointField(e, PartRequest, uuid.New(), param, typeconv.FieldType{Name: "uuid"}, typeconv.SourcePath)
+	if section == SectionRequest {
+		return map[string]string{
+			string(section):    typ,
+			"request_ts":       name,
+			endpointHasRequest: typeconv.BoolToString(dto != nil),
+		}
+	}
 
-	return err
+	return map[string]string{string(section): typ, "response_ts": full}
+}
+
+// endpointDtos — Dto, выбранные в v; ключи — оба раздела, пустой раздел — nil.
+func (s *Service) endpointDtos(v EndpointValues) (map[Section]*Dto, error) {
+	out := map[Section]*Dto{}
+	for _, section := range Sections {
+		id := *v.dto(section)
+		out[section] = nil
+		if id == uuid.Nil {
+			continue
+		}
+		dto, err := s.FindDto(section, id)
+		if err != nil {
+			return nil, err
+		}
+		if dto == nil {
+			return nil, FieldErr(endpointRefs[section], "Dto is not found in %s", section)
+		}
+		out[section] = dto
+	}
+
+	return out, nil
+}
+
+// DtoEndpoints — endpoint всех контроллеров, у которых выбран Dto d.
+func (s *Service) DtoEndpoints(d *Dto) ([]*Endpoint, error) {
+	controllers, err := s.Controllers()
+	if err != nil {
+		return nil, err
+	}
+
+	var out []*Endpoint
+	for _, c := range controllers {
+		endpoints, err := c.Endpoints()
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range endpoints {
+			if e.node.ValueString(string(d.Section())) == d.typeName() {
+				out = append(out, e)
+			}
+		}
+	}
+
+	return out, nil
 }
 
 func (e *Endpoint) Delete() error {
@@ -144,17 +226,24 @@ func (e *Endpoint) Delete() error {
 		return err
 	}
 
-	e.controller.endpoints = slicesHelper.Delete(e.controller.endpoints, e)
+	e.controller.endpoints = slices.Delete(e.controller.endpoints, e)
 
 	return e.controller.syncHasEndpoints()
 }
 
-func NewEndpoint(controller *Controller, id uuid.UUID, name, method, path string) (*Endpoint, error) {
-	if err := controller.CheckEndpointNameFree(name); err != nil {
+func NewEndpoint(controller *Controller, id uuid.UUID, v EndpointValues) (*Endpoint, error) {
+	if _, err := controller.Endpoints(); err != nil {
 		return nil, err
 	}
-
-	values := newEndpointValues(name, method, path)
+	dtos, err := controller.service.endpointDtos(v)
+	if err != nil {
+		return nil, err
+	}
+	values := newEndpointValues(v)
+	for section, dto := range dtos {
+		maps.Copy(values, endpointDtoValues(section, dto))
+	}
+	values[endpointBody] = handlerBody(values[string(SectionResponse)])
 
 	node, err := controller.node.CreateChild("endpoint", id, values)
 	if err != nil {
@@ -162,27 +251,11 @@ func NewEndpoint(controller *Controller, id uuid.UUID, name, method, path string
 	}
 
 	endpoint := newEndpoint(node, controller)
-	endpoint.request = []*Field{}
-	endpoint.response = []*Field{}
 	if err := controller.syncHasEndpoints(); err != nil {
 		return nil, err
 	}
 
-	return endpoint, endpoint.syncPathFields()
-}
-
-// CheckEndpointNameFree — имя endpoint не занято DTO-типом контроллера (одно имя Go-типа).
-// Совпадение с другими endpoint проверяет repository.EndpointErrors.
-func (c *Controller) CheckEndpointNameFree(name string) error {
-	dto, err := c.FindDto(name)
-	if err != nil {
-		return err
-	}
-	if dto != nil {
-		return NameTaken("name", "DTO type '%s' already exists in controller '%s'", dto.Name(), c.Name())
-	}
-
-	return nil
+	return endpoint, nil
 }
 
 func newEndpoint(node *maker.Node, controller *Controller) *Endpoint {
@@ -192,11 +265,11 @@ func newEndpoint(node *maker.Node, controller *Controller) *Endpoint {
 	return endpoint
 }
 
-func newEndpointValues(name, method, path string) map[string]string {
+func newEndpointValues(v EndpointValues) map[string]string {
 	return map[string]string{
-		endpointName:   name,
-		endpointMethod: methodValue(method),
-		endpointPath:   path,
+		endpointName:   v.Name,
+		endpointMethod: methodValue(v.Method),
+		endpointPath:   v.Path,
 	}
 }
 

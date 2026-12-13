@@ -46,6 +46,23 @@ func RefErrors(field, value, kind string, written []string, drafts map[uuid.UUID
 	return bad(field, "%s '%s' not found", kind, value)
 }
 
+// DtoRefErrors — ошибка ссылки id на Dto раздела section: незаписанный черновик (drafts: id → имя) —
+// «not saved», ни записанного (written), ни черновика — «not found»; uuid.Nil — без ошибки.
+func DtoRefErrors(field string, section Section, id uuid.UUID, written []uuid.UUID, drafts map[uuid.UUID]string) FieldErrors {
+	if id == uuid.Nil || slices.Contains(written, id) {
+		return nil
+	}
+	name, ok := drafts[id]
+	switch {
+	case !ok:
+		return bad(field, "Dto is not found in %s", section)
+	case name == "":
+		return FieldErrors{{Name: field, Message: "Dto is not saved", unsaved: true}}
+	}
+
+	return FieldErrors{{Name: field, Message: fmt.Sprintf("Dto '%s' is not saved", name), unsaved: true}}
+}
+
 // IsDraftRef — значение ссылки — id черновика, а не имя.
 func IsDraftRef(value string) bool {
 	_, err := uuid.Parse(value)

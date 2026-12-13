@@ -73,42 +73,58 @@ describe('entityUpdate', () => {
   })
 })
 
-const controller: TreeController = { draft: false, errors: [], id: 'ctl', saved_name: '', name: 'field', path: '/api/field', endpoints: [], dtos: [] }
+const controller: TreeController = { draft: false, errors: [], id: 'ctl', saved_name: '', name: 'field', path: '/api/field', endpoints: [] }
 
 describe('controllerUpdate', () => {
   it('переименование шлёт текущий путь: следует ли он за именем, решает бэкенд (FAQ 15)', () => {
-    expect(controllerUpdate(controller, { name: 'form' })).toEqual({ id: 'ctl', name: 'form', path: '/api/field' })
+    expect(controllerUpdate(controller, { name: 'form' })).toEqual({ id: 'ctl', name: 'form', path: '/api/field', version: '', choices: [] })
     const snake = { ...controller, name: 'foo_bar', path: '/api/foo_bar' }
-    expect(controllerUpdate(snake, { name: 'baz' })).toEqual({ id: 'ctl', name: 'baz', path: '/api/foo_bar' })
+    expect(controllerUpdate(snake, { name: 'baz' })).toMatchObject({ id: 'ctl', name: 'baz', path: '/api/foo_bar' })
   })
 
   it('смена пути без имени не трогает имя', () => {
-    expect(controllerUpdate(controller, { path: '/x' })).toEqual({ id: 'ctl', name: 'field', path: '/x' })
+    expect(controllerUpdate(controller, { path: '/x' })).toMatchObject({ id: 'ctl', name: 'field', path: '/x' })
   })
 })
 
 const endpoint: TreeEndpoint = { 
   id: 'ep', saved_name: '', name: 'create', method: 'Post', path: '/create', full_path: '/api/field/create',
-  draft: false, errors: [], request: [], response: [],
+  draft: false, errors: [], request_id: null, response_id: null,
 }
 
 describe('endpointUpdate', () => {
   it('метод уходит в верхнем регистре', () => {
-    expect(endpointUpdate(endpoint, { name: 'make' })).toEqual({ id: 'ep', name: 'make', method: 'POST', path: '/create' })
+    expect(endpointUpdate(endpoint, { name: 'make' })).toEqual({ id: 'ep', name: 'make', method: 'POST', path: '/create', version: '', choices: [] })
   })
 
   it('смена метода не меняет путь', () => {
-    expect(endpointUpdate(endpoint, { method: 'PUT' })).toEqual({ id: 'ep', name: 'create', method: 'PUT', path: '/create' })
+    expect(endpointUpdate(endpoint, { method: 'PUT' })).toMatchObject({ id: 'ep', name: 'create', method: 'PUT', path: '/create' })
+  })
+
+  it('Request и Response сохраняются; null снимает выбор (undefined в запросе)', () => {
+    const chosen = { ...endpoint, request_id: 'req', response_id: 'res' }
+    expect(endpointUpdate(chosen, { name: 'x' })).toMatchObject({ request_id: 'req', response_id: 'res' })
+    expect(endpointUpdate(chosen, { request_id: null }).request_id).toBeUndefined()
+    expect(endpointUpdate(chosen, { response_id: 'other' }).response_id).toBe('other')
   })
 })
 
-const bodyField: TreeField = { id: 'f', saved_name: '', name: 'title', type: 'string', array: false, optional: false, source: 'body', draft: false, errors: [] }
+const bodyField: TreeField = { id: 'f', saved_name: '', name: 'title', type: 'string', array: false, optional: false, header: '', draft: false, errors: [],
+  from_path: false, from_header: false, from_body: true, from_query: false, dto_id: null }
 
 describe('fieldUpdate', () => {
   it('меняет тип, остальное берётся из текущих данных', () => {
     expect(fieldUpdate(bodyField, { type: 'int' })).toEqual({
-      id: 'f', name: 'title', type: 'int', array: false, optional: false, source: 'body',
+      id: 'f', name: 'title', type: 'int', array: false, optional: false, header: '',
+      from_path: false, from_header: false, from_body: true, from_query: false,
     })
+  })
+
+  it('источники меняются флагами; пустой dto_id уходит без поля', () => {
+    const query = fieldUpdate(bodyField, { from_body: false, from_query: true, from_header: false })
+    expect(query).toMatchObject({ from_body: false, from_query: true })
+    expect(query.dto_id).toBeUndefined()
+    expect(fieldUpdate({ ...bodyField, dto_id: 'd' }, {}).dto_id).toBe('d')
   })
 })
 
