@@ -25,7 +25,7 @@
 
 </script>
 
-<div class="dto">
+<div class="dto" data-row={d.id}>
   <div class="head">
     <ControlRow gap="large">
       <NameField name={d.name} message={fieldMessage(d.errors, 'name')} onsave={(name) => saveForm(() => dto.update({ id: d.id, name }))} />

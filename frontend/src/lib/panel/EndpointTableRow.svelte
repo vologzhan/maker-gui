@@ -26,7 +26,7 @@
   const path = follower(ENDPOINT_PATH, () => d.name, () => d.path)
 </script>
 
-<tr>
+<tr data-row={node.key}>
   <td>
     <Field
       hideLabel

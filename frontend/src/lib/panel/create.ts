@@ -6,13 +6,21 @@ import { service } from '../../api/controller/service'
 import { dto } from '../../api/controller/dto'
 import { field } from '../../api/controller/field'
 import { saveOrReport } from '../actions'
+import { focusRow } from '../focusRow'
 import { typeOptions } from '../fieldType'
 import { treeStore } from '../state.svelte'
 import { createColumnBody, timestampColumnBody, type TimestampColumn } from './columnRows'
 import { createFieldBody, type TablePart } from './fieldRows'
+import { HTTP_METHODS } from './requests'
+
+async function addRow(send: (id: string) => Promise<unknown>, rowKey = (id: string) => id): Promise<void> {
+  const id = crypto.randomUUID()
+  await saveOrReport(() => send(id))
+  await focusRow(rowKey(id))
+}
 
 export function addColumn(entityId: string) {
-  return saveOrReport(() => attribute.create(createColumnBody(entityId, crypto.randomUUID(), treeStore.columnTypes[0] ?? '')))
+  return addRow((id) => attribute.create(createColumnBody(entityId, id, treeStore.columnTypes[0] ?? '')))
 }
 
 export async function addLinkColumn(entityId: string, table: string): Promise<string | null> {
@@ -28,30 +36,30 @@ export async function addLinkColumn(entityId: string, table: string): Promise<st
 }
 
 export function addTimestampColumn(entityId: string, column: TimestampColumn) {
-  return saveOrReport(() => attribute.create(timestampColumnBody(entityId, crypto.randomUUID(), column)))
+  return addRow((id) => attribute.create(timestampColumnBody(entityId, id, column)))
 }
 
 export function addField(parentId: string, part: TablePart, method: string, dtoNames: string[]) {
   const types = typeOptions(treeStore.fieldTypes, dtoNames)
-  return saveOrReport(() => field.create(createFieldBody(parentId, part, crypto.randomUUID(), types[0] ?? '', method)))
+  return addRow((id) => field.create(createFieldBody(parentId, part, id, types[0] ?? '', method)))
 }
 
 export function addDto(controllerId: string) {
-  return saveOrReport(() => dto.create({ controller_id: controllerId, id: crypto.randomUUID(), name: '', draft: true }))
+  return addRow((id) => dto.create({ controller_id: controllerId, id, name: '', draft: true }))
 }
 
 export function addDraftService() {
-  return saveOrReport(() => service.create({ id: crypto.randomUUID(), name: '', template: treeStore.templates[0] ?? '', draft: true }))
+  return addRow((id) => service.create({ id, name: '', template: treeStore.templates[0] ?? '', draft: true }), (id) => `service:${id}`)
 }
 
 export function addDraftController(serviceId: string) {
-  return saveOrReport(() => controller.create({ service_id: serviceId, id: crypto.randomUUID(), name: '', path: '', draft: true }))
+  return addRow((id) => controller.create({ service_id: serviceId, id, name: '', path: '', draft: true }), (id) => `controller:${id}`)
 }
 
 export function addDraftEntity(serviceId: string) {
-  return saveOrReport(() => entity.create({ service_id: serviceId, id: crypto.randomUUID(), name: '', link_tables: [], draft: true }))
+  return addRow((id) => entity.create({ service_id: serviceId, id, name: '', link_tables: [], draft: true }), (id) => `entity:${id}`)
 }
 
 export function addDraftEndpoint(controllerId: string) {
-  return saveOrReport(() => endpoint.create({ controller_id: controllerId, id: crypto.randomUUID(), name: '', method: '', path: '', draft: true }))
+  return addRow((id) => endpoint.create({ controller_id: controllerId, id, name: '', method: HTTP_METHODS[0], path: '', draft: true }), (id) => `endpoint:${id}`)
 }

@@ -40,7 +40,7 @@
 <EditTable heads={heads} empty={rows.length === 0} emptyText={noneLabel('field')}>
     {#each rows as row (row.field.id)}
       {@const f = row.field}
-      <tr>
+      <tr data-row={f.id}>
         <td>
           <NameField
             hideLabel

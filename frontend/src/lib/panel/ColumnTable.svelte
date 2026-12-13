@@ -48,7 +48,7 @@
     {#each rows as row (row.attribute.id)}
       {@const a = row.attribute}
       {@const suggested = typeDefault(a.type, a.nullable)}
-      <tr>
+      <tr data-row={a.id}>
         <td>
           <Field
             hideLabel
