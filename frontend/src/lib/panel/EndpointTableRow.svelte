@@ -2,18 +2,19 @@
   import { untrack } from 'svelte'
   import { fieldMessage } from '../ui/fieldErrors'
   import { setIssueNode } from '../issues.svelte'
-  import { FIELD, TEXT } from '../dictionary'
+  import { TEXT } from '../dictionary'
   import type { TreeController, TreeEndpoint } from '../../api/response/tree'
   import { endpoint } from '../../api/controller/endpoint'
   import { saveForm } from '../actions'
   import { type TreeNode } from '../tree'
   import RowActions from '../ui/RowActions.svelte'
-  import Field from './Field.svelte'
+  import NameField from './NameField.svelte'
+  import MethodField from '../ui/MethodField.svelte'
   import PathPair from './PathPair.svelte'
   import RemoveNodeButton from './RemoveNodeButton.svelte'
   import { nodeTarget } from './goTo'
   import { ancestor } from './fieldRows'
-  import { endpointUpdate, httpMethod, HTTP_METHODS } from './requests'
+  import { endpointUpdate } from './requests'
   import { ENDPOINT_PATH } from '../follow'
   import { follower } from '../follow.svelte'
 
@@ -28,25 +29,16 @@
 
 <tr data-row={node.key}>
   <td>
-    <Field
+    <NameField
       hideLabel
-      label={FIELD.name}
-      value={d.name}
+      name={d.name}
       message={fieldMessage(node.errors, 'name')}
       oninput={path.input}
-      onsave={(name) => saveForm(() => endpoint.update(endpointUpdate(d, { name: name as string })))}
+      onsave={(name) => saveForm(() => endpoint.update(endpointUpdate(d, { name })))}
     />
   </td>
   <td class="method">
-    <Field
-      hideLabel
-      label={FIELD.method}
-      kind="select"
-      options={HTTP_METHODS}
-      value={httpMethod(d.method)}
-      message={fieldMessage(node.errors, 'method')}
-      onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { method: v as string })))}
-    />
+    <MethodField hideLabel {node} />
   </td>
   <td>
     <PathPair prefix={groupPath} value={path.target} message={fieldMessage(node.errors, 'path')} onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v })))} />
@@ -62,6 +54,5 @@
   }
   td.method :global(select) {
     width: var(--input-width-narrow);
-    font-weight: 600;
   }
 </style>

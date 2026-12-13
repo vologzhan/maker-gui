@@ -2,8 +2,7 @@
   import { untrack } from 'svelte'
   import { fieldMessage } from '../ui/fieldErrors'
   import { setIssueNode } from '../issues.svelte'
-  import { FIELD } from '../dictionary'
-  import Field from './Field.svelte'
+  import NameField from './NameField.svelte'
   import type { TreeService } from '../../api/response/tree'
   import { service } from '../../api/controller/service'
   import { saveForm } from '../actions'
@@ -28,12 +27,11 @@
   <PageHeader {node}>
     {#snippet meta()}<div class="template"><ControlRow><TemplateField {node} /></ControlRow></div>{/snippet}
   </PageHeader>
-  <Field
-    label={FIELD.name}
-    value={data.name}
+  <NameField
+    name={data.name}
     disabled={fixed}
     message={fieldMessage(node.errors, 'name')}
-    onsave={(name) => saveForm(() => service.update(serviceUpdate(data, { name: name as string })))}
+    onsave={(name) => saveForm(() => service.update(serviceUpdate(data, { name })))}
   />
   <SectionLinks service={node} />
   <ComposeBlock {node} />

@@ -7,7 +7,7 @@
   import type { TreeNode } from '../tree'
   import RowActions from '../ui/RowActions.svelte'
   import CollapseBlock from './CollapseBlock.svelte'
-  import HeadName from './HeadName.svelte'
+  import NameField from './NameField.svelte'
   import RemoveNodeButton from './RemoveNodeButton.svelte'
   import SectionLinks from './SectionLinks.svelte'
   import TemplateField from './TemplateField.svelte'
@@ -21,7 +21,7 @@
   {@const data = child.data as TreeService}
   <CollapseBlock issueKey={child.key}>
     {#snippet head()}
-      <HeadName name={data.name} disabled={data.fixed} message={fieldMessage(data.errors, 'name')} onsave={(name) => saveForm(() => service.update(serviceUpdate(data, { name })))} />
+      <NameField hideLabel name={data.name} disabled={data.fixed} message={fieldMessage(data.errors, 'name')} onsave={(name) => saveForm(() => service.update(serviceUpdate(data, { name })))} />
       <TemplateField node={child} />
     {/snippet}
     {#snippet actions()}

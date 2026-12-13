@@ -7,7 +7,8 @@
   import { endpoint } from '../../api/controller/endpoint'
   import { saveForm } from '../actions'
   import { type TreeNode } from '../tree'
-  import Field from './Field.svelte'
+  import NameField from './NameField.svelte'
+  import MethodField from '../ui/MethodField.svelte'
   import FieldTable from './FieldTable.svelte'
   import PathPair from './PathPair.svelte'
   import ControlRow from '../ui/ControlRow.svelte'
@@ -18,7 +19,7 @@
   import { fieldAction } from '../nodeActions'
   import { ancestor, endpointDtoNames, hasFieldsOf } from './fieldRows'
   import type { TreeController } from '../../api/response/tree'
-  import { endpointUpdate, httpMethod, HTTP_METHODS } from './requests'
+  import { endpointUpdate } from './requests'
   import { ENDPOINT_PATH } from '../follow'
   import { follower } from '../follow.svelte'
 
@@ -35,22 +36,14 @@
 
 <div>
   <PageHeader {node} />
-  <Field
-    label={FIELD.name}
-    value={d.name}
+  <NameField
+    name={d.name}
     message={fieldMessage(node.errors, 'name')}
     oninput={path.input}
-    onsave={(name) => saveForm(() => endpoint.update(endpointUpdate(d, { name: name as string })))}
+    onsave={(name) => saveForm(() => endpoint.update(endpointUpdate(d, { name })))}
   />
   <ControlRow gap="large">
-    <Field
-      label={FIELD.method}
-      kind="select"
-      options={HTTP_METHODS}
-      value={httpMethod(d.method)}
-      message={fieldMessage(node.errors, 'method')}
-      onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { method: v as string })))}
-    />
+    <MethodField {node} />
     <div class="path-pair">
       <span class="title">{FIELD.path}</span>
       <PathPair prefix={groupPath} value={path.target} message={fieldMessage(node.errors, 'path')} onsave={(v) => saveForm(() => endpoint.update(endpointUpdate(d, { path: v })))} />

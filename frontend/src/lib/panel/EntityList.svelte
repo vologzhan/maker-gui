@@ -8,7 +8,7 @@
   import CollapseBlock from './CollapseBlock.svelte'
   import EntityColumns from './EntityColumns.svelte'
   import M2mRow from './M2mRow.svelte'
-  import HeadName from './HeadName.svelte'
+  import NameField from './NameField.svelte'
   import RemoveNodeButton from './RemoveNodeButton.svelte'
   import { nodeTarget } from './goTo'
 
@@ -19,7 +19,7 @@
   {@const data = child.data as TreeEntity}
   <CollapseBlock issueKey={child.key}>
     {#snippet head()}
-      <HeadName name={data.name} message={fieldMessage(data.errors, 'name')} onsave={(name) => saveForm(() => renameEntity(data, name))} />
+      <NameField hideLabel name={data.name} message={fieldMessage(data.errors, 'name')} onsave={(name) => saveForm(() => renameEntity(data, name))} />
     {/snippet}
     {#snippet actions()}
       <RowActions goTo={nodeTarget(child, TEXT.goToTable)}><RemoveNodeButton node={child} /></RowActions>
