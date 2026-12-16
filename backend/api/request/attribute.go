@@ -13,6 +13,8 @@ type AttributeCreate struct {
 	Type       string    `json:"type"`
 	Length     int       `json:"length"`
 	Unique     bool      `json:"unique"`
+	EkService  string    `json:"ek_service"`
+	EkTable    string    `json:"ek_table"`
 }
 
 type AttributeUpdate struct {
@@ -27,12 +29,16 @@ type AttributeUpdate struct {
 	Unique     bool         `json:"unique"`
 	Version    string       `json:"version"`
 	Choices    []LinkChoice `json:"choices"`
+	EkService  string       `json:"ek_service"`
+	EkTable    string       `json:"ek_table"`
 }
 
 type AttributeName struct {
-	EntityId uuid.UUID `json:"entity_id"`
-	Id       uuid.UUID `json:"id"`
-	FkTable  string    `json:"fk_table"`
+	EntityId  uuid.UUID `json:"entity_id"`
+	Id        uuid.UUID `json:"id"`
+	FkTable   string    `json:"fk_table"`
+	EkService string    `json:"ek_service"`
+	EkTable   string    `json:"ek_table"`
 }
 
 type AttributeDelete struct {

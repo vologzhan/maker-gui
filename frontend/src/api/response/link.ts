@@ -13,6 +13,7 @@ export type Link = {
   causes: types.Uuid[]
   owner: types.Uuid | null
   used_by: string[]
+  service: string
 }
 
 export type LinkNote = {
@@ -20,6 +21,7 @@ export type LinkNote = {
   kind: string
   text: string
   causes: types.Uuid[]
+  service: string
 }
 
 export type LinkList = {
@@ -27,5 +29,6 @@ export type LinkList = {
   links: response.Link[]
   endpoints: response.LinkNote[]
   manual: response.LinkNote[]
+  external: response.LinkNote[]
 }
 

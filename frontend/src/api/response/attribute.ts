@@ -21,5 +21,6 @@ export type AttributeLinked = {
   pk_type: string
   recreated: number
   not_null: boolean
+  external: response.LinkNote[]
 }
 

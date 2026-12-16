@@ -21,5 +21,5 @@ func (c *Delete) Handle(ctx context.Context, req request.ControllerDelete) (*res
 		return nil, err
 	}
 
-	return &response.ControllerDelete{Linked: response.Links(list)}, nil
+	return response.NewControllerDelete(list), nil
 }

@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"▶Service➡Module≔◀/api/controller"
+	"▶Service➡Module≔◀/client"
 	"▶Service➡Module≔◀/repository"
 	"▶Service➡Module≔◀/util/env"
 	"▶Service➡Module≔◀/util/migrate"
@@ -34,7 +35,8 @@ func main() {
 	server := echo.New()
 	server.Use(middleware.RequestLogger())
 
-	controller.New(server, rep)
+	clients := client.New(env.Clients())
+	controller.New(server, rep, clients)
 
 	if err := server.Start(":" + env.HttpPort()); err != nil {
 		log.Print(err)

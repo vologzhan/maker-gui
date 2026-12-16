@@ -3,11 +3,11 @@ import type { TreeAttribute, TreeController, TreeDto, TreeDtoFile, TreeEndpoint,
 import { columnRemoveDialog, dtoRemoveDialog, fieldRemoveDialog, removeDialog, removedParts } from './removeDialog'
 import { buildTree, flatten, type TreeNode } from './tree'
 
-const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+const svc: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
   id: 'svc', name: 'maker-gui', template: 'maker', has_entities: true, has_api: true, fixed: false,
   entities: [{ draft: false, errors: [], id: 'ent', saved_name: '', name: 'user', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
   controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item',
-    endpoints: [{ id: 'ep', saved_name: '', name: 'list', method: 'GET', path: '', full_path: '/api/item', draft: false, errors: [], request_id: null, response_id: null }],
+    endpoints: [{ retries: null, source_id: null, timeout_ms: null, id: 'ep', saved_name: '', name: 'list', method: 'GET', path: '', full_path: '/api/item', draft: false, errors: [], request_id: null, response_id: null }],
   }],
   requests: [], responses: [],
 }
@@ -26,7 +26,7 @@ function nodeIn(service: TreeService, kind: TreeNode['kind']): TreeNode {
 }
 
 const endpoint = (name: string): TreeEndpoint =>
-  ({ id: name, saved_name: '', name, method: 'GET', path: '', full_path: '', draft: false, errors: [], request_id: null, response_id: null })
+  ({ retries: null, source_id: null, timeout_ms: null, id: name, saved_name: '', name, method: 'GET', path: '', full_path: '', draft: false, errors: [], request_id: null, response_id: null })
 
 const controller = (name: string, endpoints: TreeEndpoint[]): TreeController =>
   ({ id: name, saved_name: '', name, path: '', endpoints, draft: false, errors: [] })
@@ -34,15 +34,15 @@ const controller = (name: string, endpoints: TreeEndpoint[]): TreeController =>
 const table = (name: string, attributes: TreeAttribute[] = []): TreeEntity =>
   ({ id: name, saved_name: '', name, attributes, m2m: false, link_columns: [], link_tables: [], relations: [], draft: false, errors: [] })
 
-const attr = (name: string, extra: Partial<TreeAttribute> = {}): TreeAttribute => ({
+const attr = (name: string, extra: Partial<TreeAttribute> = {}): TreeAttribute => ({ ek_service: '', ek_table: '', ek_column: '', ek_type: '', 
   id: name, saved_name: '', saved_type: '', name_db: name, default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false,
   draft: false, type: 'int', length: 0, unique: false, link: false, pk_row: false, errors: [], ...extra,
 })
 
-const field = (name: string): TreeField => ({ id: name, saved_name: '', name, type: 'string', array: false, optional: false, header: '', draft: false, errors: [],
+const field = (name: string): TreeField => ({ source_id: null, id: name, saved_name: '', name, type: 'string', array: false, optional: false, header: '', draft: false, errors: [],
   from_path: false, from_header: false, from_body: false, from_query: false, dto_id: null })
 
-const dto = (name: string, fields: TreeField[] = []): TreeDto => ({ id: name, saved_name: '', name, fields, draft: false, errors: [] })
+const dto = (name: string, fields: TreeField[] = []): TreeDto => ({ source_id: null, id: name, saved_name: '', name, fields, draft: false, errors: [] })
 
 const dtoFile = (name: string, dtos: TreeDto[] = []): TreeDtoFile => ({ id: name, saved_name: '', name, dtos, draft: false, errors: [] })
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import ListAdd from './ListAdd.svelte'
-  import { reloadAction, sectionDraftCreates } from '../nodeActions'
+  import { clientCreates, reloadAction, sectionDraftCreates } from '../nodeActions'
   import type { TreeNode } from '../tree'
   import ActionButton from '../ui/ActionButton.svelte'
   import ActionRow from './ActionRow.svelte'
@@ -9,10 +9,11 @@
   import ServiceList from './ServiceList.svelte'
   import PageHeader from './PageHeader.svelte'
   import SectionLinks from './SectionLinks.svelte'
+  import ClientList from './ClientList.svelte'
 
   let { node }: { node: TreeNode } = $props()
 
-  const creates = $derived(sectionDraftCreates(node))
+  const creates = $derived(node.kind === 'clients' ? clientCreates(node) : sectionDraftCreates(node))
 </script>
 
 <div class="section">
@@ -24,6 +25,8 @@
     <SectionLinks {node} />
   {:else if node.kind === 'controllers'}
     <GroupList {node} />
+  {:else if node.kind === 'clients'}
+    <ClientList {node} />
   {:else}
     <EntityList {node} />
   {/if}

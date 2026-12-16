@@ -3,8 +3,10 @@ package models
 import (
 	"errors"
 	"fmt"
+	"go/token"
 	"regexp"
 	"slices"
+	"strconv"
 
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker-common/strcase"
@@ -217,6 +219,14 @@ func (v DtoValues) Validate() FieldErrors {
 	return requiredSnake("name", SnakeName(v.Name))
 }
 
+// EkRef — ссылка EK (FAQ 4): сервис и таблица заданы запросом, колонка и тип выводятся из PK цели.
+type EkRef struct {
+	Service string
+	Table   string
+	Column  string
+	Type    string
+}
+
 // AttributeValues — значения колонки.
 type AttributeValues struct {
 	NameDb     string
@@ -225,6 +235,7 @@ type AttributeValues struct {
 	FkTable    string
 	FkColumn   string
 	FkType     string
+	Ek         EkRef
 	Nullable   bool
 	PrimaryKey bool
 	Unique     bool
@@ -240,15 +251,11 @@ func (v AttributeValues) Validate() FieldErrors {
 	if v.Type.Name == "" {
 		errs = append(errs, required("type")...)
 	}
-	if v.Type.Name == typeconv.ColumnFk && v.FkTable == "" {
-		errs = append(errs, required("fk_table")...)
-	}
+	errs = append(errs, v.fkErrors()...)
 	if err := v.Type.CheckLength(); err != nil {
 		errs = append(errs, FieldError{Name: "type", Message: err.Error()})
 	}
-	if v.FkTable != "" && v.Type.Name != typeconv.ColumnFk {
-		errs = append(errs, bad("fk_table", "only for type fk")...)
-	}
+	errs = append(errs, v.ekErrors()...)
 	if v.Link && v.Type.Name != typeconv.ColumnFk {
 		errs = append(errs, bad("type", "link column of many-to-many table must be fk")...)
 	}
@@ -256,6 +263,36 @@ func (v AttributeValues) Validate() FieldErrors {
 		errs = append(errs, v.primaryKeyErrors()...)
 	}
 
+	return errs
+}
+
+// fkErrors — таблица цели есть у типа fk и только у него.
+func (v AttributeValues) fkErrors() FieldErrors {
+	switch isFk := v.Type.Name == typeconv.ColumnFk; {
+	case isFk && v.FkTable == "":
+		return required("fk_table")
+	case !isFk && v.FkTable != "":
+		return bad("fk_table", "only for type fk")
+	}
+
+	return nil
+}
+
+// ekErrors — у типа ek сервис и таблица цели обязательны (остальное проверяет запись), у других их нет.
+func (v AttributeValues) ekErrors() FieldErrors {
+	var errs FieldErrors
+	if v.Type.Name != typeconv.ColumnEk {
+		if v.Ek.Service != "" || v.Ek.Table != "" {
+			errs = bad("ek_table", "only for type ek")
+		}
+		return errs
+	}
+	if v.Ek.Service == "" {
+		errs = append(errs, required("ek_service")...)
+	}
+	if v.Ek.Table == "" {
+		errs = append(errs, required("ek_table")...)
+	}
 	return errs
 }
 
@@ -276,13 +313,16 @@ func (v AttributeValues) primaryKeyErrors() FieldErrors {
 }
 
 // EndpointValues — значения endpoint: имя в snake_case, метод в верхнем регистре, id выбранных Dto
-// (uuid.Nil — http.Empty).
+// (uuid.Nil — http.Empty). TimeoutMs и Retries — только у методов клиента; nil — как у клиента.
 type EndpointValues struct {
 	Name     string
 	Method   string
 	Path     string
 	Request  uuid.UUID
 	Response uuid.UUID
+
+	TimeoutMs *int
+	Retries   *int
 }
 
 // dto — id Dto, выбранного в разделе.
@@ -300,7 +340,95 @@ func (v EndpointValues) Validate() FieldErrors {
 	} else {
 		errs = append(errs, httpMethod(v.Method)...)
 	}
-	return append(errs, path(v.Path)...)
+	return slices.Concat(errs, path(v.Path), callErrors(v.TimeoutMs, v.Retries))
+}
+
+// CallErrors — ошибки таймаута и повторов метода клиента.
+func (v EndpointValues) CallErrors() FieldErrors { return callErrors(v.TimeoutMs, v.Retries) }
+
+// callErrors — ошибки таймаута и числа повторов; nil — не заданы.
+func callErrors(timeoutMs, retries *int) FieldErrors {
+	var errs FieldErrors
+	if timeoutMs != nil && *timeoutMs < 1 {
+		errs = append(errs, bad("timeout_ms", "'%d' must be greater than 0", *timeoutMs)...)
+	}
+	if retries != nil && *retries < 0 {
+		errs = append(errs, bad("retries", "'%d' must not be negative", *retries)...)
+	}
+
+	return errs
+}
+
+// DefaultTimeoutMs — таймаут нового клиента; повторов у него нет (№40).
+const DefaultTimeoutMs = 10000
+
+// ClientValues — значения клиента: имя в kebab-case; Source — имя сервиса-источника, пусто — ручной.
+type ClientValues struct {
+	Name   string
+	Source string
+	ClientSettings
+}
+
+// ClientSettings — настройки клиента. EnvKey — начало ключа .env без _URL.
+type ClientSettings struct {
+	EnvKey    string
+	Url       string
+	TimeoutMs int
+	Retries   int
+}
+
+var (
+	clientUrl = regexp.MustCompile(`^https?://[^\s/]+\S*$`)
+	envKey    = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
+)
+
+// clientReserved — имена, с которыми импорт в client/di.go не соберётся.
+var clientReserved = []string{"c", "string", "init", "main", "vendor"}
+
+func (v ClientValues) Validate() FieldErrors {
+	if errs := CheckClientName(v.Name); len(errs) > 0 {
+		return errs
+	}
+
+	return v.validate(true)
+}
+
+// CheckClientName — ошибки имени клиента: из него получаются папка и пакет Go.
+func CheckClientName(name string) FieldErrors {
+	if name == "" {
+		return required("name")
+	}
+	errs := slices.Concat(kebab("name", name), fileName("name", name), notReserved(name, clientReserved))
+	if token.IsKeyword(name) {
+		errs = append(errs, bad("name", "'%s' is reserved", name)...)
+	}
+
+	return errs
+}
+
+// validate — ошибки настроек; адрес проверяется, только если он новый: вписанный руками остаётся.
+func (s ClientSettings) validate(newUrl bool) FieldErrors {
+	errs := callErrors(&s.TimeoutMs, &s.Retries)
+	if !envKey.MatchString(s.EnvKey) {
+		errs = append(errs, bad("env_key", "'%s' must be like USER_SERVICE", s.EnvKey)...)
+	}
+	switch {
+	case !newUrl:
+	case s.Url == "":
+		errs = append(errs, required("url")...)
+	case !clientUrl.MatchString(s.Url):
+		errs = append(errs, bad("url", "'%s' must be like http://localhost:8080", s.Url)...)
+	}
+
+	return errs
+}
+
+func (s ClientSettings) nodeValues() map[string]string {
+	return map[string]string{
+		clientEnv:       s.EnvKey,
+		clientTimeoutMs: strconv.Itoa(s.TimeoutMs),
+		clientRetries:   strconv.Itoa(s.Retries),
+	}
 }
 
 // FieldValues — значения поля Dto. Sources и Header — только у полей Request; пустой Header при
@@ -356,6 +484,7 @@ func (a *Attribute) Values() AttributeValues {
 		FkTable:    a.FkTable(),
 		FkColumn:   a.FkColumn(),
 		FkType:     a.fkType(),
+		Ek:         a.ek(),
 		Nullable:   a.Nullable(),
 		PrimaryKey: a.PrimaryKey(),
 		Unique:     a.Unique(),
@@ -380,6 +509,13 @@ func (e *Endpoint) Values() (EndpointValues, error) {
 		if dto != nil {
 			*v.dto(section) = dto.Id()
 		}
+	}
+	for _, setting := range []struct {
+		name string
+		to   **int
+	}{{endpointTimeoutMs, &v.TimeoutMs}, {endpointRetries, &v.Retries}} {
+		n, err := parseNumber(setting.name, e.node.ValueString(setting.name))
+		*setting.to, errs = n, append(errs, err...)
 	}
 	if len(errs) > 0 {
 		return v, errs

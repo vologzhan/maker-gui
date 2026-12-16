@@ -2,6 +2,7 @@ package models
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/google/uuid"
@@ -19,6 +20,8 @@ const (
 	fieldOptional = "optional"
 	fieldTags     = "tags"
 	fieldSourceTs = "source_ts"
+	// fieldSource — имя поля в источнике клиента, если оно другое
+	fieldSource = "source"
 )
 
 // noSourceTs — источник TS у поля, которое клиент не отправляет (№40).
@@ -45,7 +48,7 @@ func (f *Field) Type() (typeconv.FieldType, error) {
 		return t, nil
 	}
 
-	dto, err := f.dto.file.service.findDto(f.Section(), func(d *Dto) bool { return d.goName() == typeGo })
+	dto, err := f.dto.file.space.findDto(f.Section(), func(d *Dto) bool { return d.goName() == typeGo })
 	if err != nil {
 		return typeconv.FieldType{}, err
 	}
@@ -66,12 +69,43 @@ func (f *Field) Sources() ([]string, string) {
 	return typeconv.ParseFieldTags(f.node.ValueString(fieldTags))
 }
 
-// Update меняет все значения поля; раздел берётся из Dto.
-func (f *Field) Update(v FieldValues) error {
-	values, err := f.dto.fieldValues(f.Id(), v)
+// Source — имя поля в источнике клиента и в запросе: своё, если не задано другое.
+func (f *Field) Source() string {
+	if source := f.node.ValueString(fieldSource); source != "" {
+		return source
+	}
+
+	return f.Name()
+}
+
+// SetSource задаёт имя поля клиента в источнике: оно же — имя в JSON и в параметрах запроса.
+func (f *Field) SetSource(name string) error {
+	v, err := f.Values()
 	if err != nil {
 		return err
 	}
+
+	return f.update(v, name)
+}
+
+// ownTags — теги Go, которые поле раздела получает из своих значений; остальные вписаны руками.
+var ownTags = map[Section][]string{
+	SectionRequest:  {"path", "header", "query", "json"},
+	SectionResponse: {"json"},
+}
+
+// Update меняет все значения поля; раздел берётся из Dto. Заданное имя в источнике и теги, вписанные
+// руками, остаются.
+func (f *Field) Update(v FieldValues) error {
+	return f.update(v, f.node.ValueString(fieldSource))
+}
+
+func (f *Field) update(v FieldValues, source string) error {
+	values, err := f.dto.fieldValues(f.Id(), v, source)
+	if err != nil {
+		return err
+	}
+	values[fieldTags] = typeconv.KeepTags(f.node.ValueString(fieldTags), values[fieldTags], ownTags[f.Section()])
 
 	return f.node.SetValues(values)
 }
@@ -101,18 +135,23 @@ func (f *Field) Unlink() (FieldValues, error) {
 
 // NewField создаёт поле Dto; раздел в значениях берётся из Dto.
 func NewField(d *Dto, id uuid.UUID, v FieldValues) (*Field, error) {
-	values, err := d.fieldValues(id, v)
+	return newFieldAt(d, id, v, "", math.MaxInt)
+}
+
+// newFieldAt — NewField на месте index среди полей Dto; source — имя поля в источнике клиента.
+func newFieldAt(d *Dto, id uuid.UUID, v FieldValues, source string, index int) (*Field, error) {
+	values, err := d.fieldValues(id, v, source)
 	if err != nil {
 		return nil, err
 	}
 
-	node, err := d.node.CreateChild("field", id, values)
+	node, err := d.node.CreateChildAt("field", id, values, index)
 	if err != nil {
 		return nil, err
 	}
 
 	field := &Field{node, d}
-	d.fields = append(d.fields, field)
+	d.fields = insertAt(d.fields, field, index)
 
 	return field, nil
 }
@@ -122,8 +161,9 @@ func FieldNameTaken(name string) error {
 	return NameTaken("name", "field '%s' already exists", strcase.ToSnake(name))
 }
 
-// fieldValues проверяет значения поля id и переводит их в значения шаблона.
-func (d *Dto) fieldValues(id uuid.UUID, v FieldValues) (map[string]string, error) {
+// fieldValues проверяет значения поля id и переводит их в значения шаблона. source — имя поля в
+// источнике клиента; пусто — то же, что у поля.
+func (d *Dto) fieldValues(id uuid.UUID, v FieldValues, source string) (map[string]string, error) {
 	v.Section = d.Section()
 	if errs := v.Validate(); len(errs) > 0 {
 		return nil, errs
@@ -140,19 +180,35 @@ func (d *Dto) fieldValues(id uuid.UUID, v FieldValues) (map[string]string, error
 	values[fieldArray] = typeconv.BoolToString(v.Type.Array)
 	values[fieldOptional] = typeconv.BoolToString(v.Type.Optional)
 
-	if v.Section == SectionRequest {
-		if v.Header == "" {
-			v.Header = typeconv.HeaderName(v.Name)
-		}
-		tags, err := typeconv.FieldTags(v.Name, v.Sources, v.Header)
-		if err != nil {
-			return nil, err
-		}
-		values[fieldTags] = tags
-		values[fieldSourceTs] = sourceTs(v.Sources, v.Header)
+	if source == v.Name {
+		source = ""
+	}
+	values[fieldSource] = source
+	if source == "" {
+		source = v.Name
 	}
 
-	return values, nil
+	return values, setTagValues(values, v, source)
+}
+
+// setTagValues добавляет к values теги Go и источник TS; name — имя поля в JSON и параметрах запроса.
+func setTagValues(values map[string]string, v FieldValues, name string) error {
+	if v.Section == SectionResponse {
+		values[fieldTags] = fmt.Sprintf("json:%q", name)
+		return nil
+	}
+
+	if v.Header == "" {
+		v.Header = typeconv.HeaderName(name)
+	}
+	tags, err := typeconv.FieldTags(name, v.Sources, v.Header)
+	if err != nil {
+		return err
+	}
+	values[fieldTags] = tags
+	values[fieldSourceTs] = sourceTs(v.Sources, v.Header)
+
+	return nil
 }
 
 func (d *Dto) checkFieldNameFree(name string, self uuid.UUID) error {
@@ -176,8 +232,8 @@ func (d *Dto) fieldTypeValues(id uuid.UUID, t typeconv.FieldType) (map[string]st
 		return scalarTypeValues(t.Name), nil
 	}
 
-	service, section := d.file.service, d.Section()
-	dto, err := service.FindDto(section, t.Dto)
+	space, section := d.file.space, d.Section()
+	dto, err := space.FindDto(section, t.Dto)
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +241,7 @@ func (d *Dto) fieldTypeValues(id uuid.UUID, t typeconv.FieldType) (map[string]st
 		return nil, FieldErr("dto_id", "Dto is not found in %s", section)
 	}
 
-	refs, err := service.DtoRefs(section)
+	refs, err := space.DtoRefs(section)
 	if err != nil {
 		return nil, err
 	}

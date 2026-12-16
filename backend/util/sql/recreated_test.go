@@ -3,6 +3,7 @@ package sql
 import (
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -69,4 +70,28 @@ func TestWithKey(t *testing.T) {
 	assert.Equal(t, "serial", after.Tables[1].Columns[0].Type)
 	n, _ := RecreatedRefs(cur, after, tableId)
 	assert.Equal(t, 1, n)
+}
+
+// Колонки EK (FAQ 10): ссылки в схеме нет, тип задаёт цель из другого сервиса.
+func TestRecreatedColumns(t *testing.T) {
+	cur := userProfile("serial", false)
+	columns := []uuid.UUID{fkColId}
+	n, notNull := RecreatedColumns(cur, cur, columns, "uuid")
+	assert.Equal(t, 1, n)
+	assert.True(t, notNull)
+	assert.Equal(t, userProfile("serial", false), cur)
+
+	n, notNull = RecreatedColumns(cur, userProfile("serial", true), columns, "uuid")
+	assert.Equal(t, 1, n)
+	assert.False(t, notNull, "NULL разрешён после правки")
+
+	n, _ = RecreatedColumns(cur, userProfile("uuid", false), columns, "integer")
+	assert.Equal(t, 0, n, "int → uuid → int")
+
+	n, notNull = RecreatedColumns(Schema{}, cur, columns, "uuid")
+	assert.Equal(t, 0, n, "колонка добавлена этой же миграцией")
+	assert.False(t, notNull)
+
+	n, _ = RecreatedColumns(cur, Schema{}, columns, "uuid")
+	assert.Equal(t, 0, n, "колонка удалена")
 }

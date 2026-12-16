@@ -21,5 +21,5 @@ func (c *Update) Handle(ctx context.Context, req request.ControllerUpdate) (*res
 		return nil, err
 	}
 
-	return &response.ControllerUpdate{Errors: response.FieldErrors(errs), Linked: response.Links(list)}, nil
+	return response.NewControllerUpdate(errs, list), nil
 }

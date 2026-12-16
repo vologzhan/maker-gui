@@ -6,10 +6,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// ApiGraph — снимок раздела API одного сервиса для списков окна: записанное и черновики вместе.
+// ApiGraph — снимок области API (раздел сервиса или ручной клиент) для списков окна: записанное и черновики вместе.
 // Ссылки — id. Name — записанное имя, у незаписанного — из черновика; Draft — есть черновик.
 // Порядок узлов задаёт порядок строк, поэтому от чтения к чтению он один и тот же.
 type ApiGraph struct {
+	Service     string
 	Controllers []ApiController
 	Endpoints   []ApiEndpoint
 	Files       []ApiFile
@@ -18,12 +19,14 @@ type ApiGraph struct {
 }
 
 // ApiController — контроллер снимка. Unsaved — ещё не записан: одноимённый файл станет его файлом только
-// при записи (№38), до неё с контроллером связаны лишь файлы с его Owner.
+// при записи (№38), до неё с контроллером связаны лишь файлы с его Owner. Client — это ручной клиент:
+// методы лежат прямо в нём, автоимена Dto — по одному имени метода.
 type ApiController struct {
 	Id      uuid.UUID
 	Name    string
 	Draft   bool
 	Unsaved bool
+	Client  bool
 }
 
 // ApiEndpoint — endpoint снимка. Dtos — выбранные Dto обоих разделов, записанные и из черновика.

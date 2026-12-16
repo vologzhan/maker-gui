@@ -9,11 +9,10 @@ import (
 // confirmType — ошибка черновика смены типа PK, который записался бы сам, но у правки есть список (Р1).
 const confirmType = "Linked columns need confirmation: switch the type back, then choose it again."
 
-// PkLinks — список правки PK, его имя в ней и итоговый тип.
+// PkLinks — список правки PK, его имя в ней и итоговый тип (Name).
 type PkLinks struct {
-	List   models.LinkList
-	Name   models.PkRename
-	PkType string
+	List models.LinkList
+	Name models.PkRename
 }
 
 // UpdateAttribute — PUT колонки id (TASK п. 3, №15, №20): правка строки PK со списком связанных
@@ -59,14 +58,14 @@ func (r *Repositories) pkEditLinks(parentId, id uuid.UUID, asked string, v model
 		return models.LinkGraph{}, PkLinks{}, nil
 	}
 	errs, err := r.AttributeErrors(parentId, id, v)
-	if err != nil || len(errs.WithoutUnsaved()) > 0 {
+	if err != nil || len(errs.WithoutWaiting()) > 0 {
 		return models.LinkGraph{}, PkLinks{}, err
 	}
 	g, err := r.linkGraph(r.parentOf(parentId))
 	if err != nil {
 		return models.LinkGraph{}, PkLinks{}, err
 	}
-	links := PkLinks{Name: models.PkRename{Id: id, From: asked, To: v.NameDb, Draft: !written}, PkType: v.Type.Name}
+	links := PkLinks{Name: models.PkRename{Id: id, From: asked, To: v.NameDb, Type: v.Type.Name, Draft: !written}}
 	// тип меняет эта правка, а не прежняя в той же миграции (UX §3)
 	var warning models.PkWarning
 	if written {
@@ -75,7 +74,7 @@ func (r *Repositories) pkEditLinks(parentId, id uuid.UUID, asked string, v model
 			return a.Entity().CheckAttributeNameFree(name, id) == nil
 		})
 		if v.Type.Name != prev.Type.Name {
-			if warning, err = r.pkWarning(a.Entity(), links.Name.To, v); err != nil {
+			if warning, err = r.pkWarning(g, a.Entity(), links.Name.To, v); err != nil {
 				return models.LinkGraph{}, PkLinks{}, err
 			}
 		}
@@ -86,21 +85,37 @@ func (r *Repositories) pkEditLinks(parentId, id uuid.UUID, asked string, v model
 }
 
 // pkWarning — предупреждение о смене типа PK таблицы e (№15, №24, Р6): миграция от базы текущей
-// миграции (её нет — нынешней схемы) к схеме после правки ключа.
-func (r *Repositories) pkWarning(e *models.Entity, name string, v models.AttributeValues) (models.PkWarning, error) {
-	s := e.Service()
-	cur, err := s.Schema()
+// миграции (её нет — нынешней схемы) к схеме после правки ключа. Колонки EK других сервисов снимка g — по
+// миграции их сервиса.
+func (r *Repositories) pkWarning(g models.LinkGraph, e *models.Entity, name string, v models.AttributeValues) (models.PkWarning, error) {
+	base, cur, err := r.schemas(e.Service())
 	if err != nil {
 		return models.PkWarning{}, err
 	}
-	base := cur
-	if m, ok := r.migrations[s.Id()]; ok {
-		base = m.base
-	}
 	after := sql.WithKey(cur, e.Id(), name, v.Type.Db(true), v.Type.Db(false))
 	n, notNull := sql.RecreatedRefs(base, after, e.Id())
+	out := models.PkWarning{Recreated: n, NotNull: notNull}
+	columns := g.ExternalRefs(e.Id())
+	for _, s := range r.externalServices(g) {
+		if base, cur, err = r.schemas(s); err != nil {
+			return models.PkWarning{}, err
+		}
+		n, notNull = sql.RecreatedColumns(base, cur, columns, v.Type.Db(false))
+		out.Recreated += n
+		out.NotNull = out.NotNull || notNull
+	}
 
-	return models.PkWarning{Recreated: n, NotNull: notNull}, nil
+	return out, nil
+}
+
+// schemas — схема сервиса, от которой строится его текущая миграция, и нынешняя.
+func (r *Repositories) schemas(s *models.Service) (base, cur sql.Schema, err error) {
+	cur, err = s.Schema()
+	if m, ok := r.migrations[s.Id()]; ok {
+		return m.base, cur, err
+	}
+
+	return cur, cur, err
 }
 
 // updateAttribute изменяет записанную колонку attr таблицы e; у строки PK — с автоименами ссылок
@@ -113,22 +128,25 @@ func (r *Repositories) updateAttribute(e *models.Entity, attr *models.Attribute,
 	ops, ok := r.confirmedOps(attr.Id(), links.List)
 	if !ok {
 		if v.Type.Name != attr.Values().Type.Name {
-			return models.FieldErrors{{Name: "type", Message: confirmType}}
+			return models.ConfirmErr("type", confirmText(g, links.List, confirmType))
 		}
-		return models.FieldErrors{{Name: "name_db", Message: confirmLinked}}
+		return models.ConfirmErr("name_db", confirmText(g, links.List, confirmLinked))
 	}
 	if links.List.Version() != "" {
 		v.NameDb = links.Name.NameBy(ops)
 	}
-	err = r.ChangeTables(e.Service(), func() error {
+	err = r.changeTables(e.Service(), r.externalServices(g), func() error {
 		if err := e.ResolveFk(&v); err != nil {
+			return err
+		}
+		if err := e.ResolveEk(&v); err != nil {
 			return err
 		}
 		if err := r.renameWritten(ops); err != nil {
 			return err
 		}
 		return attr.Update(v)
-	})
+	}, nil)
 	if err == nil {
 		r.renameDrafts(g, ops)
 	}

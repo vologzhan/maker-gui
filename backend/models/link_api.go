@@ -38,7 +38,7 @@ func DeleteControllerLinks(g ApiGraph, root uuid.UUID) LinkList {
 			continue
 		}
 		row := Link{
-			Id: f.Id, Text: fileText(f), Draft: f.Draft, Kind: KindFile, Causes: []uuid.UUID{root},
+			Service: g.Service, Id: f.Id, Text: fileText(f), Draft: f.Draft, Kind: KindFile, Causes: []uuid.UUID{root},
 			Actions: []LinkAction{ActionDelete, ActionKeep}, Default: ActionDelete, UsedBy: g.usedBy(dtos, root),
 		}
 		if len(row.UsedBy) > 0 {
@@ -76,8 +76,7 @@ func RenameEndpointLinks(g ApiGraph, root uuid.UUID, newName string) LinkList {
 	p := apiPlan{g: g, list: LinkList{Root: root}}
 	e := g.endpoint(root)
 	if p.renamed(e.Name, newName) {
-		c := g.controller(e.Controller).Name
-		p.renameAutoDtos(e, DtoParts{c, e.Name}, DtoParts{c, newName}, root)
+		p.renameAutoDtos(e, renamedEndpointDto(g.controller(e.Controller), e.Name, newName), root)
 	}
 
 	return p.list
@@ -139,7 +138,7 @@ func (p *apiPlan) renamed(from, to string) bool { return from != "" && from != t
 // доступен только Keep (№46).
 func (p *apiPlan) renameRow(id uuid.UUID, kind LinkKind, text, newName string, draft, free bool) {
 	row := Link{
-		Id: id, Text: text, NewName: newName, Draft: draft, Kind: kind, Causes: []uuid.UUID{p.list.Root},
+		Service: p.g.Service, Id: id, Text: text, NewName: newName, Draft: draft, Kind: kind, Causes: []uuid.UUID{p.list.Root},
 		Actions: []LinkAction{ActionRename, ActionKeep}, Default: ActionRename,
 	}
 	if !free {
@@ -160,14 +159,29 @@ func (p *apiPlan) renameFile(f ApiFile, newName string) {
 func (p *apiPlan) renameController(c ApiController, newName string, cause uuid.UUID) {
 	for _, e := range p.g.Endpoints {
 		if e.Controller == c.Id {
-			p.renameAutoDtos(e, DtoParts{c.Name, e.Name}, DtoParts{newName, e.Name}, cause)
+			from, to := DtoParts{c.Name, e.Name}, DtoParts{newName, e.Name}
+			p.renameAutoDtos(e, func(name string, taken []string) (string, bool) { return RenamedDtoName(name, from, to, taken) }, cause)
 		}
 	}
 }
 
-// renameAutoDtos — строки Dto, которые выбраны у e и названы по from (№48). Занятыми считаются и
+// dtoRename — новое имя Dto name; taken — остальные имена раздела. false — имя ручное или не меняется.
+type dtoRename func(name string, taken []string) (string, bool)
+
+// renamedEndpointDto — правило для Dto endpoint контроллера или ручного клиента c после смены его имени.
+func renamedEndpointDto(c ApiController, from, to string) dtoRename {
+	return func(name string, taken []string) (string, bool) {
+		if c.Client {
+			return RenamedMethodDtoName(name, from, to, taken)
+		}
+
+		return RenamedDtoName(name, DtoParts{c.Name, from}, DtoParts{c.Name, to}, taken)
+	}
+}
+
+// renameAutoDtos — строки Dto, которые выбраны у e и получают имя от rename (№48). Занятыми считаются и
 // прежние имена остальных Dto, и имена, уже выданные строкам: у любой могут выбрать Keep.
-func (p *apiPlan) renameAutoDtos(e ApiEndpoint, from, to DtoParts, cause uuid.UUID) {
+func (p *apiPlan) renameAutoDtos(e ApiEndpoint, rename dtoRename, cause uuid.UUID) {
 	for _, d := range p.g.Dtos {
 		if !slices.Contains(e.Dtos, d.Id) || slices.ContainsFunc(p.list.Links, func(l Link) bool { return l.Id == d.Id }) {
 			continue
@@ -179,12 +193,12 @@ func (p *apiPlan) renameAutoDtos(e ApiEndpoint, from, to DtoParts, cause uuid.UU
 				taken = append(taken, l.NewName)
 			}
 		}
-		name, ok := RenamedDtoName(d.Name, from, to, taken)
+		name, ok := rename(d.Name, taken)
 		if !ok {
 			continue
 		}
 		p.list.Links = append(p.list.Links, Link{
-			Id: d.Id, Text: p.g.dtoText(d), NewName: name, Draft: d.Draft, Kind: KindDto, Causes: []uuid.UUID{cause},
+			Service: p.g.Service, Id: d.Id, Text: p.g.dtoText(d), NewName: name, Draft: d.Draft, Kind: KindDto, Causes: []uuid.UUID{cause},
 			Actions: []LinkAction{ActionRename, ActionKeep}, Default: ActionRename,
 		})
 		p.renameDto(d.Id, d.Id)
@@ -218,7 +232,7 @@ func (p *apiPlan) deleteDtos(gone idSet, cause, controller uuid.UUID) {
 	for _, f := range p.g.Fields {
 		if !gone[f.Dto] && gone.any(f.Dtos) {
 			rows = append(rows, Link{
-				Id: f.Id, Text: p.g.fieldText(f), Draft: f.Draft, Kind: KindField, Causes: []uuid.UUID{cause},
+				Service: p.g.Service, Id: f.Id, Text: p.g.fieldText(f), Draft: f.Draft, Kind: KindField, Causes: []uuid.UUID{cause},
 				Actions: []LinkAction{ActionUnlink, ActionDelete}, Default: ActionUnlink,
 			})
 		}
@@ -263,11 +277,11 @@ func (p *apiPlan) manualUsers(ids idSet, cause, controller uuid.UUID) {
 }
 
 func (p *apiPlan) manualDto(d ApiDto, cause uuid.UUID) {
-	p.list.Manual = addNote(p.list.Manual, LinkNote{Id: d.Id, Kind: KindDto, Text: p.g.dtoText(d)}, cause)
+	p.list.Manual = addNote(p.list.Manual, LinkNote{Service: p.g.Service, Id: d.Id, Kind: KindDto, Text: p.g.dtoText(d)}, cause)
 }
 
 func (p *apiPlan) endpointNote(e ApiEndpoint) LinkNote {
-	return LinkNote{Id: e.Id, Kind: KindEndpoint, Text: p.g.endpointText(e)}
+	return LinkNote{Service: p.g.Service, Id: e.Id, Kind: KindEndpoint, Text: p.g.endpointText(e)}
 }
 
 // addNote добавляет причину cause к пункту note, а если пункта ещё нет — и сам пункт.

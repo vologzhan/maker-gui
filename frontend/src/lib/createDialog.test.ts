@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NO_SOURCES } from './fieldType'
-import { createTitle, emptyValues, initialValues, NEW_FILE, withLink, withName, linkTableOptions, type CreateKind, type CreateValues } from './createDialog'
+import { createTitle, emptyValues, initialValues, NEW_FILE, withLink, withName, withSource, linkTableOptions, splitCreateErrors, type CreateKind, type CreateValues } from './createDialog'
 import type { TreeNode } from './tree'
 
 function values(change: Partial<CreateValues> = {}): CreateValues {
@@ -13,7 +13,14 @@ function node(kind: TreeNode['kind'], name: string, children: TreeNode[] = [], d
 
 describe('окно создания (№11, №18)', () => {
   it('новое окно: имя и путь пустые, метод GET', () => {
-    expect(emptyValues()).toEqual({ name: '', path: '', method: 'GET', m2m: false, links: ['', ''], template: '', type: '', dtoId: '', file: '', fileName: '' })
+    expect(emptyValues()).toEqual({ name: '', path: '', method: 'GET', m2m: false, links: ['', ''], template: '', type: '', dtoId: '', file: '', fileName: '', source: '', url: '' })
+  })
+
+  it('клиент к сервису: по умолчанию первый источник, имя — его имя; смена источника меняет имя', () => {
+    const sources = [{ id: 'auth', name: 'auth' }, { id: 'pay', name: 'pay' }]
+    const first = initialValues({ kind: 'client', anchor: node('clients', 'blog'), sources }, [])
+    expect(first).toMatchObject({ source: 'auth', name: 'auth' })
+    expect(withSource(first, sources, 'pay')).toMatchObject({ source: 'pay', name: 'pay' })
   })
 
   it('имя по умолчанию следует за выбранными таблицами, пока не изменено вручную', () => {
@@ -83,3 +90,17 @@ describe('окно создания Dto из endpoint', () => {
   })
 })
 
+describe('splitCreateErrors: ошибка с confirm при создании не теряется (шаг 7)', () => {
+  it('ошибка поля диалога — в полях, без confirm', () => {
+    const split = splitCreateErrors([{ name: 'name', message: 'taken', confirm: false }])
+    expect(split).toEqual({ fields: [{ name: 'name', message: 'taken', confirm: false }], form: undefined, confirms: [] })
+  })
+
+  it('ошибка с confirm — в confirms, даже если имя поля не из диалога', () => {
+    const confirm = { name: 'request_id', message: 'Other services will change', confirm: true }
+    const split = splitCreateErrors([confirm, { name: '', message: 'form', confirm: false }])
+    expect(split.confirms).toEqual([confirm])
+    expect(split.fields).toEqual([])
+    expect(split.form?.message).toBe('form')
+  })
+})

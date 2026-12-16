@@ -11,16 +11,19 @@ import (
 )
 
 const (
-	attrName     = "name"
-	attrNameDb   = "name_db"
-	attrTypeDb   = "type_db"
-	attrTypeGo   = "type_go"
-	attrDefault  = "default"
-	attrFkTable  = "fk_table"
-	attrFkColumn = "fk_column"
-	attrNullable = "nullable"
-	attrPk       = "primary_key"
-	attrUnique   = "unique"
+	attrName      = "name"
+	attrNameDb    = "name_db"
+	attrTypeDb    = "type_db"
+	attrTypeGo    = "type_go"
+	attrDefault   = "default"
+	attrFkTable   = "fk_table"
+	attrFkColumn  = "fk_column"
+	attrEkService = "ek_service"
+	attrEkTable   = "ek_table"
+	attrEkColumn  = "ek_column"
+	attrNullable  = "nullable"
+	attrPk        = "primary_key"
+	attrUnique    = "unique"
 
 	genRandomUuid = "gen_random_uuid()"
 )
@@ -35,6 +38,7 @@ func (a *Attribute) NameDb() string   { return a.node.ValueString(attrNameDb) }
 func (a *Attribute) Default() string  { return a.node.ValueString(attrDefault) }
 func (a *Attribute) FkTable() string  { return a.node.ValueString(attrFkTable) }
 func (a *Attribute) FkColumn() string { return a.node.ValueString(attrFkColumn) }
+func (a *Attribute) EkTable() string  { return a.node.ValueString(attrEkTable) }
 func (a *Attribute) Nullable() bool   { return a.node.ValueBool(attrNullable) }
 func (a *Attribute) PrimaryKey() bool { return a.node.ValueBool(attrPk) }
 func (a *Attribute) Unique() bool     { return a.node.ValueBool(attrUnique) }
@@ -71,16 +75,21 @@ func (a *Attribute) Delete() error {
 	return nil
 }
 
-// Unlink разрывает связь колонки (№1, №5): цели нет, тип int/uuid в файле прежний, данные целы.
+// Unlink разрывает связь FK или EK колонки (№1, №5): цели нет, тип int/uuid в файле прежний, данные целы.
 func (a *Attribute) Unlink() error {
-	return a.node.SetValues(map[string]string{attrFkTable: "", attrFkColumn: ""})
+	return a.node.SetValues(map[string]string{
+		attrFkTable: "", attrFkColumn: "", attrEkService: "", attrEkTable: "", attrEkColumn: "",
+	})
 }
 
-// Column — тип колонки из файла (type_db); при цели FK — fk. Ошибка — неизвестное написание типа.
+// Column — тип колонки из файла (type_db); при цели FK — fk, при цели EK — ek. Ошибка — неизвестное написание типа.
 func (a *Attribute) Column() (typeconv.ColumnType, error) {
 	ct, err := typeconv.ParseColumnType(a.node.ValueString(attrTypeDb))
-	if a.FkTable() != "" {
+	switch {
+	case a.FkTable() != "":
 		return typeconv.ColumnType{Name: typeconv.ColumnFk}, err
+	case a.EkTable() != "":
+		return typeconv.ColumnType{Name: typeconv.ColumnEk}, err
 	}
 
 	return ct, err
@@ -91,6 +100,22 @@ func (a *Attribute) fkType() string {
 	if a.FkTable() == "" {
 		return ""
 	}
+
+	return a.dbType()
+}
+
+// ek — ссылка EK из комментария maker (FAQ 4); тип — int/uuid из файла, пусто, если тип не разобран.
+func (a *Attribute) ek() EkRef {
+	ref := EkRef{Service: a.node.ValueString(attrEkService), Table: a.EkTable(), Column: a.node.ValueString(attrEkColumn)}
+	if ref.Table != "" {
+		ref.Type = a.dbType()
+	}
+
+	return ref
+}
+
+// dbType — логический тип колонки из type_db (int/uuid у ссылок); пусто, если тип не разобран.
+func (a *Attribute) dbType() string {
 	ct, err := typeconv.ParseColumnType(a.node.ValueString(attrTypeDb))
 	if err != nil {
 		return ""
@@ -127,20 +152,83 @@ func (s *Service) resolveFk(v *AttributeValues) error {
 }
 
 func (e *Entity) fillFkFromPrimaryKey(v *AttributeValues) error {
-	pk, typ, err := e.primaryKey()
+	column, typ, err := e.PrimaryKeyTarget("fk_table")
 	if err != nil {
 		return err
 	}
-	if pk == nil {
-		return FieldErr("fk_table", "table '%s' has no single primary key", e.NameDb())
-	}
-	if typ != "int" && typ != "uuid" {
-		return FieldErr("fk_table", "primary key of table '%s' must be int or uuid", e.NameDb())
-	}
-	v.FkColumn = pk.NameDb()
+	v.FkColumn = column
 	v.FkType = typ
 
 	return nil
+}
+
+// PrimaryKeyTarget — колонка PK записанной таблицы-цели и её тип int/uuid; field — поле ошибки.
+func (e *Entity) PrimaryKeyTarget(field string) (string, string, error) {
+	pk, typ, err := e.primaryKey()
+	if err != nil {
+		return "", "", err
+	}
+	if pk == nil {
+		return "", "", FieldErr(field, "table '%s' has no single primary key", e.NameDb())
+	}
+	if typ != "int" && typ != "uuid" {
+		return "", "", FieldErr(field, "primary key of table '%s' must be int or uuid", e.NameDb())
+	}
+
+	return pk.NameDb(), typ, nil
+}
+
+// ResolveEk — у EK-колонки с целью выводит колонку и тип по PK записанной таблицы другого сервиса
+// того же набора (FAQ 4, 39); ошибки — поля ek_service и ek_table.
+func (e *Entity) ResolveEk(v *AttributeValues) error {
+	if v.Type.Name != typeconv.ColumnEk {
+		return nil
+	}
+	target, err := EkTargetService(e.service.root, v.Ek.Service, e.service)
+	if err != nil {
+		return err
+	}
+	table, err := target.EkTable(v.Ek.Table)
+	if err != nil {
+		return err
+	}
+	if table == nil {
+		return FieldErr("ek_table", "table '%s' not found", v.Ek.Table)
+	}
+	column, typ, err := table.PrimaryKeyTarget("ek_table")
+	if err != nil {
+		return err
+	}
+	v.Ek.Column, v.Ek.Type = column, typ
+
+	return nil
+}
+
+// EkTargetService — записанный сервис набора root с именем name, кроме own (сервис таблицы; nil у
+// черновика сервиса); ошибка — поле ek_service.
+func EkTargetService(root *Root, name string, own *Service) (*Service, error) {
+	target, err := root.ServiceNamed(name)
+	if err != nil {
+		return nil, err
+	}
+	if target == nil {
+		return nil, FieldErr("ek_service", "service '%s' not found", name)
+	}
+	if target == own {
+		return nil, FieldErr("ek_service", "service '%s' is the same service", name)
+	}
+
+	return target, nil
+}
+
+// EkTable — записанная таблица сервиса с именем name, цель EK; nil — такой нет.
+func (s *Service) EkTable(name string) (*Entity, error) {
+	entities, err := s.Entities()
+	if err != nil {
+		return nil, err
+	}
+
+	return entityByName(entities, name), nil
 }
 
 // primaryKey — строка PK таблицы и её логический тип; nil — одиночного PK нет.
@@ -245,20 +333,26 @@ func newAttribute(node *maker.Node, entity *Entity) *Attribute {
 // FK-колонка хранится как int/uuid (тип PK цели), см. ResolveFk.
 func newAttributeValues(prev typeconv.ColumnType, v AttributeValues) map[string]string {
 	typ := v.Type
-	if typ.Name == typeconv.ColumnFk {
+	switch typ.Name {
+	case typeconv.ColumnFk:
 		typ = typeconv.ColumnType{Name: v.FkType}
+	case typeconv.ColumnEk:
+		typ = typeconv.ColumnType{Name: v.Ek.Type}
 	}
 	def := primaryKeyDefault(prev, typ, v.PkRow, v.Default)
 	return map[string]string{
-		attrName:     v.NameDb,
-		attrNameDb:   v.NameDb,
-		attrTypeDb:   typ.Db(v.PkRow),
-		attrTypeGo:   typ.Go(),
-		attrDefault:  def,
-		attrFkTable:  v.FkTable,
-		attrFkColumn: v.FkColumn,
-		attrNullable: typeconv.BoolToString(v.Nullable),
-		attrPk:       typeconv.BoolToString(v.PrimaryKey),
+		attrName:      v.NameDb,
+		attrNameDb:    v.NameDb,
+		attrTypeDb:    typ.Db(v.PkRow),
+		attrTypeGo:    typ.Go(),
+		attrDefault:   def,
+		attrFkTable:   v.FkTable,
+		attrFkColumn:  v.FkColumn,
+		attrEkService: v.Ek.Service,
+		attrEkTable:   v.Ek.Table,
+		attrEkColumn:  v.Ek.Column,
+		attrNullable:  typeconv.BoolToString(v.Nullable),
+		attrPk:        typeconv.BoolToString(v.PrimaryKey),
 		// у первичного ключа UNIQUE не ставится: ключ и так уникален
 		attrUnique: typeconv.BoolToString(v.Unique && !v.PkRow),
 	}
@@ -300,19 +394,23 @@ func AttributeNameTaken(nameDb, entity string) error {
 	return NameTaken("name_db", "column '%s' already exists in table '%s'", nameDb, entity)
 }
 
-// followTarget — производные поля FK-колонки по PK таблицы-цели; PK нет или он не int/uuid — без изменений.
-// Имя колонки не меняется (FAQ 10).
+// followTarget — производные поля FK- или EK-колонки по PK таблицы-цели; PK нет или он не int/uuid — без
+// изменений. Имя колонки не меняется (FAQ 10).
 func (a *Attribute) followTarget(target *Entity) error {
+	tableKey, columnKey := attrFkTable, attrFkColumn
+	if a.FkTable() == "" {
+		tableKey, columnKey = attrEkTable, attrEkColumn
+	}
 	pk, typ, err := target.primaryKey()
 	if err != nil || pk == nil || typ != "int" && typ != "uuid" {
 		return err
 	}
 	ct := typeconv.ColumnType{Name: typ}
 	next := map[string]string{
-		attrFkTable:  target.NameDb(),
-		attrFkColumn: pk.NameDb(),
-		attrTypeDb:   ct.Db(a.pkRow()),
-		attrTypeGo:   ct.Go(),
+		tableKey:   target.NameDb(),
+		columnKey:  pk.NameDb(),
+		attrTypeDb: ct.Db(a.pkRow()),
+		attrTypeGo: ct.Go(),
 	}
 	for key, value := range next {
 		if a.node.ValueString(key) != value {

@@ -20,6 +20,7 @@ func (c *Create) Handle(ctx context.Context, req request.AttributeCreate) (*resp
 		Type:       typeconv.ColumnType{Name: req.Type, Length: req.Length},
 		Default:    req.Default,
 		FkTable:    req.FkTable,
+		Ek:         models.EkRef{Service: req.EkService, Table: req.EkTable},
 		Nullable:   req.Nullable,
 		PrimaryKey: req.PrimaryKey,
 		Unique:     req.Unique,
@@ -29,5 +30,5 @@ func (c *Create) Handle(ctx context.Context, req request.AttributeCreate) (*resp
 		return nil, err
 	}
 
-	return &response.AttributeCreate{Errors: response.FieldErrors(errs)}, nil
+	return response.NewAttributeCreate(errs), nil
 }

@@ -277,7 +277,7 @@ func TestDeleteTableDraftReference(t *testing.T) {
 	col := attributeById(a, "report", colId)
 	assert.Equal(t, "int", col["type"])
 	assert.Equal(t, "", col["fk_table"])
-	assert.NotContains(t, col["errors"], map[string]any{"name": "fk_table", "message": "required"})
+	assert.NotContains(t, col["errors"], map[string]any{"name": "fk_table", "message": "required", "confirm": false})
 }
 
 // Delete column у черновика — черновик удаляется.

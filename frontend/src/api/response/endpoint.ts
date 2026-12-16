@@ -10,3 +10,7 @@ export type EndpointUpdate = {
   linked: response.LinkList | null
 }
 
+export type EndpointDelete = {
+  linked: response.LinkList | null
+}
+

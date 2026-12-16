@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker"
 	"github.com/vologzhan/maker-common/strcase"
+	"github.com/vologzhan/maker-gui/util/typeconv"
 	"github.com/vologzhan/maker/source"
 	"github.com/vologzhan/maker/template"
 )
@@ -16,17 +17,22 @@ import (
 const (
 	serviceName   = "name"
 	serviceModule = "module"
+	// serviceHasClients — контроллеры сервиса принимают клиентов (№22); у прежних сервисов пусто
+	serviceHasClients = "has_clients"
 	// moduleOwner — начало Go-модуля нового сервиса (№9)
 	moduleOwner = "github.com/vologzhan/"
 )
 
 type Service struct {
+	dtoSpace
 	node        *maker.Node
 	root        *Root
 	entities    []*Entity
 	controllers []*Controller
 	files       map[Section][]*DtoFile
 	hasApi      bool
+	clients     []*Client
+	hasClients  bool
 }
 
 func (s *Service) Id() uuid.UUID { return s.node.Id() }
@@ -34,9 +40,14 @@ func (s *Service) Name() string  { return s.node.ValueString(serviceName) }
 
 // Flush записывает изменения. Если файл изменился вне maker-gui, ничего не
 // записывается, а исходники набора перечитываются.
-func (s *Service) Flush() error {
-	err := s.node.Flush()
+func (s *Service) Flush() error { return s.reloadChanged(s.node.Flush()) }
 
+// CheckUnchanged — файлы, которые запишет Flush, не менялись на диске; иначе — то же, что у Flush. Так
+// проверяются все сервисы правки до записи первого (№36).
+func (s *Service) CheckUnchanged() error { return s.reloadChanged(s.node.CheckUnchanged()) }
+
+// reloadChanged перечитывает исходники набора, если ошибка записи err — файл изменился на диске.
+func (s *Service) reloadChanged(err error) error {
 	var changed *source.ErrChangedOnDisk
 	if errors.As(err, &changed) {
 		if reloadErr := s.root.Reload(); reloadErr != nil {
@@ -70,6 +81,7 @@ type ServiceCaps struct {
 	Entities   bool
 	Api        bool
 	Migrations bool
+	Clients    bool
 }
 
 // ServiceCaps — возможности сервисов набора по его шаблону.
@@ -78,16 +90,21 @@ func (r *Root) ServiceCaps() ServiceCaps {
 		Entities:   r.templateHas("service", "entity"),
 		Api:        r.apiFile() != "",
 		Migrations: r.templateHas("service", migrationNamespace),
+		Clients:    r.namespaceFile(clientNamespace) != "",
 	}
 }
 
 // apiFile — путь от папки сервиса к Go-файлу, который подключает контроллеры (api/controller/di.go);
 // пусто — в шаблоне набора нет API.
-func (r *Root) apiFile() string {
-	if !r.templateHas("service", "controller") {
+func (r *Root) apiFile() string { return r.namespaceFile("controller") }
+
+// namespaceFile — путь от папки сервиса к первому файлу, в котором лежат записи узлов nspace сервиса;
+// пусто — в шаблоне набора таких узлов нет.
+func (r *Root) namespaceFile(nspace string) string {
+	if !r.templateHas("service", nspace) {
 		return ""
 	}
-	for _, entry := range r.set.Template.Children["service"].Children["controller"].Entrypoints {
+	for _, entry := range r.set.Template.Children["service"].Children[nspace].Entrypoints {
 		src, err := template.UpToFsNode(entry.Parent())
 		if err != nil {
 			continue
@@ -119,9 +136,9 @@ func pathInService(src template.Fs) string {
 	return path
 }
 
-// apiOnDisk — в папке сервиса dir есть файл apiFile.
-func (r *Root) apiOnDisk(dir string) bool {
-	file := r.apiFile()
+// onDisk — в папке сервиса dir есть файл namespaceFile.
+func (r *Root) onDisk(dir, nspace string) bool {
+	file := r.namespaceFile(nspace)
 	if file == "" {
 		return false
 	}
@@ -218,15 +235,18 @@ func NewService(root *Root, id uuid.UUID, name string) (*Service, error) {
 	}
 	values[serviceName] = name
 	values[serviceModule] = moduleOwner + name
+	caps := root.ServiceCaps()
+	values[serviceHasClients] = typeconv.BoolToString(caps.Clients)
 
 	node, err := root.set.Node.CreateChild("service", id, values)
 	if err != nil {
 		return nil, err
 	}
 
-	service := newService(node, root, root.apiFile() != "")
+	service := newService(node, root, caps.Api, caps.Clients)
 	service.entities = []*Entity{}
 	service.controllers = []*Controller{}
+	service.clients = []*Client{}
 
 	return service, nil
 }
@@ -271,8 +291,9 @@ func (s *Service) Delete() error {
 	return nil
 }
 
-func newService(node *maker.Node, root *Root, hasApi bool) *Service {
-	service := &Service{node: node, root: root, files: map[Section][]*DtoFile{}, hasApi: hasApi}
+func newService(node *maker.Node, root *Root, hasApi, hasClients bool) *Service {
+	service := &Service{node: node, root: root, files: map[Section][]*DtoFile{}, hasApi: hasApi, hasClients: hasClients}
+	service.dtoSpace = dtoSpace{service.DtoFiles, service.endpoints, CheckDtoNameFree}
 	root.services = append(root.services, service)
 
 	return service
@@ -310,7 +331,7 @@ func (s *Service) FkTargets() (FkTargets, error) {
 		return nil, err
 	}
 	out := FkTargets{}
-	err = eachFk(entities, func(a *Attribute) error {
+	err = eachRef(entities, (*Attribute).FkTable, func(a *Attribute) error {
 		out[a.Id()] = fkTarget{a.FkTable(), entityByName(entities, a.FkTable())}
 		return nil
 	})
@@ -327,7 +348,7 @@ func (s *Service) SyncFks(before FkTargets) error {
 		return err
 	}
 
-	return eachFk(entities, func(a *Attribute) error {
+	return eachRef(entities, (*Attribute).FkTable, func(a *Attribute) error {
 		target := entityByName(entities, a.FkTable())
 		if t, ok := before[a.Id()]; ok && t.table == a.FkTable() {
 			target = t.entity
@@ -339,15 +360,79 @@ func (s *Service) SyncFks(before FkTargets) error {
 	})
 }
 
-// eachFk вызывает fn для каждой записанной FK-колонки таблиц.
-func eachFk(entities []*Entity, fn func(a *Attribute) error) error {
+// EkTargets — таблицы сервиса до правки: за целью следуют только EK, чья цель изменилась («Устройство» п. 3).
+type EkTargets map[*Entity]ekTarget
+
+// ekTarget — то, от чего зависит колонка EK: имя таблицы, имя и тип её PK.
+type ekTarget struct{ table, pk, typ string }
+
+// EkTargets — снимок таблиц сервиса как целей EK.
+func (s *Service) EkTargets() (EkTargets, error) {
+	entities, err := s.Entities()
+	if err != nil {
+		return nil, err
+	}
+	out := EkTargets{}
+	for _, e := range entities {
+		if out[e], err = e.ekTarget(); err != nil {
+			return nil, err
+		}
+	}
+
+	return out, nil
+}
+
+func (e *Entity) ekTarget() (ekTarget, error) {
+	attrs, err := e.Attributes()
+	if err != nil {
+		return ekTarget{}, err
+	}
+	out := ekTarget{table: e.NameDb()}
+	for _, a := range attrs {
+		if a.pkRow() {
+			out.pk, out.typ = a.NameDb(), a.dbType()
+		}
+	}
+
+	return out, nil
+}
+
+// FollowEks переписывает ссылку и тип колонок EK сервиса s на таблицы сервиса target, которые изменились
+// после снимка before. Прежнее расхождение остальных остаётся.
+func (s *Service) FollowEks(target *Service, before EkTargets) error {
+	after, err := target.EkTargets()
+	if err != nil {
+		return err
+	}
+	changed := map[string]*Entity{}
+	for e, now := range after {
+		if was, ok := before[e]; ok && was != now {
+			changed[was.table] = e
+		}
+	}
+	entities, err := s.Entities()
+	if err != nil {
+		return err
+	}
+
+	return eachRef(entities, (*Attribute).EkTable, func(a *Attribute) error {
+		table, ok := changed[a.EkTable()]
+		if !ok || a.ek().Service != target.Name() {
+			return nil
+		}
+		return a.followTarget(table)
+	})
+}
+
+// eachRef вызывает fn для каждой записанной колонки таблиц, у которой есть ссылка ref (FkTable или EkTable).
+func eachRef(entities []*Entity, ref func(*Attribute) string, fn func(a *Attribute) error) error {
 	for _, e := range entities {
 		attrs, err := e.Attributes()
 		if err != nil {
 			return err
 		}
 		for _, a := range attrs {
-			if a.FkTable() == "" {
+			if ref(a) == "" {
 				continue
 			}
 			if err := fn(a); err != nil {

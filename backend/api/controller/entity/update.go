@@ -22,5 +22,5 @@ func (c *Update) Handle(ctx context.Context, req request.EntityUpdate) (*respons
 		return nil, err
 	}
 
-	return &response.EntityUpdate{Errors: response.FieldErrors(errs), Linked: response.Links(list)}, nil
+	return response.NewEntityUpdate(errs, list), nil
 }

@@ -3,6 +3,7 @@ package controller
 import (
 	"github.com/labstack/echo/v4"
 	attribute "github.com/vologzhan/maker-gui/api/controller/attribute"
+	client "github.com/vologzhan/maker-gui/api/controller/client"
 	controller "github.com/vologzhan/maker-gui/api/controller/controller"
 	dto "github.com/vologzhan/maker-gui/api/controller/dto"
 	dto_file "github.com/vologzhan/maker-gui/api/controller/dto-file"
@@ -26,4 +27,5 @@ func New(server *echo.Echo, rep *repository.Repositories) {
 	field.New(server, rep)
 	relation.New(server, rep)
 	dto_file.New(server, rep)
+	client.New(server, rep)
 }

@@ -16,9 +16,11 @@ type portKey struct {
 	def   int
 }
 
+const httpPortKey = "HTTP_PORT"
+
 var servicePorts = []portKey{
 	{value: "postgres_port", key: "POSTGRES_PORT", def: 5432},
-	{value: "http_port", key: "HTTP_PORT", def: 8080},
+	{value: "http_port", key: httpPortKey, def: 8080},
 }
 
 // NextPort — наименьший свободный порт не меньше def: занятые — значения любого порт-ключа servicePorts в строках KEY=VALUE; значения вне 1–65535 и нечисловые не учитываются (FAQ 2).
@@ -35,17 +37,54 @@ func NextPort(lines []string, def int) int {
 func takenPorts(lines []string) map[int]bool {
 	taken := map[int]bool{}
 	for _, line := range lines {
-		k, v, ok := strings.Cut(strings.TrimSpace(line), "=")
-		if !ok || !isPortKey(strings.TrimSpace(k)) {
-			continue
+		if key, port := portLine(line); isPortKey(key) && port != 0 {
+			taken[port] = true
 		}
-		p, err := strconv.Atoi(strings.TrimSpace(v))
-		if err != nil || p < 1 || p > 65535 {
-			continue
-		}
-		taken[p] = true
 	}
 	return taken
+}
+
+// portLine — ключ и порт строки KEY=VALUE; значение — не порт — 0.
+func portLine(line string) (string, int) {
+	k, v, _ := strings.Cut(strings.TrimSpace(line), "=")
+	p, err := strconv.Atoi(strings.Trim(strings.TrimSpace(v), `"'`))
+	if err != nil || p < 1 || p > 65535 {
+		p = 0
+	}
+
+	return strings.TrimSpace(k), p
+}
+
+// LocalUrl — адрес сервиса на этой машине: порт из .env, без файла, строки или порта в ней — из
+// .env.example (№9). Порта нет нигде — ошибка поля url.
+func (s *Service) LocalUrl() (string, error) {
+	for _, name := range envFiles {
+		lines, err := fileLines(filepath.Join(s.Dir(), name))
+		if err != nil {
+			return "", err
+		}
+		port := 0
+		for _, line := range lines {
+			if key, p := portLine(line); key == httpPortKey {
+				port = p // действует последняя строка
+			}
+		}
+		if port != 0 {
+			return "http://localhost:" + strconv.Itoa(port), nil
+		}
+	}
+
+	return "", FieldErr("url", "service '%s' has no %s in .env or .env.example", s.Name(), httpPortKey)
+}
+
+// fileLines — строки файла path; файла нет — пусто.
+func fileLines(path string) ([]string, error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+
+	return strings.Split(string(b), "\n"), err
 }
 
 // isPortKey — ключ .env, который хранит порт сервиса.
@@ -57,6 +96,9 @@ func isPortKey(key string) bool {
 	}
 	return false
 }
+
+// envFiles — файлы окружения сервиса; .env — первый: его значения действуют.
+var envFiles = []string{".env", ".env.example"}
 
 // envLines — строки .env и .env.example всех папок в dir (папки сервисов набора).
 func envLines(dir string) ([]string, error) {
@@ -70,15 +112,12 @@ func envLines(dir string) ([]string, error) {
 		if !entry.IsDir() {
 			continue
 		}
-		for _, name := range []string{".env", ".env.example"} {
-			b, err := os.ReadFile(filepath.Join(dir, entry.Name(), name))
-			if errors.Is(err, fs.ErrNotExist) {
-				continue
-			}
+		for _, name := range envFiles {
+			file, err := fileLines(filepath.Join(dir, entry.Name(), name))
 			if err != nil {
 				return nil, err
 			}
-			lines = append(lines, strings.Split(string(b), "\n")...)
+			lines = append(lines, file...)
 		}
 	}
 

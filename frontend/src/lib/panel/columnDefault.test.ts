@@ -47,3 +47,10 @@ describe('defaultFits: значение подходит типу', () => {
     expect(defaultFits('0', 'fk', false, 'uuid')).toBe(false)
   })
 })
+
+describe('defaultFits: EK — по типу цели', () => {
+  it('ek сверяется с типом PK цели, как fk', () => {
+    expect(defaultFits('0', 'ek', false, 'int')).toBe(true)
+    expect(defaultFits('0', 'ek', false, 'uuid')).toBe(false)
+  })
+})

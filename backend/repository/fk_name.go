@@ -15,18 +15,27 @@ func (r *Repositories) FkColumnName(entityId, id uuid.UUID, fkTable string) (str
 	if err != nil {
 		return "", err
 	}
+	taken, err := r.takenColumnNames(entityId, id)
+	if err != nil {
+		return "", err
+	}
 
+	return models.FkName(fkTable, pk, taken), nil
+}
+
+// takenColumnNames — имена, занятые колонкой id таблицы entityId: колонки, черновики колонок и
+// записанные имена связей; сама колонка id не учитывается.
+func (r *Repositories) takenColumnNames(entityId, id uuid.UUID) ([]models.Named, error) {
 	taken := draftNames(r.attrDrafts.children(entityId), columnName)
 	if e, ok := r.entities[entityId]; ok {
 		written, err := e.TakenColumnNames()
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		taken = append(taken, written...)
 	}
-	taken = slices.DeleteFunc(taken, func(n models.Named) bool { return n.Id == id })
 
-	return models.FkName(fkTable, pk, taken), nil
+	return slices.DeleteFunc(taken, func(n models.Named) bool { return n.Id == id }), nil
 }
 
 // targetPrimaryKey — имя PK таблицы fkTable сервиса serviceId: записанной — по колонке PK;

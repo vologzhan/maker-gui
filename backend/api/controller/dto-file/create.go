@@ -20,5 +20,5 @@ func (c *Create) Handle(ctx context.Context, req request.DtoFileCreate) (*respon
 		return nil, err
 	}
 
-	return &response.DtoFileCreate{Errors: response.FieldErrors(errs)}, nil
+	return response.NewDtoFileCreate(errs), nil
 }

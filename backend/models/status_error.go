@@ -42,6 +42,8 @@ func forbidden(format string, args ...any) error {
 type FieldError struct {
 	Name    string `json:"name"`
 	Message string `json:"message"`
+	// Confirm — значения верны, но запись ждёт выбора в окне связанных сущностей
+	Confirm bool `json:"confirm,omitempty"`
 	taken   bool
 	// unsaved — ссылка на незаписанный черновик: узел ждёт запись цели (FAQ 25.2)
 	unsaved bool
@@ -77,11 +79,17 @@ func NameTaken(name, format string, args ...any) error {
 	return FieldErrors{{Name: name, Message: fmt.Sprintf(format, args...), taken: true}}
 }
 
-// WithoutUnsaved — ошибки, кроме ссылок на незаписанные черновики (их снимает запись цели).
-func (e FieldErrors) WithoutUnsaved() FieldErrors {
+// ConfirmErr — запись поля name ждёт выбора в окне связанных сущностей (400).
+func ConfirmErr(name, message string) error {
+	return FieldErrors{{Name: name, Message: message, Confirm: true}}
+}
+
+// WithoutWaiting — ошибки в самих значениях: без ссылок на незаписанные черновики (их снимает запись
+// цели) и без ожидания выбора в окне.
+func (e FieldErrors) WithoutWaiting() FieldErrors {
 	var out FieldErrors
 	for _, fe := range e {
-		if !fe.unsaved {
+		if !fe.unsaved && !fe.Confirm {
 			out = append(out, fe)
 		}
 	}

@@ -17,7 +17,7 @@ import { HttpError } from '../api/http'
 
 const table: TreeEntity = { draft: false, errors: [], id: 'post', saved_name: '', name: 'post', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
 
-const column: TreeAttribute = {
+const column: TreeAttribute = { ek_column: '', ek_service: '', ek_table: '', ek_type: '', 
   id: 'pk', saved_name: '', saved_type: '', name_db: 'id', default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: true,
   draft: false, type: 'int', length: 0, unique: false, link: false, pk_row: true, errors: [],
 }
@@ -30,7 +30,7 @@ const link = {
 function treeWith(entities: TreeEntity[]): TreeGet {
   return {
     templates: [], field_types: [], column_types: [],
-    services: [{
+    services: [{ clients: [], has_clients: false, 
       draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
       id: 'svc', name: 'shop', template: 'maker', has_entities: true, has_api: false, requests: [], responses: [], fixed: false,
       entities, controllers: [],
@@ -140,11 +140,11 @@ describe('правка через одну обёртку', () => {
 describe('переименование через renameItem: дерево, строка и страница одна функция', () => {
   const apiData: TreeGet = {
     templates: [], field_types: [], column_types: [],
-    services: [{
+    services: [{ clients: [], has_clients: false, 
       draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
       id: 'svc', name: 'shop', template: 'maker', has_entities: false, has_api: true, fixed: false,
       entities: [], controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'product', path: '', endpoints: [] }],
-      requests: [{ id: 'file', saved_name: '', name: 'product', draft: false, errors: [], dtos: [{ id: 'dto', saved_name: '', name: 'search', fields: [], draft: false, errors: [] }] }],
+      requests: [{ id: 'file', saved_name: '', name: 'product', draft: false, errors: [], dtos: [{ source_id: null, id: 'dto', saved_name: '', name: 'search', fields: [], draft: false, errors: [] }] }],
       responses: [],
     }],
   }

@@ -25,6 +25,8 @@ export type TreeService = {
   errors: response.FieldError[]
   requests: response.TreeDtoFile[]
   responses: response.TreeDtoFile[]
+  has_clients: boolean
+  clients: response.TreeClient[]
 }
 
 export type TreeEntity = {
@@ -58,6 +60,10 @@ export type TreeAttribute = {
   link: boolean
   pk_row: boolean
   errors: response.FieldError[]
+  ek_service: string
+  ek_table: string
+  ek_column: string
+  ek_type: string
 }
 
 export type TreeController = {
@@ -81,6 +87,9 @@ export type TreeEndpoint = {
   request_id: types.Uuid|null
   response_id: types.Uuid|null
   errors: response.FieldError[]
+  source_id: types.Uuid | null
+  timeout_ms: number | null
+  retries: number | null
 }
 
 export type TreeDto = {
@@ -90,6 +99,7 @@ export type TreeDto = {
   fields: response.TreeField[]
   draft: boolean
   errors: response.FieldError[]
+  source_id: types.Uuid | null
 }
 
 export type TreeField = {
@@ -107,6 +117,7 @@ export type TreeField = {
   from_body: boolean
   from_query: boolean
   dto_id: types.Uuid | null
+  source_id: types.Uuid | null
 }
 
 export type TreeMigration = {
@@ -132,6 +143,29 @@ export type TreeDtoFile = {
   name: string
   saved_name: string
   dtos: response.TreeDto[]
+  draft: boolean
+  errors: response.FieldError[]
+}
+
+export type TreeStale = {
+  kind: string
+  change: string
+  text: string
+}
+
+export type TreeClient = {
+  id: types.Uuid
+  name: string
+  saved_name: string
+  source: string
+  source_id: types.Uuid | null
+  url: string
+  timeout_ms: number
+  retries: number
+  endpoints: response.TreeEndpoint[]
+  requests: response.TreeDtoFile[]
+  responses: response.TreeDtoFile[]
+  stale: response.TreeStale[]
   draft: boolean
   errors: response.FieldError[]
 }

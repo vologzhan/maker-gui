@@ -31,6 +31,26 @@ func RecreatedRefs(base, cur Schema, table uuid.UUID) (n int, notNull bool) {
 	return n, notNull
 }
 
+// RecreatedColumns — сколько колонок columns схемы cur, получив тип typ, пересоздаёт миграция от base и
+// есть ли среди них NOT NULL. Новые колонки не считаются.
+func RecreatedColumns(base, cur Schema, columns []uuid.UUID, typ string) (n int, notNull bool) {
+	for _, p := range pairTables(base, cur) {
+		for _, c := range p.columns {
+			if c.new == nil || !slices.Contains(columns, c.new.Id) {
+				continue
+			}
+			next := *c.new
+			next.Type = typ
+			if recreate(columnPair{c.old, &next}) {
+				n++
+				notNull = notNull || !next.Nullable
+			}
+		}
+	}
+
+	return n, notNull
+}
+
 // recreatedKey — колонка ключа таблицы p после перехода, если переход её пересоздаёт (в том числе
 // ключ или таблицу удалили и создали заново); иначе nil.
 func recreatedKey(p tablePair) *Column {

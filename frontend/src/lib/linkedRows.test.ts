@@ -128,3 +128,26 @@ describe('предупреждения по Causes (№20, №45)', () => {
     expect(relevantNotes(notes, [dto, field], { g1: 'delete', g2: 'delete' }).map((n) => n.text)).toEqual(['endpoint search', 'code of user changed'])
   })
 })
+
+describe('shownRows: цепочка из трёх уровней не зависит от порядка строк', () => {
+  const chain = (): LinkRow[] => [
+    row({ id: 'ctl', text: 'ctl', kind: 'endpoint', actions: ['rename', 'keep'], default: 'keep', causes: ['root'] }),
+    row({ id: 'dto', text: 'dto', kind: 'dto', actions: ['rename', 'keep'], default: 'rename', causes: ['ctl'] }),
+    row({ id: 'client', text: 'client', kind: 'client', actions: ['rename', 'keep'], default: 'rename', causes: ['dto'] }),
+  ]
+
+  it.each([
+    ['прямой', [0, 1, 2]],
+    ['обратный', [2, 1, 0]],
+    ['перемешанный', [1, 2, 0]],
+  ])('порядок %s: клиент виден на глубине 2', (_, order) => {
+    const links = chain()
+    const shuffled = order.map((i) => links[i])
+    expect(shownRows(shuffled, {}).map((s) => [s.row.id, s.depth])).toEqual([['ctl', 0]])
+    expect(shownRows(shuffled, { ctl: 'rename' }).map((s) => [s.row.id, s.depth])).toEqual([
+      ['ctl', 0],
+      ['dto', 1],
+      ['client', 2],
+    ])
+  })
+})

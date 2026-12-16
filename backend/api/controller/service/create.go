@@ -20,5 +20,5 @@ func (c *Create) Handle(ctx context.Context, req request.ServiceCreate) (*respon
 		return nil, err
 	}
 
-	return &response.ServiceCreate{Errors: response.FieldErrors(errs)}, nil
+	return response.NewServiceCreate(errs), nil
 }

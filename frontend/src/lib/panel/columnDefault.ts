@@ -18,6 +18,8 @@ export function typeDefault(type: string, nullable: boolean): string {
   return nullable ? NULL_DEFAULT : (TYPE_DEFAULTS[type] ?? '')
 }
 
+const REF_TYPES = ['fk', 'ek']
+
 const quoted = /^'(?:[^']|'')*'$/
 const now = /^(now\(\)|current_timestamp|current_date|current_time|localtimestamp|localtime)$/i
 
@@ -43,11 +45,11 @@ function isJson(s: string): boolean {
   }
 }
 
-export function defaultFits(value: string, type: string, nullable: boolean, fkType = ''): boolean {
+export function defaultFits(value: string, type: string, nullable: boolean, refType = ''): boolean {
   const v = value.trim()
   if (v === '') return true
   if (v.toUpperCase() === NULL_DEFAULT) return nullable
-  const fits = FITS[type === 'fk' ? fkType : type]
+  const fits = FITS[REF_TYPES.includes(type) ? refType : type]
 
   return fits ? fits(v) : false
 }

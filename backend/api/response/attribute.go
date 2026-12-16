@@ -14,10 +14,11 @@ type AttributeName struct {
 }
 
 type AttributeLinked struct {
-	Version   string `json:"version"`
-	Links     []Link `json:"links"`
-	PkName    string `json:"pk_name"`
-	PkType    string `json:"pk_type"`
-	Recreated int    `json:"recreated"`
-	NotNull   bool   `json:"not_null"`
+	Version   string     `json:"version"`
+	Links     []Link     `json:"links"`
+	PkName    string     `json:"pk_name"`
+	PkType    string     `json:"pk_type"`
+	Recreated int        `json:"recreated"`
+	NotNull   bool       `json:"not_null"`
+	External  []LinkNote `json:"external"`
 }

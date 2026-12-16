@@ -20,20 +20,30 @@ export type ServiceUpdate = {
   id: types.Uuid
   name: string
   template: string
+  version: string
+  choices: request.LinkChoice[]
 }
 
 export const ServiceUpdate: Sources<ServiceUpdate> = {
   id: 'path',
   name: 'body',
   template: 'body',
+  version: 'body',
+  choices: 'body',
 }
 
 export type ServiceDelete = {
   id: types.Uuid
+  preview: boolean
+  version: string
+  choices: request.LinkChoice[]
 }
 
 export const ServiceDelete: Sources<ServiceDelete> = {
   id: 'path',
+  preview: 'body',
+  version: 'body',
+  choices: 'body',
 }
 
 export type ServiceMigrate = {

@@ -1,17 +1,19 @@
 package response
 
-func NewDtoCreate() *DtoCreate {
-	return &DtoCreate{}
+import "github.com/vologzhan/maker-gui/models"
+
+func NewDtoCreate(errs models.FieldErrors) *DtoCreate {
+	return &DtoCreate{Errors: FieldErrors(errs)}
 }
 
-func NewDtoUpdate() *DtoUpdate {
-	return &DtoUpdate{}
+func NewDtoUpdate(errs models.FieldErrors, list *models.LinkList) *DtoUpdate {
+	return &DtoUpdate{Errors: FieldErrors(errs), Linked: NewLinkList(list)}
 }
 
-func NewDtoDelete() *DtoDelete {
-	return &DtoDelete{}
+func NewDtoDelete(list *models.LinkList) *DtoDelete {
+	return &DtoDelete{Linked: NewLinkList(list)}
 }
 
-func NewDtoName() *DtoName {
-	return &DtoName{}
+func NewDtoName(name string) *DtoName {
+	return &DtoName{Name: name}
 }

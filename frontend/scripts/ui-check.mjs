@@ -177,6 +177,151 @@ function apiClient(base) {
   }
 }
 
+/** @param {any} api @param {string} sid @param {'requests' | 'responses'} key @param {string} name */
+async function fileIdOf(api, sid, key, name) {
+  const tree = await api('GET', '/api/tree')
+  return tree.services.find((/** @type {any} */ s) => s.id === sid)[key].find((/** @type {any} */ f) => f.name === name).id
+}
+
+/** @param {any} api @param {string} parent @param {object} f */
+function addField(api, parent, f) {
+  return api('POST', `/api/field/dto/${parent}`, {
+    id: randomUUID(), name: '', type: 'string', array: false, optional: false, header: '', draft: false,
+    from_path: false, from_header: false, from_body: false, from_query: false, ...f,
+  })
+}
+
+/** @param {any} api @param {string} name */
+async function treeService(api, name) {
+  const tree = await api('GET', '/api/tree')
+  return tree.services.find((/** @type {any} */ s) => s.name === name)
+}
+
+/** @param {any} api @param {string} path @param {object} body */
+async function mustOk(api, method, path, body) {
+  const out = await api(method, path, body)
+  if (out?.errors?.length) throw new Error(`${method} ${path}: ${JSON.stringify(out.errors)}`)
+  return out
+}
+
+/** Сервис-источник user: endpoint get с path, query и вложенным ответом, archive без Dto; таблица user. */
+async function seedUsers(api, name, template) {
+  const sid = randomUUID()
+  await api('POST', '/api/service', { id: sid, name, template })
+  const cid = randomUUID()
+  await api('POST', `/api/controller/service/${sid}`, { id: cid, name: 'user', path: '', draft: false })
+  await api('PUT', `/api/controller/${cid}`, { id: cid, name: 'user', path: '/api/user', version: '', choices: [] })
+  const reqFile = await fileIdOf(api, sid, 'requests', 'user')
+  const resFile = await fileIdOf(api, sid, 'responses', 'user')
+
+  const getId = randomUUID()
+  await api('POST', `/api/dto/file/${reqFile}`, { id: getId, name: 'user_get', draft: false })
+  await addField(api, getId, { name: 'id', type: 'int', from_path: true })
+  await addField(api, getId, { name: 'verbose', type: 'bool', optional: true, from_query: true })
+  const profileId = randomUUID()
+  await api('POST', `/api/dto/file/${resFile}`, { id: profileId, name: 'profile', draft: false })
+  await addField(api, profileId, { name: 'born_at', type: 'datetime', optional: true })
+  const userId = randomUUID()
+  await api('POST', `/api/dto/file/${resFile}`, { id: userId, name: 'user', draft: false })
+  await addField(api, userId, { name: 'id', type: 'int' })
+  await addField(api, userId, { name: 'name', type: 'string' })
+  await addField(api, userId, { name: 'email', optional: true })
+  await addField(api, userId, { name: 'profile', type: 'object', dto_id: profileId, optional: true })
+
+  const eid = randomUUID()
+  await api('POST', `/api/endpoint/controller/${cid}`, { id: eid, name: 'get', method: 'GET', path: '/:id', draft: false })
+  await api('PUT', `/api/endpoint/${eid}`, { id: eid, name: 'get', method: 'GET', path: '/:id', request_id: getId, response_id: userId, version: '', choices: [] })
+  await api('POST', `/api/endpoint/controller/${cid}`, { id: randomUUID(), name: 'archive', method: 'GET', path: '/archive', draft: false })
+  await api('POST', `/api/endpoint/controller/${cid}`, { id: randomUUID(), name: 'ping', method: 'GET', path: '/ping', draft: false })
+
+  const tid = randomUUID()
+  await api('POST', `/api/entity/service/${sid}`, { id: tid, name: 'user' })
+  await api('POST', `/api/attribute/entity/${tid}`, { id: randomUUID(), name_db: 'name', type: 'string', length: 100 })
+  await api('POST', `/api/attribute/entity/${tid}`, { id: randomUUID(), name_db: 'email', type: 'string', length: 255, nullable: true })
+}
+
+/** Сервис-источник billing: endpoint charge с Request и Response; у Response поле paid (его потом уберут на диске). */
+async function seedBilling(api, name, template) {
+  const sid = randomUUID()
+  await api('POST', '/api/service', { id: sid, name, template })
+  const cid = randomUUID()
+  await api('POST', `/api/controller/service/${sid}`, { id: cid, name: 'billing', path: '', draft: false })
+  await api('PUT', `/api/controller/${cid}`, { id: cid, name: 'billing', path: '/api/billing', version: '', choices: [] })
+  const reqFile = await fileIdOf(api, sid, 'requests', 'billing')
+  const resFile = await fileIdOf(api, sid, 'responses', 'billing')
+
+  const chargeId = randomUUID()
+  await api('POST', `/api/dto/file/${reqFile}`, { id: chargeId, name: 'charge', draft: false })
+  await addField(api, chargeId, { name: 'amount', type: 'float', from_body: true })
+  const receiptId = randomUUID()
+  await api('POST', `/api/dto/file/${resFile}`, { id: receiptId, name: 'receipt', draft: false })
+  await addField(api, receiptId, { name: 'id', type: 'int' })
+  await addField(api, receiptId, { name: 'paid', type: 'bool' })
+
+  const eid = randomUUID()
+  await api('POST', `/api/endpoint/controller/${cid}`, { id: eid, name: 'charge', method: 'POST', path: '/charge', draft: false })
+  await api('PUT', `/api/endpoint/${eid}`, { id: eid, name: 'charge', method: 'POST', path: '/charge', request_id: chargeId, response_id: receiptId, version: '', choices: [] })
+}
+
+/** Клиенты, ручной клиент и EK основного сервиса; нужны оба источника уже записаны. */
+async function seedLinks(api, name) {
+  const main = await treeService(api, name)
+  const users = await treeService(api, `${name}-users`)
+  const billing = await treeService(api, `${name}-billing`)
+  const endpointOf = (/** @type {any} */ svc, /** @type {string} */ ctl, /** @type {string} */ ep) =>
+    svc.controllers.find((/** @type {any} */ c) => c.name === ctl).endpoints.find((/** @type {any} */ e) => e.name === ep).id
+  const select = (/** @type {string} */ clientId, /** @type {{ id: string; selected: boolean }[]} */ items) =>
+    mustOk(api, 'PUT', `/api/client/${clientId}/selection`, { items })
+
+  const usersClient = randomUUID()
+  await mustOk(api, 'POST', `/api/client/service/${main.id}`, { id: usersClient, name: `${name}-users`, source_id: users.id, url: '', draft: false })
+  await select(usersClient, [{ id: endpointOf(users, 'user', 'get'), selected: true }])
+  const emailId = users.responses.find((/** @type {any} */ f) => f.name === 'user').dtos
+    .find((/** @type {any} */ d) => d.name === 'user').fields.find((/** @type {any} */ f) => f.name === 'email').id
+  await select(usersClient, [{ id: emailId, selected: false }])
+  await select(usersClient, [{ id: endpointOf(users, 'user', 'ping'), selected: true }])
+
+  const billingClient = randomUUID()
+  await mustOk(api, 'POST', `/api/client/service/${main.id}`, { id: billingClient, name: `${name}-billing`, source_id: billing.id, url: '', draft: false })
+  await select(billingClient, [{ id: endpointOf(billing, 'billing', 'charge'), selected: true }])
+
+  const manual = randomUUID()
+  await mustOk(api, 'POST', `/api/client/service/${main.id}`, { id: manual, name: 'payments', url: 'https://payments.example', draft: false })
+  await mustOk(api, 'POST', `/api/endpoint/controller/${manual}`, { id: randomUUID(), name: 'refund', method: 'POST', path: '/refund', draft: false })
+
+  const product = main.entities.find((/** @type {any} */ e) => e.name === 'product')
+  await mustOk(api, 'POST', `/api/attribute/entity/${product.id}`, { id: randomUUID(), name_db: 'owner_id', type: 'ek', ek_service: `${name}-users`, ek_table: 'user' })
+}
+
+/** Перечитывание забывает текущую миграцию (FAQ, TestMigrationForgottenOnReload): колонка пишет её заново. */
+async function addMigrationColumn(api, name) {
+  const product = (await treeService(api, name)).entities.find((/** @type {any} */ e) => e.name === 'product')
+  await mustOk(api, 'POST', `/api/attribute/entity/${product.id}`, { id: randomUUID(), name_db: 'sku', type: 'string', length: 64 })
+}
+
+/** Ответ ping ссылается на черновик Dto; когда Dto записан, ссылка ждёт выбора в окне (кадры 19e–19g). */
+async function seedPendingResponse(api, name) {
+  const users = await treeService(api, `${name}-users`)
+  const file = users.responses.find((/** @type {any} */ f) => f.name === 'user').id
+  const ping = users.controllers.find((/** @type {any} */ c) => c.name === 'user').endpoints.find((/** @type {any} */ e) => e.name === 'ping')
+  const dto = randomUUID()
+  await api('POST', `/api/dto/file/${file}`, { id: dto, name: '', draft: true })
+  await api('PUT', `/api/endpoint/${ping.id}`, { name: 'ping', method: ping.method, path: ping.path, request_id: ping.request_id, response_id: dto })
+  await api('PUT', `/api/dto/${dto}`, { name: 'card', file_id: file })
+}
+
+/** Устаревший клиент: поле paid убрано из Go-файла источника мимо maker-gui, затем перечитывание. */
+async function makeStale(api, src, billingName) {
+  const dir = join(src, billingName, 'api', 'response')
+  for (const file of await readdir(dir)) {
+    const path = join(dir, file)
+    const text = await readFile(path, 'utf8')
+    if (!/^\s*Paid\s+bool/m.test(text)) continue
+    await writeFile(path, text.replace(/^\s*Paid\s+bool.*\n/m, ''))
+  }
+  await api('POST', '/api/service/reload', null)
+}
+
 async function seedService(api, name, template) {
   const id = () => randomUUID()
   const sid = id()
@@ -524,6 +669,89 @@ async function shoot(page, base, out, svc, self, /** @type {Set<string> | null} 
     await page.keyboard.press('Escape')
   }
 
+  const usersName = `${svc}-users`
+  const billingName = `${svc}-billing`
+  await open(page, base, [svc, 'clients'])
+  await shot('17-page-clients')
+  await row('Clients').click({ button: 'right' })
+  await page.waitForTimeout(150)
+  await shot('17a-menu-clients')
+  await page.getByRole('menuitem', { name: 'Add client' }).click()
+  const cliDlg = page.getByRole('dialog', { name: 'Add client' })
+  await cliDlg.waitFor()
+  await shot('17b-dialog-create-client')
+  await cliDlg.locator('select').first().selectOption({ label: 'Manual client' })
+  await cliDlg.getByRole('textbox', { name: 'Name' }).fill('payments-api')
+  await cliDlg.getByRole('textbox', { name: 'URL' }).fill('not an url')
+  await cliDlg.getByRole('button', { name: 'Create' }).click()
+  await cliDlg.getByRole('alert').first().waitFor()
+  await shot('17c-dialog-client-url-error')
+  await cliDlg.getByRole('button', { name: 'Cancel' }).click()
+
+  await open(page, base, [svc, 'clients', usersName])
+  await shot('18-page-client-service')
+  const timeout = page.getByRole('textbox', { name: 'Timeout, ms' }).first()
+  await timeout.fill('2500')
+  await timeout.blur()
+  await open(page, base, [svc, 'clients', usersName])
+  await expectValue(page.getByRole('textbox', { name: 'Timeout, ms' }).first(), '2500')
+  const retries = page.getByRole('textbox', { name: 'Retries' }).first()
+  await retries.fill('2')
+  await retries.blur()
+  await open(page, base, [svc, 'clients', usersName])
+  await expectValue(page.getByRole('textbox', { name: 'Retries' }).first(), '2')
+  await shot('18a-client-endpoint-settings')
+  await timeout.fill('-5')
+  await timeout.blur()
+  await page.waitForTimeout(300)
+  await shot('18d-client-endpoint-bad-timeout')
+  await timeout.fill('2500')
+  await timeout.blur()
+  await open(page, base, [svc, 'clients', usersName])
+  await expectValue(page.getByRole('textbox', { name: 'Timeout, ms' }).first(), '2500')
+
+  await open(page, base, [svc, 'clients', billingName])
+  await shot('18b-page-client-stale')
+  await open(page, base, [svc, 'clients', 'payments'])
+  await shot('18c-page-client-manual')
+  await open(page, base, [svc, 'clients', 'payments', 'refund'])
+  await shot('18e-page-client-manual-method')
+
+  await open(page, base, [usersName, 'api', 'controllers', 'user', 'get'])
+  await shot('19-page-endpoint-used-by')
+  await open(page, base, [usersName, 'entities', 'user'])
+  await shot('19a-page-table-used-by')
+  await open(page, base, [svc, 'entities', 'product'])
+  await shot('19b-page-table-ek')
+  await open(page, base, [usersName, 'entities', 'user'])
+  const tableName = page.getByRole('textbox', { name: 'Name' }).first()
+  await tableName.fill('account')
+  await tableName.blur()
+  await page.getByRole('dialog').waitFor()
+  await shot('19c-dialog-linked-services')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await open(page, base, [usersName, 'api', 'controllers', 'user', 'get'])
+  await page.getByRole('combobox', { name: 'Method' }).first().selectOption('POST')
+  await page.getByRole('dialog').waitFor()
+  await shot('19d-dialog-change-endpoint')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await open(page, base, [usersName, 'api', 'controllers', 'user', 'get'])
+  await expectValue(page.getByRole('combobox', { name: 'Method' }).first(), 'GET')
+
+  await open(page, base, [usersName, 'api', 'controllers', 'user', 'ping'])
+  const review = page.getByRole('button', { name: 'Review changes' })
+  await review.waitFor()
+  await shot('19e-page-endpoint-review')
+  await review.click()
+  await page.getByRole('dialog').waitFor()
+  await shot('19f-dialog-review-endpoint')
+  await page.getByRole('dialog').getByRole('button', { name: 'Change' }).click()
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  await review.waitFor({ state: 'detached' })
+  await shot('19g-endpoint-review-done')
+  const client = await readFile(join(state.tmp, 'src', svc, 'client', usersName, 'client.go'), 'utf8')
+  if (!client.includes('(*CardResponse, error)')) throw new Error('файл клиента после подтверждения не изменился')
+
   await open(page, base, [svc])
   const migrationBlock = page.locator('.service-section', { has: page.getByRole('heading', { name: 'Migration' }) })
   await migrationBlock.getByText('UP', { exact: true }).waitFor()
@@ -585,12 +813,18 @@ async function main() {
   const names = templates.map((t) => `${PREFIX}${run}-${t}`)
   for (const [i, t] of templates.entries()) {
     checkAlive()
+    await seedUsers(api, `${names[i]}-users`, t)
+    await seedBilling(api, `${names[i]}-billing`, t)
     await seedService(api, names[i], t)
-    log(`создан сервис ${names[i]} (шаблон ${t})`)
+    await seedLinks(api, names[i])
+    log(`создан сервис ${names[i]} (шаблон ${t}) с источниками и клиентами`)
   }
-  for (const name of names) {
+  for (const name of names.flatMap((n) => [n, `${n}-users`, `${n}-billing`])) {
     if (existsSync(join(src, name, '.env'))) await setPostgresPort(join(src, name))
   }
+  await makeStale(api, src, `${names[0]}-billing`)
+  for (const name of names) await addMigrationColumn(api, name)
+  for (const name of names) await seedPendingResponse(api, name)
 
   const filled = await api('GET', '/api/tree')
   const self = filled.services.find((/** @type {any} */ s) => s.fixed)?.name ?? null

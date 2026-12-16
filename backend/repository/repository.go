@@ -2,6 +2,7 @@ package repository
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -21,6 +22,10 @@ type Repositories struct {
 	dtos        map[uuid.UUID]*models2.Dto
 	fields      map[uuid.UUID]*models2.Field
 
+	clients map[uuid.UUID]*models2.Client
+	// clientParts — клиент, которому принадлежит файл, Dto или поле: в files, dtos и fields их нет
+	clientParts map[uuid.UUID]*models2.Client
+
 	// черновики переживают перечитывание (ссылки на узлы — через пути имён в reloadLinks);
 	// потерянные и сироты отсеиваются при сборке дерева
 	serviceDrafts    drafts[models2.ServiceValues]
@@ -31,6 +36,7 @@ type Repositories struct {
 	fileDrafts       drafts[models2.DtoFileValues]
 	dtoDrafts        drafts[models2.DtoValues]
 	fieldDrafts      drafts[models2.FieldValues]
+	clientDrafts     drafts[models2.ClientValues]
 	reloadLinks      map[string][]draftLink
 	// writeLinks — снимок путей ссылок черновиков на время записи (beforeReload)
 	writeLinks map[string][]draftLink
@@ -69,6 +75,8 @@ func (r *Repositories) clear() {
 	r.files = make(map[uuid.UUID]*models2.DtoFile)
 	r.dtos = make(map[uuid.UUID]*models2.Dto)
 	r.fields = make(map[uuid.UUID]*models2.Field)
+	r.clients = make(map[uuid.UUID]*models2.Client)
+	r.clientParts = make(map[uuid.UUID]*models2.Client)
 	r.migrations = make(map[uuid.UUID]*migration)
 }
 
@@ -258,7 +266,7 @@ func (r *Repositories) DeleteDto(d *models2.Dto) {
 func (r *Repositories) Field(id uuid.UUID) (*models2.Field, error) {
 	f, ok := r.fields[id]
 	if !ok {
-		return nil, notFound("repository: field '%s' not found", id)
+		return nil, r.missing("field", id)
 	}
 
 	return f, nil
@@ -277,34 +285,28 @@ func (r *Repositories) DeleteField(f *models2.Field) {
 
 // DeleteService забывает сервис и всё прочитанное в нём.
 func (r *Repositories) DeleteService(s *models2.Service) {
-	for id, e := range r.entities {
-		if e.Service() == s {
-			delete(r.entities, id)
-		}
-	}
-	for id, a := range r.attributes {
-		if a.Entity().Service() == s {
-			delete(r.attributes, id)
-		}
-	}
-	for id, c := range r.controllers {
-		if c.Service() == s {
-			delete(r.controllers, id)
-		}
-	}
-	for id, e := range r.endpoints {
-		if e.Controller().Service() == s {
-			delete(r.endpoints, id)
-		}
-	}
+	forgetOf(r.entities, s, (*models2.Entity).Service)
+	forgetOf(r.attributes, s, func(a *models2.Attribute) *models2.Service { return a.Entity().Service() })
+	forgetOf(r.controllers, s, (*models2.Controller).Service)
+	forgetOf(r.endpoints, s, (*models2.Endpoint).Service)
 	for _, f := range r.files {
 		if f.Service() == s {
 			r.DeleteDtoFile(f)
 		}
 	}
+	for _, c := range r.clients {
+		if c.Service() == s {
+			r.forgetClient(c)
+		}
+	}
 
 	delete(r.services, s.Id())
 	delete(r.migrations, s.Id())
+}
+
+// forgetOf убирает из nodes узлы сервиса s.
+func forgetOf[T any](nodes map[uuid.UUID]T, s *models2.Service, serviceOf func(T) *models2.Service) {
+	maps.DeleteFunc(nodes, func(_ uuid.UUID, node T) bool { return serviceOf(node) == s })
 }
 
 // notFound — узла с таким id (или набора с таким именем) нет: 404.

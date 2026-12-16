@@ -6,7 +6,7 @@ import { treeStore } from '../state.svelte'
 import { buildTree, flatten, type TreeNode } from '../tree'
 import Panel from './Panel.svelte'
 
-const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+const svc: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
   id: 'a', name: 'shop', template: 'go', has_entities: true, has_api: true, requests: [], responses: [], fixed: false,
   entities: [{ draft: false, errors: [], id: 'e', saved_name: '', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
   controllers: [{ draft: false, errors: [], id: 'c', saved_name: '', name: 'item', path: '/api/item', endpoints: [] }],
@@ -92,5 +92,16 @@ describe('Panel: миграция не в шапке, а блоком Migration 
     } finally {
       delete migrationErrors.a
     }
+  })
+})
+
+describe('Panel: раздел Clients показывает клиентов', () => {
+  it('на странице раздела — строки клиентов и «Add client»', () => {
+    const client = { id: 'k', name: 'users', saved_name: 'users', source: 'users', source_id: 'u', url: '', timeout_ms: 10000, retries: 0, endpoints: [], requests: [], responses: [], stale: [], draft: false, errors: [] }
+    treeStore.roots = buildTree({ ...data, services: [{ ...svc, has_clients: true, clients: [client] }] })
+    treeStore.selected = find('clients')
+    const html = render(Panel).body
+    expect(html).toContain('users')
+    expect(html).toContain('Add client')
   })
 })

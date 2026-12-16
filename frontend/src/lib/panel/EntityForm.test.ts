@@ -7,7 +7,7 @@ import EntityForm from './EntityForm.svelte'
 
 function entityNode() {
   const ent: TreeEntity = { draft: false, errors: [], id: 'ent', saved_name: '', name: 'item', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
-  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+  const svc: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: true, has_api: false, requests: [], responses: [],
     fixed: true, entities: [ent], controllers: [],
   }
@@ -19,7 +19,7 @@ function entityNode() {
 describe('EntityForm: «+ created_at», «+ updated_at», «+ deleted_at» после «+ Колонка»', () => {
   it('кнопки после «+ Колонка»; кнопки колонки, которая уже есть, нет', () => {
     const node = entityNode()
-    ;(node.data as TreeEntity).attributes = [{ id: 'c', saved_name: '', saved_type: '', name_db: 'created_at', type: 'datetime', length: 0, default: '',
+    ;(node.data as TreeEntity).attributes = [{ ek_column: '', ek_service: '', ek_table: '', ek_type: '', id: 'c', saved_name: '', saved_type: '', name_db: 'created_at', type: 'datetime', length: 0, default: '',
       fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false, unique: false, link: false, pk_row: false,
       draft: false, errors: [] }]
     const html = render(EntityForm, { props: { node } }).body.replace(/<!--[\s\S]*?-->/g, '')
@@ -62,10 +62,10 @@ function entityWithRelations() {
     { id: 'r1', name: 'Parent', kind: 'belongs-to', table: 'category', join_from: 'parent_id', join_to: 'id', placeholder: '', warn: '', errors: [] },
     { id: 'r2', name: '', kind: 'has-many', table: 'category', join_from: 'id', join_to: 'parent_id', placeholder: 'Categories', warn: 'self', errors: [] },
     { id: 'r3', name: '', kind: 'has-many', table: 'article', join_from: 'id', join_to: 'author_id', placeholder: 'Articles1', warn: 'numbered', errors: [] },
-    { id: 'r4', name: '', kind: 'belongs-to', table: 'user', join_from: 'user_id', join_to: 'id', placeholder: '', warn: '', errors: [{ name: 'name', message: 'required' }] },
+    { id: 'r4', name: '', kind: 'belongs-to', table: 'user', join_from: 'user_id', join_to: 'id', placeholder: '', warn: '', errors: [{ name: 'name', confirm: false, message: 'required' }] },
   ]
   const ent: TreeEntity = { draft: false, errors: [], id: 'ent', saved_name: '', name: 'category', attributes: [], m2m: false, link_columns: [], link_tables: [], relations }
-  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+  const svc: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: true, has_api: false, requests: [], responses: [],
     fixed: true, entities: [ent], controllers: [],
   }
@@ -107,10 +107,10 @@ describe('EntityForm: обязательное имя (№21)', () => {
 })
 
 describe('EntityForm: столбцы таблицы колонок', () => {
-  it('порядок: Имя, Тип, FK-таблица, Длина, Unique, Nullable, Default', () => {
+  it('порядок: Имя, Тип, FK/EK-таблица, Длина, Unique, Nullable, Default', () => {
     const html = render(EntityForm, { props: { node: entityNode() } }).body.replace(/<!--[\s\S]*?-->/g, '')
     const heads = [...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]).filter((h) => h !== '')
-    expect(heads.slice(0, 7)).toEqual(['Name', 'Type', 'FK table', 'Length', 'Unique', 'Nullable', 'Default'])
+    expect(heads.slice(0, 7)).toEqual(['Name', 'Type', 'FK / EK table', 'Length', 'Unique', 'Nullable', 'Default'])
   })
 })
 
@@ -159,7 +159,7 @@ describe('EntityForm: строка PK', () => {
     const node = entityNode()
     const data = node.data as TreeEntity
     data.m2m = true
-    data.attributes = [{ id: 'pk', saved_name: '', saved_type: '', name_db: 'id', type: 'int', length: 0, default: '',
+    data.attributes = [{ ek_column: '', ek_service: '', ek_table: '', ek_type: '', id: 'pk', saved_name: '', saved_type: '', name_db: 'id', type: 'int', length: 0, default: '',
       fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: true, unique: false, link: false, pk_row: true,
       draft: false, errors: [] }]
     const html = render(EntityForm, { props: { node } }).body

@@ -1,12 +1,12 @@
 import { endpoint } from '../../api/controller/endpoint'
 import { saveForm, writeLinked } from '../actions'
-import type { TreeEndpoint, TreeService } from '../../api/response/tree'
+import type { TreeClient, TreeEndpoint, TreeService } from '../../api/response/tree'
 import { TEXT } from '../dictionary'
 import { createDialog } from '../createDialog.svelte'
 import type { CreateRequest } from '../createDialog'
 import { savedName, savedNodeName } from '../savedName'
 import type { DtoSection, TreeNode } from '../tree'
-import { ancestor } from './fieldRows'
+import { ancestor, apiArea } from './fieldRows'
 import { dtoChange, endpointUpdate } from './requests'
 
 export function saveEndpointDto(d: TreeEndpoint, section: DtoSection, id: string) {
@@ -19,11 +19,13 @@ export function saveEndpointDto(d: TreeEndpoint, section: DtoSection, id: string
   )
 }
 
-export function endpointDtoRequest(endpointNode: TreeNode, section: DtoSection): CreateRequest {
-  const service = ancestor(endpointNode, 'service')?.data as TreeService | undefined
+export function endpointDtoRequest(endpointNode: TreeNode, section: DtoSection): Extract<CreateRequest, { kind: 'endpointDto' }> {
+  const area = apiArea(endpointNode)
+  const data = area?.data as TreeService | TreeClient | undefined
+  const files = (data ? (section === 'request' ? data.requests : data.responses) : []).map((f) => ({ id: f.id, name: savedName(f) }))
   const controller = ancestor(endpointNode, 'controller')
-  const files = (service ? (section === 'request' ? service.requests : service.responses) : []).map((f) => ({ id: f.id, name: savedName(f) }))
-  return { kind: 'endpointDto', anchor: endpointNode, section, files, controllerName: controller ? savedNodeName(controller) : '' }
+  const fixedFile = area?.kind === 'client' ? (files[0]?.id ?? null) : null
+  return { kind: 'endpointDto', anchor: endpointNode, section, files, controllerName: controller ? savedNodeName(controller) : '', fixedFile }
 }
 
 export function openEndpointDto(endpointNode: TreeNode, section: DtoSection): void {

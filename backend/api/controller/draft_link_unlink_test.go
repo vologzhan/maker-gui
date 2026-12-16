@@ -111,7 +111,7 @@ func TestUnlinkDraftLinkUnsavedTarget(t *testing.T) {
 		assert.Equal(t, false, entityNamed(a, "news_tag")["draft"])
 		unnamed := attributeNamed(a, "news_tag", "")
 		assert.Equal(t, "int", unnamed["type"])
-		assert.Equal(t, []any{map[string]any{"name": "name_db", "message": "required"}}, unnamed["errors"])
+		assert.Equal(t, []any{map[string]any{"name": "name_db", "message": "required", "confirm": false}}, unnamed["errors"])
 
 		for _, e := range list(services(a)[0]["entities"]) {
 			if e["name"] == "news" && e["id"] != newsId {

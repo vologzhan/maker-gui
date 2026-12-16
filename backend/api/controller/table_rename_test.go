@@ -232,6 +232,7 @@ func TestRenameTableDeferred(t *testing.T) {
 	assert.FileExists(t, filepath.Join(dir, "shop/entity/user.go"))
 	assert.Equal(t, before, readFile(t, profile))
 	assert.Contains(t, errorsOf(entityNamed(a, "account")), "name: "+confirmLinked)
+	assert.Equal(t, true, list(entityNamed(a, "account")["errors"])[0]["confirm"])
 
 	out := a.ok("PUT", "/api/entity/"+userId, map[string]any{"name": "user"})
 	assert.Equal(t, []string{}, errorsOf(out))

@@ -3,6 +3,7 @@ package typeconv
 import (
 	"fmt"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -117,6 +118,25 @@ func FieldTags(name string, sources []string, header string) (string, error) {
 	return strings.Join(tags, " "), nil
 }
 
+var tagPair = regexp.MustCompile(`\s*([^\s:"]+):"(?:[^"\\]|\\.)*"`)
+
+// KeepTags — теги tags поля, которые заменяют прежние old: из old остаются теги, кроме own, и параметры json
+// (omitempty), если поле по-прежнему в теле.
+func KeepTags(old, tags string, own []string) string {
+	foreign := tagPair.ReplaceAllStringFunc(old, func(pair string) string {
+		if key, _, _ := strings.Cut(strings.TrimSpace(pair), ":"); slices.Contains(own, key) {
+			return ""
+		}
+		return pair
+	})
+	name := reflect.StructTag(tags).Get("json")
+	if _, options, _ := strings.Cut(reflect.StructTag(old).Get("json"), ","); options != "" && name != "-" {
+		tags = strings.Replace(tags, fmt.Sprintf("json:%q", name), fmt.Sprintf("json:%q", name+","+options), 1)
+	}
+
+	return strings.TrimSpace(tags + " " + strings.TrimSpace(foreign))
+}
+
 // ParseFieldTags — источники поля и имя заголовка из тегов FieldTags; незнакомые теги игнорируются.
 // Источники — в порядке SourcePriority; заголовок пуст, если источника header нет.
 func ParseFieldTags(tag string) ([]string, string) {
@@ -142,6 +162,27 @@ func ParseFieldTags(tag string) ([]string, string) {
 	}
 
 	return sources, header
+}
+
+// WireName — имя поля в JSON и параметрах запроса по тегам: path, json, query. Без тегов в JSON уходит имя Go
+// goName; у поля, которое отправляется только заголовком или никак, — name.
+func WireName(tag, goName, name string) string {
+	st := reflect.StructTag(tag)
+	if v := st.Get(SourcePath); v != "" {
+		return v
+	}
+	json, hasJson := st.Lookup("json")
+	if json, _, _ = strings.Cut(json, ","); json != "" && json != "-" {
+		return json
+	}
+	if v := st.Get(SourceQuery); v != "" {
+		return v
+	}
+	if _, header := st.Lookup(SourceHeader); json == "-" || header && !hasJson {
+		return name
+	}
+
+	return goName
 }
 
 // TopSource — самый приоритетный из отмеченных источников (№40); без источников — "".

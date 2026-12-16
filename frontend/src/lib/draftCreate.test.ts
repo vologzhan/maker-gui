@@ -20,7 +20,7 @@ import { runAction } from './actions'
 import { endpointDraftAction, sectionDraftCreates, serviceDraftAction } from './nodeActions'
 import { createDialog } from './createDialog.svelte'
 
-const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+const svc: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
   id: 'go', name: 'shop', template: 'go', has_entities: true, has_api: true, requests: [], responses: [],
   fixed: false, entities: [], controllers: [],
 }

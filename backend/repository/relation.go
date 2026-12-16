@@ -16,7 +16,7 @@ func (r *Repositories) RenameRelation(id uuid.UUID, name string) error {
 		return err
 	}
 
-	return r.changeTables(s, func() error { return nil }, func(names models.RelationNames) error {
+	return r.changeTables(s, nil, func() error { return nil }, func(names models.RelationNames) error {
 		if name == "" {
 			delete(names, rel.Key)
 		} else {

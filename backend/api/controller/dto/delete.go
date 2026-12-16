@@ -21,5 +21,5 @@ func (c *Delete) Handle(ctx context.Context, req request.DtoDelete) (*response.D
 		return nil, err
 	}
 
-	return &response.DtoDelete{Linked: response.Links(list)}, nil
+	return response.NewDtoDelete(list), nil
 }

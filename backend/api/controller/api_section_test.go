@@ -169,7 +169,7 @@ func TestApiSection(t *testing.T) {
 	assert.Equal(t, map[string]any{
 		"id": fields[1]["id"], "name": "user_token", "saved_name": "user_token", "type": "string", "dto_id": nil,
 		"array": false, "optional": false, "from_path": false, "from_header": true, "from_body": false, "from_query": true,
-		"header": "X-Token", "draft": false, "errors": []any{},
+		"header": "X-Token", "draft": false, "errors": []any{}, "source_id": nil,
 	}, fields[1])
 	assert.Equal(t, "object", fields[2]["type"])
 	assert.Equal(t, filter["id"], fields[2]["dto_id"])
@@ -217,7 +217,7 @@ import (
 
 func TestGet(t *testing.T) {
 	server := echo.New()
-	New(server, nil)
+	New(server, nil, nil)
 	req := httptest.NewRequest("POST", "/api/user/7?user_token=other", strings.NewReader(`+"`"+`{"id": 8, "filters": [{"title": "a"}]}`+"`"+`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Token", "secret")
@@ -329,7 +329,7 @@ func TestDtoDeleteWithLinks(t *testing.T) {
 		assert.Equal(t, []any{filter}, row["causes"])
 		linked := out["linked"].(map[string]any)
 		assert.Equal(t, []any{map[string]any{
-			"id": endpointNamed(a, "find"), "kind": "endpoint", "text": "user / find", "causes": []any{filter},
+			"id": endpointNamed(a, "find"), "kind": "endpoint", "service": "shop", "text": "user / find", "causes": []any{filter},
 		}}, linked["endpoints"])
 		assert.Equal(t, []any{}, linked["manual"])
 	}
@@ -379,7 +379,7 @@ func TestRenameWithLinks(t *testing.T) {
 	linked := a.ok("PUT", "/api/dto/"+dtoId, map[string]any{"name": "fetch"})["linked"].(map[string]any)
 	assert.Equal(t, []any{}, linked["links"])
 	assert.Equal(t, []any{map[string]any{
-		"id": endpointNamed(a, "fetch"), "kind": "endpoint", "text": "account / fetch", "causes": []any{dtoId},
+		"id": endpointNamed(a, "fetch"), "kind": "endpoint", "service": "shop", "text": "account / fetch", "causes": []any{dtoId},
 	}}, linked["manual"])
 	code, out = putLinked(a, "/api/dto/"+dtoId, map[string]any{"name": "fetch"}, nil)
 	require.Equal(t, http.StatusOK, code, "%v", out)

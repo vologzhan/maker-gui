@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TreeAttribute } from '../api/response/tree'
 import { attributeDialog, linkTableDialog, renameTableDialog } from './writeDialog'
 
-const col = (over: Partial<TreeAttribute> = {}): TreeAttribute => ({
+const col = (over: Partial<TreeAttribute> = {}): TreeAttribute => ({ ek_service: '', ek_table: '', ek_column: '', ek_type: '', 
   id: 'a', saved_name: '', saved_type: '', name_db: 'user_id', default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false,
   draft: false, type: 'int', length: 0, unique: false, link: false, pk_row: false, errors: [], ...over,
 })

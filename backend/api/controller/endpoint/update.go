@@ -19,11 +19,12 @@ func (c *Update) Handle(ctx context.Context, req request.EndpointUpdate) (*respo
 	v := models.EndpointValues{
 		Name: req.Name, Method: req.Method, Path: req.Path,
 		Request: optional.Value(req.RequestId), Response: optional.Value(req.ResponseId),
+		TimeoutMs: req.TimeoutMs, Retries: req.Retries,
 	}
 	errs, list, err := c.rep.UpdateEndpoint(req.Id, v, repository.LinkRequest{Version: req.Version, Choices: request.LinkChoices(req.Choices)})
 	if err != nil {
 		return nil, err
 	}
 
-	return &response.EndpointUpdate{Errors: response.FieldErrors(errs), Linked: response.Links(list)}, nil
+	return response.NewEndpointUpdate(errs, list), nil
 }

@@ -21,5 +21,5 @@ func (c *Update) Handle(ctx context.Context, req request.DtoUpdate) (*response.D
 		return nil, err
 	}
 
-	return &response.DtoUpdate{Errors: response.FieldErrors(errs), Linked: response.Links(list)}, nil
+	return response.NewDtoUpdate(errs, list), nil
 }

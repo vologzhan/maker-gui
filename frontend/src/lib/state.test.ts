@@ -14,7 +14,7 @@ const byKind = (store: TreeStore, kind: TreeNode['kind']): TreeNode => {
 }
 
 function service(ctlId: string, epId: string): TreeService {
-  return { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+  return { clients: [], has_clients: false, draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc',
     name: 'maker-gui',
     template: 'maker',
@@ -27,7 +27,7 @@ function service(ctlId: string, epId: string): TreeService {
         id: ctlId,
         saved_name: '', name: 'field',
         path: '/api/field',
-        endpoints: [{ id: epId, saved_name: '', name: 'create', method: 'Post', path: '/', full_path: '/api/field', draft: false, errors: [], request_id: null, response_id: null }],
+        endpoints: [{ retries: null, source_id: null, timeout_ms: null, id: epId, saved_name: '', name: 'create', method: 'Post', path: '/', full_path: '/api/field', draft: false, errors: [], request_id: null, response_id: null }],
       },
     ],
   }
@@ -213,7 +213,7 @@ describe('TreeStore: порядок списков', () => {
       endpoints: endpoints.map(([epId, epName]) => ({ ...ep, id: epId + id, name: epName })),
     }))
     s.requests = [{ id: 'f', saved_name: '', name: 'file', draft: false, errors: [],
-      dtos: dtos.map(([dtoId, dtoName]) => ({ id: dtoId, saved_name: '', name: dtoName, fields: [], draft: false, errors: [] })) }]
+      dtos: dtos.map(([dtoId, dtoName]) => ({ source_id: null, id: dtoId, saved_name: '', name: dtoName, fields: [], draft: false, errors: [] })) }]
     return response(s)
   }
 

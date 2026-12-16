@@ -4,33 +4,22 @@ import (
 	"context"
 
 	"github.com/vologzhan/maker-gui/api/request"
+	"github.com/vologzhan/maker-gui/api/response"
 	"github.com/vologzhan/maker-gui/repository"
-	"github.com/vologzhan/maker-gui/util/http"
 )
 
 type Delete struct {
 	rep *repository.Repositories
 }
 
-func (c *Delete) Handle(ctx context.Context, req request.ServiceDelete) (*http.Empty, error) {
-	service, err := c.rep.Service(req.Id)
+// Handle: linked в ответе — ничего не записано, нужен выбор по этому списку.
+func (c *Delete) Handle(ctx context.Context, req request.ServiceDelete) (*response.ServiceDelete, error) {
+	list, err := c.rep.DeleteServiceNode(req.Id, repository.LinkRequest{
+		Preview: req.Preview, Version: req.Version, Choices: request.LinkChoices(req.Choices),
+	})
 	if err != nil {
-		if c.rep.DeleteDraft(req.Id) {
-			return nil, nil
-		}
 		return nil, err
 	}
 
-	if err := service.Delete(); err != nil {
-		return nil, err
-	}
-
-	c.rep.DeleteService(service)
-	c.rep.DeleteDraft(req.Id)
-
-	if err := service.Flush(); err != nil {
-		return nil, err
-	}
-
-	return nil, nil
+	return response.NewServiceDelete(list), nil
 }

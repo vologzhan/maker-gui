@@ -7,6 +7,8 @@ export interface ColumnRow {
   isPk: boolean
   showLength: boolean
   isFk: boolean
+  isEk: boolean
+  isRef: boolean
   isLink: boolean
 }
 
@@ -18,6 +20,8 @@ export function columnRows(attributes: TreeAttribute[]): ColumnRow[] {
     isPk: attribute.pk_row,
     showLength: attribute.type === 'string',
     isFk: attribute.type === 'fk',
+    isEk: attribute.type === 'ek',
+    isRef: attribute.type === 'fk' || attribute.type === 'ek',
     isLink: attribute.link,
   }))
 }
@@ -30,16 +34,19 @@ export function typeLocked(row: ColumnRow): boolean {
   return row.isLink
 }
 
+const TYPE_LABELS: Record<string, string> = { fk: 'FK', ek: 'EK' }
+
 export function typeLabel(type: string): string {
-  return type === 'fk' ? 'FK' : type
+  return TYPE_LABELS[type] ?? type
 }
 
 const pkTypeLabels: Record<string, string> = { int: 'PK serial', uuid: 'PK uuid' }
 
 export function rowTypeLabel(row: ColumnRow): (type: string) => string {
   if (row.isPk) return (type) => pkTypeLabels[type] ?? type
-  const { type, fk_table, fk_type } = row.attribute
+  const { type, fk_table, fk_type, ek_table, ek_type } = row.attribute
   if (type === 'fk' && fk_table !== '' && fk_type !== '') return (t) => (t === 'fk' ? `FK ${fk_type}` : typeLabel(t))
+  if (type === 'ek' && ek_table !== '' && ek_type !== '') return (t) => (t === 'ek' ? `EK ${ek_type}` : typeLabel(t))
   return typeLabel
 }
 
@@ -77,6 +84,8 @@ export function timestampColumnBody(entityId: string, id: string, column: Timest
 
 export function createColumnBody(entityId: string, id: string, type: string): AttributeCreate {
   return {
+    ek_service: '',
+    ek_table: '',
     entity_id: entityId, id, name_db: '', type, length: 0, default: '', fk_table: '',
     nullable: false, primary_key: false, unique: false,
   }

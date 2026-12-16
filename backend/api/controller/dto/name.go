@@ -20,5 +20,5 @@ func (c *Name) Handle(ctx context.Context, req request.DtoName) (*response.DtoNa
 		return nil, err
 	}
 
-	return &response.DtoName{Name: name}, nil
+	return response.NewDtoName(name), nil
 }

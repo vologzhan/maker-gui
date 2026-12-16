@@ -8,10 +8,12 @@
   import DtoSectionPanel from './DtoSectionPanel.svelte'
   import FileForm from './FileForm.svelte'
   import DtoForm from './DtoForm.svelte'
+  import ClientPanel from './ClientPanel.svelte'
+  import ManualClientPanel from './ManualClientPanel.svelte'
   import { backLink } from './backLink'
   import Message from '../ui/Message.svelte'
   import { TEXT } from '../dictionary'
-  import { servicesRoot } from '../tree'
+  import { isManualClient, servicesRoot } from '../tree'
   import PageHeader from './PageHeader.svelte'
 
   const emptyRoot = servicesRoot()
@@ -30,7 +32,7 @@
     {#key node.key}
       {#if node.kind === 'service'}
         <ServicePanel {node} />
-      {:else if node.kind === 'services' || node.kind === 'api' || node.kind === 'entities' || node.kind === 'controllers'}
+      {:else if node.kind === 'services' || node.kind === 'api' || node.kind === 'entities' || node.kind === 'controllers' || node.kind === 'clients'}
         <SectionPanel {node} />
       {:else if node.kind === 'entity'}
         <EntityForm {node} />
@@ -44,6 +46,10 @@
         <FileForm {node} />
       {:else if node.kind === 'dto'}
         <DtoForm {node} />
+      {:else if node.kind === 'client' && isManualClient(node)}
+        <ManualClientPanel {node} />
+      {:else if node.kind === 'client'}
+        <ClientPanel {node} />
       {:else}
         <PageHeader {node} />
       {/if}

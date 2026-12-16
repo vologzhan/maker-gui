@@ -139,3 +139,20 @@ describe('создание Dto из select endpoint', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 })
+
+describe('CreateDialog: клиент (№15, 31)', () => {
+  const clients = { kind: 'client' as const, anchor: node('clients', 'blog'), sources: [] }
+
+  it('без сервисов-источников: ручной клиент выбран, поле адреса есть', () => {
+    const body = render(CreateDialog, { props: { request: clients, onclose: () => {} } }).body
+    expect(body).toContain('Manual client')
+    expect(body).toContain('>URL<')
+    expect(body).toMatch(enabledCreate)
+  })
+
+  it('клиент к сервису: поле адреса есть, подсказка про пустое значение', () => {
+    const body = render(CreateDialog, { props: { request: { kind: 'client', anchor: node('clients', 'blog'), sources: [{ id: 'auth', name: 'auth' }] }, onclose: () => {} } }).body
+    expect(body).toContain('>URL<')
+    expect(body).toContain('Leave empty to take the address from the source service.')
+  })
+})

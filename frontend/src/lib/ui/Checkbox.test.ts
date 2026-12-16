@@ -16,4 +16,5 @@ describe('Checkbox', () => {
     expect(html.replace(/<!--[\s\S]*?-->/g, '')).toMatch(/<label class="checkbox[^"]*" title="Enable PK first"><input type="checkbox"[^>]*>\s*<span>many-to-many<\/span>/)
     expect(html).not.toMatch(/<input[^>]*checked/)
   })
+
 })

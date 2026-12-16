@@ -98,7 +98,7 @@ func TestColumnLengthAndUnknownType(t *testing.T) {
 	require.NoError(t, os.WriteFile(file, []byte(src), 0o644))
 	a.ok("POST", "/api/service/reload", nil)
 	note := attributeNamed(a, "product", "note")
-	assert.Equal(t, []any{map[string]any{"name": "type", "message": "unknown type 'bigint'"}}, note["errors"])
+	assert.Equal(t, []any{map[string]any{"name": "type", "message": "unknown type 'bigint'", "confirm": false}}, note["errors"])
 	assert.Equal(t, "", note["type"])
 }
 

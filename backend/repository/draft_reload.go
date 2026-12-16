@@ -98,6 +98,9 @@ func (r *Repositories) namePath(id uuid.UUID) (string, bool) {
 	if c, ok := r.controllers[id]; ok {
 		return controllerPath(c), true
 	}
+	if c, ok := r.clients[id]; ok {
+		return clientPath(c), true
+	}
 	if e, ok := r.endpoints[id]; ok {
 		return endpointPath(e), true
 	}
@@ -128,15 +131,32 @@ func controllerPath(c *models.Controller) string {
 	return servicePath(c.Service()) + step("controller", c.Name())
 }
 
+func clientPath(c *models.Client) string {
+	return servicePath(c.Service()) + step("client", c.Name())
+}
+
 func endpointPath(e *models.Endpoint) string {
+	if e.Client() != nil {
+		return clientPath(e.Client()) + step("endpoint", e.Name())
+	}
+
 	return controllerPath(e.Controller()) + step("endpoint", e.Name())
 }
 
-func filePath(f *models.DtoFile) string {
-	return servicePath(f.Service()) + step(string(f.Section()), f.Name())
+// areaPath — путь сервиса или клиента, которому принадлежит файл f.
+func areaPath(f *models.DtoFile) string {
+	if f.Client() != nil {
+		return clientPath(f.Client())
+	}
+
+	return servicePath(f.Service())
 }
 
-// dtoPath — без файла: имя Dto одно на раздел (№37), поэтому ссылки переживают и перенос вручную.
+func filePath(f *models.DtoFile) string {
+	return areaPath(f) + step(string(f.Section()), f.Name())
+}
+
+// dtoPath — без файла: имя Dto одно на раздел области (№37), поэтому ссылки переживают и перенос вручную.
 func dtoPath(d *models.Dto) string {
-	return servicePath(d.File().Service()) + step(string(d.Section())+"-dto", d.Name())
+	return areaPath(d.File()) + step(string(d.Section())+"-dto", d.Name())
 }

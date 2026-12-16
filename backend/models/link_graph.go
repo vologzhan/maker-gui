@@ -4,17 +4,22 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
+	"github.com/vologzhan/maker-gui/util/typeconv"
 )
 
-// LinkGraph — снимок таблиц и колонок одного сервиса для списка связанных сущностей: записанное
-// и черновики вместе. Ссылка — id цели, а не имя: таблицу могут переименовать.
+// LinkGraph — снимок таблиц и колонок сервиса Service для списка связанных сущностей: записанное
+// и черновики вместе, и таблицы других сервисов, чьи колонки EK ссылаются на него. Ссылка — id цели,
+// а не имя: таблицу могут переименовать. У EK на таблицу, которой в сервисе нет, цель — сам сервис ServiceId.
 type LinkGraph struct {
-	Tables  []GraphTable
-	Columns []GraphColumn
+	Service   string
+	ServiceId uuid.UUID
+	Tables    []GraphTable
+	Columns   []GraphColumn
 }
 
 // GraphTable — таблица снимка. Name — записанное имя, у незаписанной — из черновика. Reserved —
 // имена, занятые для колонок помимо самих колонок: ручные имена связей bun (TakenColumnNames).
+// External — таблица другого сервиса с именем Service.
 type GraphTable struct {
 	Id       uuid.UUID
 	Name     string
@@ -23,6 +28,8 @@ type GraphTable struct {
 	M2m      bool
 	Draft    bool
 	Reserved []string
+	External bool
+	Service  string
 }
 
 // GraphColumn — колонка снимка. Layers — её слои, хотя бы один: записанная колонка, затем черновик.
@@ -51,6 +58,45 @@ func (g LinkGraph) table(id uuid.UUID) (GraphTable, int) {
 	}
 
 	return GraphTable{}, -1
+}
+
+// serviceOf — имя сервиса таблицы t снимка.
+func (g LinkGraph) serviceOf(t GraphTable) string {
+	if t.External {
+		return t.Service
+	}
+
+	return g.Service
+}
+
+// Ref — на какую таблицу сервиса снимка указывает колонка таблицы t со значениями v: у своих таблиц
+// ссылка — FK, у таблиц других сервисов — EK на этот сервис; пусто — ни на какую.
+func (g LinkGraph) Ref(t GraphTable, v AttributeValues) string {
+	switch {
+	case !t.External && v.Type.Name == typeconv.ColumnFk:
+		return v.FkTable
+	case t.External && v.Type.Name == typeconv.ColumnEk && v.Ek.Service == g.Service:
+		return v.Ek.Table
+	}
+
+	return ""
+}
+
+// ExternalRefs — записанные колонки EK других сервисов, которые ссылаются на таблицу target.
+func (g LinkGraph) ExternalRefs(target uuid.UUID) []uuid.UUID {
+	var out []uuid.UUID
+	for _, c := range g.Columns {
+		if t, _ := g.table(c.Table); t.External && c.writtenRef(target) {
+			out = append(out, c.Id)
+		}
+	}
+
+	return out
+}
+
+// writtenRef — записанная колонка ссылается на таблицу target.
+func (c GraphColumn) writtenRef(target uuid.UUID) bool {
+	return slices.ContainsFunc(c.Layers, func(l GraphLayer) bool { return !l.Draft && l.Target == target })
 }
 
 // refersTo — колонка ссылается на таблицу target хотя бы одним слоем.

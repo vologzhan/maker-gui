@@ -1,6 +1,6 @@
 <script lang="ts">
   import { TEXT } from '../dictionary'
-  import { fieldMessage } from '../ui/fieldErrors'
+  import { fieldMessage, hasConfirm } from '../ui/fieldErrors'
   import type { TreeEntity } from '../../api/response/tree'
   import { renameEntity, saveForm } from '../actions'
   import type { TreeNode } from '../tree'
@@ -15,7 +15,7 @@
 <CollapseList {node} goToText={TEXT.goToTable}>
   {#snippet head(child)}
     {@const data = child.data as TreeEntity}
-    <NameField hideLabel name={data.name} message={fieldMessage(data.errors, 'name')} onsave={(name) => saveForm(() => renameEntity(data, name))} />
+    <NameField hideLabel name={data.name} message={fieldMessage(data.errors, 'name')} review={hasConfirm(data.errors, 'name')} onsave={(name) => saveForm(() => renameEntity(data, name))} />
   {/snippet}
   {#snippet body(child)}
     <M2mRow data={child.data as TreeEntity} section={node} />

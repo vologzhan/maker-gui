@@ -26,6 +26,8 @@ type TreeService struct {
 	Errors        []FieldError     `json:"errors"`
 	Requests      []TreeDtoFile    `json:"requests"`
 	Responses     []TreeDtoFile    `json:"responses"`
+	HasClients    bool             `json:"has_clients"`
+	Clients       []TreeClient     `json:"clients"`
 }
 
 type TreeEntity struct {
@@ -59,6 +61,10 @@ type TreeAttribute struct {
 	Link       bool         `json:"link"`
 	PkRow      bool         `json:"pk_row"`
 	Errors     []FieldError `json:"errors"`
+	EkService  string       `json:"ek_service"`
+	EkTable    string       `json:"ek_table"`
+	EkColumn   string       `json:"ek_column"`
+	EkType     string       `json:"ek_type"`
 }
 
 type TreeController struct {
@@ -82,6 +88,9 @@ type TreeEndpoint struct {
 	RequestId  *uuid.UUID   `json:"request_id"`
 	ResponseId *uuid.UUID   `json:"response_id"`
 	Errors     []FieldError `json:"errors"`
+	SourceId   *uuid.UUID   `json:"source_id"`
+	TimeoutMs  *int         `json:"timeout_ms"`
+	Retries    *int         `json:"retries"`
 }
 
 type TreeDto struct {
@@ -91,6 +100,7 @@ type TreeDto struct {
 	Fields    []TreeField  `json:"fields"`
 	Draft     bool         `json:"draft"`
 	Errors    []FieldError `json:"errors"`
+	SourceId  *uuid.UUID   `json:"source_id"`
 }
 
 type TreeField struct {
@@ -108,6 +118,7 @@ type TreeField struct {
 	FromBody   bool         `json:"from_body"`
 	FromQuery  bool         `json:"from_query"`
 	DtoId      *uuid.UUID   `json:"dto_id"`
+	SourceId   *uuid.UUID   `json:"source_id"`
 }
 
 type TreeMigration struct {
@@ -135,4 +146,27 @@ type TreeDtoFile struct {
 	Dtos      []TreeDto    `json:"dtos"`
 	Draft     bool         `json:"draft"`
 	Errors    []FieldError `json:"errors"`
+}
+
+type TreeStale struct {
+	Kind   string `json:"kind"`
+	Change string `json:"change"`
+	Text   string `json:"text"`
+}
+
+type TreeClient struct {
+	Id        uuid.UUID      `json:"id"`
+	Name      string         `json:"name"`
+	SavedName string         `json:"saved_name"`
+	Source    string         `json:"source"`
+	SourceId  *uuid.UUID     `json:"source_id"`
+	Url       string         `json:"url"`
+	TimeoutMs int            `json:"timeout_ms"`
+	Retries   int            `json:"retries"`
+	Endpoints []TreeEndpoint `json:"endpoints"`
+	Requests  []TreeDtoFile  `json:"requests"`
+	Responses []TreeDtoFile  `json:"responses"`
+	Stale     []TreeStale    `json:"stale"`
+	Draft     bool           `json:"draft"`
+	Errors    []FieldError   `json:"errors"`
 }

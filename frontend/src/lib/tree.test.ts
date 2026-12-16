@@ -1,30 +1,32 @@
 import { describe, expect, it } from 'vitest'
-import type { TreeAttribute, TreeDto, TreeDtoFile, TreeEndpoint, TreeField, TreeGet, TreeService } from '../api/response/tree'
+import type { TreeAttribute, TreeClient, TreeDto, TreeDtoFile, TreeEndpoint, TreeEntity, TreeField, TreeGet, TreeService } from '../api/response/tree'
 import {
   buildTree,
   dtoUsages,
+  endpointUsages,
   flatten,
   hashFromPath,
   pathFromHash,
   resolveLegacyPath,
   resolveSelection,
+  tableUsages,
   type TreeNode,
   usageLabel,
 } from './tree'
 
 function field(id: string, name: string, draft = false, dtoId: string | null = null): TreeField {
-  return { id, saved_name: '', name, type: 'string', array: false, optional: false, header: '', draft, errors: draft ? [{ name: 'type', message: 'required' }] : [],
+  return { source_id: null, id, saved_name: '', name, type: 'string', array: false, optional: false, header: '', draft, errors: draft ? [{ confirm: false, name: 'type', message: 'required' }] : [],
     from_path: false, from_header: false, from_body: true, from_query: false, dto_id: dtoId }
 }
 
 function attribute(id: string, name: string): TreeAttribute {
-  return { id, saved_name: '', saved_type: '', name_db: name, type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+  return { ek_column: '', ek_service: '', ek_table: '', ek_type: '', id, saved_name: '', saved_type: '', name_db: name, type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
     nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
   }
 }
 
 function dto(id: string, name: string, fields: TreeField[] = []): TreeDto {
-  return { id, saved_name: '', name, fields, draft: false, errors: [] }
+  return { source_id: null, id, saved_name: '', name, fields, draft: false, errors: [] }
 }
 
 function file(id: string, name: string, dtos: TreeDto[]): TreeDtoFile {
@@ -32,10 +34,10 @@ function file(id: string, name: string, dtos: TreeDto[]): TreeDtoFile {
 }
 
 function endpoint(id: string, name: string, requestId: string | null = null, responseId: string | null = null, method = 'Post'): TreeEndpoint {
-  return { id, saved_name: '', name, method, path: '/x', full_path: '/api/x/x', draft: false, errors: [], request_id: requestId, response_id: responseId }
+  return { retries: null, source_id: null, timeout_ms: null, id, saved_name: '', name, method, path: '/x', full_path: '/api/x/x', draft: false, errors: [], request_id: requestId, response_id: responseId }
 }
 
-const goService: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
+const goService: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
   id: 'go-id',
   name: 'shop',
   template: 'go',
@@ -48,7 +50,7 @@ const goService: TreeService = { draft: false, errors: [], has_migrations: true,
   responses: [],
 }
 
-const makerService: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+const makerService: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
   id: 'maker-id',
   name: 'maker-gui',
   template: 'maker',
@@ -125,7 +127,7 @@ describe('buildTree', () => {
   })
 
   it('у черновика endpoint тоже нет детей', () => {
-    const draft: TreeEndpoint = { ...endpoint('ep-draft', 'archive'), draft: true, errors: [{ name: 'method', message: 'required' }] }
+    const draft: TreeEndpoint = { ...endpoint('ep-draft', 'archive'), draft: true, errors: [{ confirm: false, name: 'method', message: 'required' }] }
     const svc: TreeService = { ...makerService, controllers: [{ ...makerService.controllers[0], endpoints: [draft] }] }
     const ep = byPath(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] }), 'maker-gui', 'api', 'controllers', 'field', 'archive')
     expect(ep.draft).toBe(true)
@@ -133,7 +135,7 @@ describe('buildTree', () => {
   })
 
   it('draft и errors узла дерева берутся из данных всех видов', () => {
-    const errors = [{ name: 'name', message: 'required' }]
+    const errors = [{ name: 'name', confirm: false, message: 'required' }]
     const svc: TreeService = {
       ...makerService,
       draft: true,
@@ -163,6 +165,24 @@ describe('buildTree', () => {
     expect(byPath(roots, 'maker-gui', 'api', 'controllers', 'field', 'create').key).toBe('endpoint:ep')
     const keys = flatten(roots).map((n) => n.key)
     expect(new Set(keys).size).toBe(keys.length)
+  })
+})
+
+describe('Clients (№15, 18)', () => {
+  const client = (id: string, name: string): TreeClient => ({ id, name, saved_name: name, source: 'maker-gui', source_id: 'src', url: '', timeout_ms: 10000, retries: 0,
+    endpoints: [], requests: [], responses: [], stale: [], draft: false, errors: [] })
+  const withClients = (has: boolean): TreeGet => ({ ...data, services: [{ ...goService, has_clients: has, clients: has ? [client('cl', 'maker')] : [] }] })
+
+  it('раздел Clients идёт после таблиц и содержит клиентов', () => {
+    const [shop] = buildTree(withClients(true))[0].children
+    expect(shop.children.map((c) => c.kind)).toEqual(['entities', 'clients'])
+    const section = shop.children[1]
+    expect(section.children.map((c) => [c.kind, c.name])).toEqual([['client', 'maker']])
+  })
+
+  it('без has_clients раздела нет', () => {
+    const [shop] = buildTree(withClients(false))[0].children
+    expect(shop.children.map((c) => c.kind)).toEqual(['entities'])
   })
 })
 
@@ -256,7 +276,7 @@ describe('hash', () => {
 describe('сегмент адреса — текущее имя, у пустого или дублирующего — id (№13)', () => {
   const svc = (entities: TreeGet['services'][number]['entities']): TreeGet => ({
     templates: ['go'], field_types: [], column_types: [],
-    services: [{ draft: false, errors: [], id: 'svc', name: 'shop', template: 'go', has_migrations: false, has_docker: false, saved_name: '', migration: null,
+    services: [{ clients: [], has_clients: false, draft: false, errors: [], id: 'svc', name: 'shop', template: 'go', has_migrations: false, has_docker: false, saved_name: '', migration: null,
       has_entities: true, has_api: false, fixed: false, entities, controllers: [], requests: [], responses: [] }],
   })
   const table = (id: string, name: string) => ({ draft: name === '', errors: [], id, saved_name: '', name, attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] })
@@ -270,5 +290,77 @@ describe('сегмент адреса — текущее имя, у пустог
     const [draft] = flatten(buildTree(svc([table('d', '')]))).filter((n) => n.kind === 'entity')
     expect(draft.path.at(-1)).toBe('d')
     expect(resolveSelection(buildTree(svc([table('d', '')])), { key: null, path: draft.path })?.key).toBe('entity:d')
+  })
+})
+
+describe('ручной клиент (№31)', () => {
+  const manual: TreeClient = { id: 'mc', name: 'breed', saved_name: 'breed', source: '', source_id: null, url: 'http://b', timeout_ms: 10000, retries: 0,
+    endpoints: [{ id: 'mm', name: 'Create', saved_name: 'Create', method: 'POST', path: '/breeds', full_path: '/breeds', draft: false, request_id: 'mq-d', response_id: null, errors: [], source_id: null, timeout_ms: null, retries: null }],
+    requests: [{ id: 'mq', name: 'breed', saved_name: 'breed', draft: false, errors: [], dtos: [{ id: 'mq-d', name: 'BreedCreate', saved_name: 'BreedCreate', fields: [], draft: false, errors: [], source_id: null }] }],
+    responses: [{ id: 'mr', name: 'breed', saved_name: 'breed', draft: false, errors: [], dtos: [] }], stale: [], draft: false, errors: [] }
+
+  const clientNodeOf = (client: TreeClient) => {
+    const [shop] = buildTree({ ...data, services: [{ ...goService, has_clients: true, clients: [client] }] })[0].children
+    return shop.children.find((c) => c.kind === 'clients')?.children[0] ?? null
+  }
+
+  it('дерево: методы и Requests с Responses — под клиентом; Dto лежат прямо в разделе', () => {
+    const node = clientNodeOf(manual)
+    expect(node?.children.map((c) => [c.kind, c.name])).toEqual([['endpoint', 'Create'], ['dtoSection', 'Requests'], ['dtoSection', 'Responses']])
+    const requests = node?.children[1]
+    expect(requests?.id).toBe('mq')
+    expect(requests?.children.map((c) => [c.kind, c.name])).toEqual([['dto', 'BreedCreate']])
+  })
+
+  it('клиент к сервису остаётся листом', () => {
+    const node = clientNodeOf({ ...manual, source: 'maker-gui', source_id: 'src' })
+    expect(node?.children).toEqual([])
+  })
+})
+
+describe('Used by страниц endpoint и таблицы (№34)', () => {
+  function service(id: string, name: string, extra: Partial<TreeService>): TreeService {
+    return { clients: [], has_clients: false, draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: name, migration: null,
+      id, name, template: 'go', has_entities: true, has_api: true, fixed: false, entities: [], controllers: [], requests: [], responses: [], ...extra }
+  }
+
+  function clientOf(id: string, name: string, endpoints: TreeEndpoint[]): TreeClient {
+    return { id, name, saved_name: name, source: 'shop', source_id: 'shop-id', url: '', timeout_ms: 10000, retries: 0, endpoints, requests: [], responses: [], stale: [], draft: false, errors: [] }
+  }
+
+  const product: TreeEntity = { draft: false, errors: [], id: 'product', saved_name: 'product', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
+  const orderItem: TreeEntity = { draft: false, errors: [], id: 'order-item', saved_name: 'order_item', name: 'order_item', m2m: false, link_columns: [], link_tables: [], relations: [],
+    attributes: [
+      { ...attribute('uid', 'user_id'), type: 'ek', ek_service: 'shop', ek_table: 'product', ek_type: 'int', draft: true },
+      { ...attribute('pid', 'product_id'), type: 'ek', ek_service: 'shop', ek_table: 'product', ek_type: 'int' },
+      { ...attribute('oth', 'other_id'), type: 'ek', ek_service: 'shop', ek_table: 'other', ek_type: 'int' },
+    ] }
+  const shop = service('shop-id', 'shop', { entities: [product], controllers: [{ id: 'ctl', name: 'api', saved_name: 'api', path: '/api', draft: false, errors: [],
+    endpoints: [endpoint('ep', 'create'), endpoint('ep2', 'list')] }] })
+  const order = service('order-id', 'order', { has_clients: true, entities: [orderItem],
+    clients: [clientOf('cl', 'catalog', [{ ...endpoint('cep', 'create'), source_id: 'ep' }])] })
+  const roots = buildTree({ templates: [], field_types: [], column_types: [], services: [shop, order] })
+
+  it('endpoint, который выбрал клиент другого сервиса, — с подписью «сервис / клиент»', () => {
+    expect(endpointUsages(roots, 'ep').map((u) => [u.node.kind, u.label])).toEqual([['client', 'order / catalog']])
+  })
+
+  it('endpoint, который никто не выбрал, — пусто', () => {
+    expect(endpointUsages(roots, 'ep2')).toEqual([])
+  })
+
+  it('таблица, на которую ссылаются EK других сервисов, — по строке на колонку, черновик помечен', () => {
+    const table = flatten(roots).find((n) => n.kind === 'entity' && n.id === 'product')
+    if (!table) throw new Error('нет таблицы')
+    expect(tableUsages(roots, table).map((u) => [u.node.id, u.label, u.draft])).toEqual([
+      ['order-item', 'order / order_item / user_id', true],
+      ['order-item', 'order / order_item / product_id', false],
+    ])
+  })
+
+  it('таблица, на которую никто не ссылается, — пусто', () => {
+    const table = flatten(roots).find((n) => n.kind === 'entity' && n.id === 'order-item')
+    if (!table) throw new Error('нет таблицы')
+    expect(tableUsages(roots, table)).toEqual([])
   })
 })

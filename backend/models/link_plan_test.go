@@ -94,6 +94,7 @@ func blogGraph() LinkGraph {
 	b.table("post", false)
 	b.table("post_tag", true, linkRef("post_id", "post"), linkRef("tag_id", "tag"))
 	b.table("tag", false)
+	b.g.Service = "blog"
 	return b.g
 }
 
@@ -109,6 +110,9 @@ func TestDeleteTableLinks(t *testing.T) {
 	assert.Equal(t, []LinkAction{ActionUnlink, ActionDelete}, tag.Actions)
 	assert.Equal(t, []uuid.UUID{gid("post")}, tag.Causes)
 	assert.Equal(t, []uuid.UUID{gid("post_tag")}, list.Links[1].Causes)
+	for _, l := range list.Links {
+		assert.Equal(t, "blog", l.Service, "строка связи — с именем сервиса узла")
+	}
 }
 
 // №23: обычная FK связки на удаляемую таблицу видна, только когда связку не удаляют.

@@ -16,6 +16,15 @@ type LinkRequest struct {
 	Choices []models.LinkChoice
 }
 
+// accept — действия по выбору из запроса; false — выбор не по этому списку или просили только показать его.
+func (req LinkRequest) accept(list models.LinkList) ([]models.LinkOp, bool) {
+	if req.Preview || req.Version != list.Version() {
+		return nil, false
+	}
+
+	return models.Resolve(list, req.Choices)
+}
+
 // DeleteTable удаляет таблицу id — записанную или черновик — со связанными сущностями по выбору
 // req (TASK п. 4, №1, №2, №18, №20). Не nil-список — ничего не записано: нужен (новый) выбор.
 func (r *Repositories) DeleteTable(id uuid.UUID, req LinkRequest) (*models.LinkList, error) {
@@ -59,8 +68,10 @@ func (r *Repositories) tableService(id uuid.UUID) (uuid.UUID, error) {
 // таблицы (id записанных и черновиков), refs — id таблиц по значению fk_table до правки,
 // graph — снимок до правки.
 type deleteOps struct {
-	gone     map[uuid.UUID]bool
-	refs     map[string]uuid.UUID
+	gone map[uuid.UUID]bool
+	refs map[string]uuid.UUID
+	// service — удаляется весь сервис: цель любой ссылки на него
+	service  bool
 	graph    models.LinkGraph
 	tables   []*models.Entity
 	unlinked []*models.Attribute
@@ -79,10 +90,18 @@ func (p *deleteOps) written() bool {
 	return len(p.tables)+len(p.unlinked)+len(p.deleted)+len(p.plain) > 0
 }
 
-// deletePlan — действия ops; ссылки на root разрываются, сама root удаляется; проверка до первой мутации.
+// ref — таблица правки, на которую ссылается колонка таблицы table со значениями v (LinkGraph.Ref).
+func (p *deleteOps) ref(table uuid.UUID, v models.AttributeValues) string {
+	t, _ := graphTable(p.graph, []uuid.UUID{table})
+
+	return p.graph.Ref(t, v)
+}
+
+// deletePlan — действия ops; ссылки на root — таблицу или сам сервис serviceId — разрываются, root удаляется;
+// проверка до первой мутации.
 func (r *Repositories) deletePlan(serviceId, root uuid.UUID, g models.LinkGraph, ops []models.LinkOp) (*deleteOps, error) {
 	p := &deleteOps{
-		gone: map[uuid.UUID]bool{root: true}, refs: map[string]uuid.UUID{}, graph: g,
+		gone: map[uuid.UUID]bool{root: true}, refs: map[string]uuid.UUID{}, service: root == serviceId, graph: g,
 		draftLinks: map[uuid.UUID][]int{},
 	}
 	if s, ok := r.services[serviceId]; ok {
@@ -145,7 +164,7 @@ func (p *deleteOps) addColumn(r *Repositories, op models.LinkOp) error {
 		}
 		p.draftDelete = append(p.draftDelete, op.Id)
 	default:
-		if written && p.goneRef(a.FkTable()) {
+		if written && p.goneRef(p.ref(a.Entity().Id(), a.Values())) {
 			p.unlinked = append(p.unlinked, a)
 		}
 		p.draftUnlink = append(p.draftUnlink, op.Id)
@@ -154,8 +173,11 @@ func (p *deleteOps) addColumn(r *Repositories, op models.LinkOp) error {
 	return nil
 }
 
-// goneRef — значение fk_table ведёт на удаляемую таблицу.
+// goneRef — ссылка ref (fk_table или ek_table) ведёт на удаляемую таблицу.
 func (p *deleteOps) goneRef(ref string) bool {
+	if p.service {
+		return ref != ""
+	}
 	ids := targetId(ref, p.refs)
 
 	return len(ids) > 0 && p.gone[ids[0]]
@@ -170,13 +192,13 @@ func (p *deleteOps) unlinkedType(ref string) typeconv.ColumnType {
 	return typeconv.ColumnType{Name: "int"}
 }
 
-// applyDelete — записанное одной правкой таблиц (один Flush, одна миграция): колонки разрываются, удаляются, затем связки и сама таблица. После записи меняются
-// черновики (№18, №20), затем обычный settle.
+// applyDelete — записанное одной правкой таблиц, вместе с EK других сервисов: колонки разрываются,
+// удаляются, затем связки и сама таблица. После записи меняются черновики (№18, №20), затем обычный settle.
 func (r *Repositories) applyDelete(serviceId uuid.UUID, p *deleteOps) error {
 	if p.written() {
 		s := r.services[serviceId]
 		err := r.writeDraft(func() error {
-			return r.ChangeTables(s, func() error { return r.deleteWritten(s, p) })
+			return r.changeTables(s, r.externalServices(p.graph), func() error { return r.deleteWritten(p) }, nil)
 		})
 		if err != nil {
 			return err
@@ -192,9 +214,14 @@ func (r *Repositories) applyDelete(serviceId uuid.UUID, p *deleteOps) error {
 // связки после Unlink — обычными таблицами, связки-черновики разбиваются (Р4), удалённое — без черновиков.
 func (r *Repositories) afterDelete(p *deleteOps) {
 	for _, id := range p.draftUnlink {
-		if d := r.attrDrafts.find(id); d != nil && d.Values.Type.Name == typeconv.ColumnFk && p.goneRef(d.Values.FkTable) {
-			d.Values.Type = p.unlinkedType(d.Values.FkTable)
+		d := r.attrDrafts.find(id)
+		if d == nil {
+			continue
+		}
+		if ref := p.ref(d.ParentId, d.Values); p.goneRef(ref) {
+			d.Values.Type = p.unlinkedType(ref)
 			d.Values.FkTable, d.Values.FkColumn, d.Values.FkType = "", "", ""
+			d.Values.Ek = models.EkRef{}
 		}
 	}
 	for id, slots := range p.draftLinks {
@@ -208,7 +235,7 @@ func (r *Repositories) afterDelete(p *deleteOps) {
 	}
 }
 
-func (r *Repositories) deleteWritten(s *models.Service, p *deleteOps) error {
+func (r *Repositories) deleteWritten(p *deleteOps) error {
 	for _, e := range p.plain {
 		if _, err := e.SetLinks(false, nil, nil); err != nil {
 			return err

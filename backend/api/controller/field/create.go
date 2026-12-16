@@ -27,5 +27,5 @@ func (c *Create) Handle(ctx context.Context, req request.FieldCreate) (*response
 		return nil, err
 	}
 
-	return &response.FieldCreate{Errors: response.FieldErrors(errs)}, nil
+	return response.NewFieldCreate(errs), nil
 }

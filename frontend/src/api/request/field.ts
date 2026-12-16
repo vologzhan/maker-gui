@@ -46,6 +46,8 @@ export type FieldUpdate = {
   from_body: boolean
   from_query: boolean
   dto_id?: types.Uuid
+  version: string
+  choices: request.LinkChoice[]
 }
 
 export const FieldUpdate: Sources<FieldUpdate> = {
@@ -60,13 +62,21 @@ export const FieldUpdate: Sources<FieldUpdate> = {
   from_body: 'body',
   from_query: 'body',
   dto_id: 'body',
+  version: 'body',
+  choices: 'body',
 }
 
 export type FieldDelete = {
   id: types.Uuid
+  preview: boolean
+  version: string
+  choices: request.LinkChoice[]
 }
 
 export const FieldDelete: Sources<FieldDelete> = {
   id: 'path',
+  preview: 'body',
+  version: 'body',
+  choices: 'body',
 }
 

@@ -186,27 +186,49 @@ func (r *Repositories) controllerSiblings(serviceId uuid.UUID) ([]models.Named, 
 // AttributeErrors — ошибки колонки id таблицы parentId: имя и FK-таблица (имя записанной
 // таблицы сервиса или id черновика таблицы).
 func (r *Repositories) AttributeErrors(parentId, id uuid.UUID, v models.AttributeValues) (models.FieldErrors, error) {
-	siblings := draftNames(r.attrDrafts.children(parentId), columnName)
-	if e, ok := r.entities[parentId]; ok {
-		attrs, err := e.Attributes()
-		if err != nil {
-			return nil, err
-		}
-		for _, a := range attrs {
-			siblings = append(siblings, models.Named{Id: a.Id(), Name: a.NameDb()})
-		}
+	siblings, err := r.columnNames(parentId)
+	if err != nil {
+		return nil, err
 	}
 	errs := append(v.Validate(), models.TakenName("name_db", v.NameDb, id, siblings, strcase.ToSnake, "column '%s' already exists")...)
 	errs = append(errs, r.primaryKeyErrors(id, v)...)
-	if v.Type.Name != typeconv.ColumnFk || hasError(errs, "fk_table") {
-		return errs, nil
+	var refErrs models.FieldErrors
+	switch {
+	case v.Type.Name == typeconv.ColumnEk && !hasError(errs, "ek_service") && !hasError(errs, "ek_table"):
+		refErrs, err = r.ekErrors(parentId, v)
+	case v.Type.Name == typeconv.ColumnFk && !hasError(errs, "fk_table"):
+		refErrs, err = r.fkErrors(parentId, v)
 	}
+	if err != nil {
+		return nil, err
+	}
+
+	return append(errs, refErrs...), nil
+}
+
+// columnNames — колонки таблицы id, черновики и записанные.
+func (r *Repositories) columnNames(id uuid.UUID) ([]models.Named, error) {
+	names := draftNames(r.attrDrafts.children(id), columnName)
+	e, ok := r.entities[id]
+	if !ok {
+		return names, nil
+	}
+	attrs, err := e.Attributes()
+	for _, a := range attrs {
+		names = append(names, models.Named{Id: a.Id(), Name: a.NameDb()})
+	}
+
+	return names, err
+}
+
+// fkErrors — таблица-цель колонки FK есть в сервисе таблицы parentId.
+func (r *Repositories) fkErrors(parentId uuid.UUID, v models.AttributeValues) (models.FieldErrors, error) {
 	written, drafts, err := r.tableTargets(r.parentOf(parentId))
 	if err != nil {
 		return nil, err
 	}
 
-	return append(errs, models.RefErrors("fk_table", v.FkTable, "table", written, drafts)...), nil
+	return models.RefErrors("fk_table", v.FkTable, "table", written, drafts), nil
 }
 
 // primaryKeyErrors — флаг PK не меняется: у записанной колонки он прежний, новая колонка — не PK,
@@ -227,15 +249,19 @@ func (r *Repositories) primaryKeyErrors(id uuid.UUID, v models.AttributeValues) 
 	return models.FieldErrors{{Name: "primary_key", Message: "flag can not be changed"}}
 }
 
-// EndpointErrors — ошибки endpoint id контроллера parentId: имя занято, выбранные Dto не записаны
+// EndpointErrors — ошибки endpoint id контроллера или клиента parentId: имя занято, выбранные Dto не записаны
 // или не найдены. Тип из кода, которого в разделе нет, остаётся ошибкой, пока не выбран Dto: иначе
-// правка другого поля молча заменила бы его на http.Empty.
+// правка другого поля молча заменила бы его на http.Empty. У метода клиента к сервису меняются только
+// таймаут и повторы.
 func (r *Repositories) EndpointErrors(parentId, id uuid.UUID, v models.EndpointValues) (models.FieldErrors, error) {
+	if r.isSourced(parentId) {
+		return v.CallErrors(), nil
+	}
 	siblings, err := r.endpointSiblings(parentId)
 	if err != nil {
 		return nil, err
 	}
-	errs := append(v.Validate(), models.TakenName("name", v.Name, id, siblings, strcase.ToSnake, "endpoint '%s' already exists")...)
+	errs := append(v.Validate(), models.TakenName("name", v.Name, id, siblings, r.endpointNameForm(parentId), "endpoint '%s' already exists")...)
 
 	unknown, err := r.unknownTypes(id)
 	if err != nil {
@@ -249,7 +275,7 @@ func (r *Repositories) EndpointErrors(parentId, id uuid.UUID, v models.EndpointV
 		{models.SectionRequest, "request_id", v.Request},
 		{models.SectionResponse, "response_id", v.Response},
 	} {
-		refErrs, err := r.dtoRefErrors(ref.field, r.parentOf(parentId), ref.section, ref.dto)
+		refErrs, err := r.dtoRefErrors(ref.field, r.areaOf(parentId), ref.section, ref.dto)
 		if err != nil {
 			return nil, err
 		}
@@ -284,18 +310,39 @@ func fieldErrors(err error) (models.FieldErrors, error) {
 	return nil, err
 }
 
-func (r *Repositories) endpointSiblings(controllerId uuid.UUID) ([]models.Named, error) {
-	siblings := draftNames(r.endpointDrafts.children(controllerId), endpointName)
-	if c, ok := r.controllers[controllerId]; ok {
-		endpoints, err := c.Endpoints()
-		if err != nil {
-			return nil, err
-		}
-		for _, e := range endpoints {
-			siblings = append(siblings, models.Named{Id: e.Id(), Name: e.Name()})
-		}
+func (r *Repositories) endpointSiblings(ownerId uuid.UUID) ([]models.Named, error) {
+	siblings := draftNames(r.endpointDrafts.children(ownerId), endpointName)
+	endpoints, err := r.ownedEndpoints(ownerId)
+	if err != nil {
+		return nil, err
 	}
+	for _, e := range endpoints {
+		siblings = append(siblings, models.Named{Id: e.Id(), Name: e.Name()})
+	}
+
 	return siblings, nil
+}
+
+// ownedEndpoints — записанные endpoint контроллера или методы клиента id в порядке кода.
+func (r *Repositories) ownedEndpoints(id uuid.UUID) ([]*models.Endpoint, error) {
+	if c, ok := r.controllers[id]; ok {
+		return c.Endpoints()
+	}
+	if c, ok := r.clients[id]; ok {
+		return c.Endpoints()
+	}
+
+	return nil, nil
+}
+
+// endpointNameForm — запись имён, в которой они не должны совпасть: методы клиента — в одном struct Go,
+// где get_2 и get2 — одно имя.
+func (r *Repositories) endpointNameForm(ownerId uuid.UUID) func(string) string {
+	if r.isManual(ownerId) {
+		return models.SnakeName
+	}
+
+	return strcase.ToSnake
 }
 
 // DtoFileErrors — ошибки файла Dto id сервиса parentId. Имя файла черновика контроллера проверяется
@@ -326,16 +373,16 @@ func (r *Repositories) DtoFileErrors(parentId, id uuid.UUID, v models.DtoFileVal
 // DtoErrors — ошибки Dto id файла parentId: имя свободно во всём разделе — среди записанных имён и
 // имён черновиков (№37).
 func (r *Repositories) DtoErrors(parentId, id uuid.UUID, v models.DtoValues) (models.FieldErrors, error) {
-	serviceId, section, _ := r.filePlace(parentId)
-	return r.dtoNameErrors(serviceId, section, id, v)
+	areaId, section, _ := r.filePlace(parentId)
+	return r.dtoNameErrors(areaId, section, id, v)
 }
 
-func (r *Repositories) dtoNameErrors(serviceId uuid.UUID, section models.Section, id uuid.UUID, v models.DtoValues) (models.FieldErrors, error) {
+func (r *Repositories) dtoNameErrors(areaId uuid.UUID, section models.Section, id uuid.UUID, v models.DtoValues) (models.FieldErrors, error) {
 	errs := v.Validate()
 	if len(errs) > 0 {
 		return errs, nil
 	}
-	written, drafts, err := r.sectionDtos(serviceId, section)
+	written, drafts, err := r.sectionDtos(areaId, section)
 	if err != nil {
 		return nil, err
 	}
@@ -351,29 +398,29 @@ func (r *Repositories) dtoNameErrors(serviceId uuid.UUID, section models.Section
 		}
 	}
 
-	return fieldErrors(models.CheckDtoNameFree(section, models.SnakeName(v.Name), others))
+	return fieldErrors(r.checkDtoNameFree(areaId, section, models.SnakeName(v.Name), others))
 }
 
-// sectionDtos — записанные Dto раздела section сервиса и черновики Dto в его файлах.
-func (r *Repositories) sectionDtos(serviceId uuid.UUID, section models.Section) ([]*models.Dto, []*Draft[models.DtoValues], error) {
+// sectionDtos — записанные Dto раздела section области areaId и черновики Dto в её файлах.
+func (r *Repositories) sectionDtos(areaId uuid.UUID, section models.Section) ([]*models.Dto, []*Draft[models.DtoValues], error) {
 	var drafts []*Draft[models.DtoValues]
 	for _, d := range r.dtoDrafts.items {
-		if s, sec, ok := r.filePlace(d.ParentId); ok && s == serviceId && sec == section {
+		if a, sec, ok := r.filePlace(d.ParentId); ok && a == areaId && sec == section {
 			drafts = append(drafts, d)
 		}
 	}
-	s, ok := r.services[serviceId]
-	if !ok {
+	area := r.area(areaId)
+	if area == nil {
 		return nil, drafts, nil
 	}
-	written, err := s.Dtos(section)
+	written, err := area.Dtos(section)
 
 	return written, drafts, err
 }
 
-// dtoRefErrors — ошибки ссылки field на Dto id раздела section сервиса serviceId.
-func (r *Repositories) dtoRefErrors(field string, serviceId uuid.UUID, section models.Section, id uuid.UUID) (models.FieldErrors, error) {
-	written, drafts, err := r.sectionDtos(serviceId, section)
+// dtoRefErrors — ошибки ссылки field на Dto id раздела section области areaId.
+func (r *Repositories) dtoRefErrors(field string, areaId uuid.UUID, section models.Section, id uuid.UUID) (models.FieldErrors, error) {
+	written, drafts, err := r.sectionDtos(areaId, section)
 	if err != nil {
 		return nil, err
 	}
@@ -404,13 +451,13 @@ func (r *Repositories) FieldErrorsOf(parentId, id uuid.UUID, v models.FieldValue
 		return errs, nil
 	}
 
-	serviceId, section, _ := r.filePlace(r.dtoFile(parentId))
-	refErrs, err := r.dtoRefErrors("dto_id", serviceId, section, v.Type.Dto)
+	areaId, section, _ := r.filePlace(r.dtoFile(parentId))
+	refErrs, err := r.dtoRefErrors("dto_id", areaId, section, v.Type.Dto)
 	if err != nil {
 		return nil, err
 	}
 	errs = append(errs, refErrs...)
-	recursive, err := r.recursive(serviceId, section, models.DtoRef{
+	recursive, err := r.recursive(areaId, section, models.DtoRef{
 		Field: id, From: parentId, To: v.Type.Dto, Indirect: v.Type.Array || v.Type.Optional,
 	})
 	if err != nil || !recursive {
@@ -424,10 +471,10 @@ func (r *Repositories) FieldErrorsOf(parentId, id uuid.UUID, v models.FieldValue
 
 // recursive — поле ref замыкает круг вместе с записанными полями раздела, а незаписанное — и с
 // черновиками полей. Записанному полю чужие черновики править не мешают: ошибка — у них.
-func (r *Repositories) recursive(serviceId uuid.UUID, section models.Section, ref models.DtoRef) (bool, error) {
+func (r *Repositories) recursive(areaId uuid.UUID, section models.Section, ref models.DtoRef) (bool, error) {
 	refs := []models.DtoRef{ref}
-	if s, ok := r.services[serviceId]; ok {
-		written, err := s.DtoRefs(section)
+	if area := r.area(areaId); area != nil {
+		written, err := area.DtoRefs(section)
 		if err != nil {
 			return false, err
 		}

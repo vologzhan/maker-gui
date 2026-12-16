@@ -92,14 +92,23 @@ func (c *Controller) Update(name, path string) error {
 		return errs
 	}
 	values := map[string]string{controllerName: name}
-	if path == "" {
-		path = c.Path()
-	}
 	if c.node.HasValue(controllerPath) {
-		values[controllerPath] = followPath(c.Name(), c.Path(), name, path, defaultControllerPath)
+		values[controllerPath] = c.pathAfter(name, path)
 	}
 
 	return c.node.SetValues(values)
+}
+
+// pathAfter — путь контроллера после Update; пустой path — прежний.
+func (c *Controller) pathAfter(name, path string) string {
+	if !c.node.HasValue(controllerPath) {
+		return defaultControllerPath(name)
+	}
+	if path == "" {
+		path = c.Path()
+	}
+
+	return followPath(c.Name(), c.Path(), name, path, defaultControllerPath)
 }
 
 func (c *Controller) Delete() error {

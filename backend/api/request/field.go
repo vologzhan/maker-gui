@@ -19,19 +19,24 @@ type FieldCreate struct {
 }
 
 type FieldUpdate struct {
-	Id         uuid.UUID  `path:"id" json:"-"`
-	Name       string     `json:"name"`
-	Type       string     `json:"type"`
-	Array      bool       `json:"array"`
-	Optional   bool       `json:"optional"`
-	Header     string     `json:"header"`
-	FromPath   bool       `json:"from_path"`
-	FromHeader bool       `json:"from_header"`
-	FromBody   bool       `json:"from_body"`
-	FromQuery  bool       `json:"from_query"`
-	DtoId      *uuid.UUID `json:"dto_id"`
+	Id         uuid.UUID    `path:"id" json:"-"`
+	Name       string       `json:"name"`
+	Type       string       `json:"type"`
+	Array      bool         `json:"array"`
+	Optional   bool         `json:"optional"`
+	Header     string       `json:"header"`
+	FromPath   bool         `json:"from_path"`
+	FromHeader bool         `json:"from_header"`
+	FromBody   bool         `json:"from_body"`
+	FromQuery  bool         `json:"from_query"`
+	DtoId      *uuid.UUID   `json:"dto_id"`
+	Version    string       `json:"version"`
+	Choices    []LinkChoice `json:"choices"`
 }
 
 type FieldDelete struct {
-	Id uuid.UUID `path:"id" json:"-"`
+	Id      uuid.UUID    `path:"id" json:"-"`
+	Preview bool         `json:"preview"`
+	Version string       `json:"version"`
+	Choices []LinkChoice `json:"choices"`
 }

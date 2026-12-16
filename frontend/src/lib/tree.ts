@@ -1,7 +1,8 @@
 import { ENTITY } from './dictionary'
-import { savedName } from './savedName'
+import { savedName, savedNodeName } from './savedName'
 import type { FieldError } from '../api/response'
 import type {
+  TreeClient,
   TreeController,
   TreeDto,
   TreeDtoFile,
@@ -22,6 +23,8 @@ export type NodeKind =
   | 'controllers'
   | 'controller'
   | 'endpoint'
+  | 'clients'
+  | 'client'
   | 'dtoSection'
   | 'dtoFile'
   | 'dto'
@@ -35,6 +38,7 @@ export type NodeData =
   | TreeEndpoint
   | TreeDtoFile
   | TreeDto
+  | TreeClient
   | null
 
 export interface TreeNode {
@@ -52,10 +56,18 @@ export interface TreeNode {
   data: NodeData
 }
 
-const VIRTUAL: ReadonlySet<NodeKind> = new Set<NodeKind>(['services', 'api', 'entities', 'controllers', 'dtoSection'])
+const VIRTUAL: ReadonlySet<NodeKind> = new Set<NodeKind>(['services', 'api', 'entities', 'controllers', 'clients', 'dtoSection'])
 
 const SECTION_SEGMENT: Record<DtoSection, string> = { request: 'requests', response: 'responses' }
 const DTO_SECTIONS: DtoSection[] = ['request', 'response']
+
+export function isManualClient(node: TreeNode): boolean {
+  return node.kind === 'client' && (node.data as TreeClient).source === ''
+}
+
+export function isClientSection(node: TreeNode): boolean {
+  return node.kind === 'dtoSection' && node.parent?.kind === 'client'
+}
 
 export function isVirtual(kind: NodeKind): boolean {
   return VIRTUAL.has(kind)
@@ -131,6 +143,22 @@ function buildService(s: TreeService, parent: TreeNode): void {
     const section = makeNode('entities', s.id, ENTITY.entity.many, root, 'section', null)
     for (const e of s.entities) buildEntity(e, section)
   }
+  if (s.has_clients) {
+    const section = makeNode('clients', s.id, ENTITY.client.many, root, 'section', null)
+    for (const c of s.clients) buildClient(c, section)
+  }
+}
+
+function buildClient(c: TreeClient, parent: TreeNode): void {
+  const node = makeNode('client', c.id, c.name, parent, 'item', c, c)
+  if (c.source !== '') return
+  for (const ep of c.endpoints) makeNode('endpoint', ep.id, ep.name, node, 'item', ep, ep)
+  for (const section of DTO_SECTIONS) {
+    const file = (section === 'request' ? c.requests : c.responses)[0]
+    if (!file) continue
+    const files = makeNode('dtoSection', file.id, ENTITY[section].many, node, 'section', file, { ...NO_EXTRA, section })
+    for (const d of file.dtos) makeNode('dto', d.id, d.name, files, 'item', d, d)
+  }
 }
 
 function buildApi(s: TreeService, parent: TreeNode): void {
@@ -196,6 +224,40 @@ function usesDto(node: TreeNode, dtoId: string): boolean {
 
 export function dtoUsages(service: TreeNode, dtoId: string): TreeNode[] {
   return flatten(service.children).filter((n) => usesDto(n, dtoId))
+}
+
+export interface Usage {
+  node: TreeNode
+  label: string
+  draft: boolean
+}
+
+function ownerService(node: TreeNode): TreeNode | null {
+  let n: TreeNode | null = node
+  while (n && n.kind !== 'service') n = n.parent
+  return n
+}
+
+function ownerName(node: TreeNode): string {
+  const service = ownerService(node)
+  return service ? savedNodeName(service) : ''
+}
+
+export function endpointUsages(roots: TreeNode[], endpointId: string): Usage[] {
+  return flatten(roots)
+    .filter((n) => n.kind === 'client' && (n.data as TreeClient).endpoints.some((e) => e.source_id === endpointId))
+    .map((n) => ({ node: n, label: `${ownerName(n)} / ${n.name}`, draft: false }))
+}
+
+export function tableUsages(roots: TreeNode[], table: TreeNode): Usage[] {
+  const service = ownerName(table)
+  const name = savedNodeName(table)
+  return flatten(roots).flatMap((n) => {
+    if (n.kind !== 'entity') return []
+    return (n.data as TreeEntity).attributes
+      .filter((a) => a.type === 'ek' && a.ek_service === service && a.ek_table === name)
+      .map((a) => ({ node: n, label: `${ownerName(n)} / ${savedNodeName(n)} / ${savedName(a)}`, draft: a.draft }))
+  })
 }
 
 export function usageLabel(node: TreeNode): string {

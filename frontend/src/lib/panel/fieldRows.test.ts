@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { TreeDto, TreeDtoFile, TreeField, TreeGet, TreeService } from '../../api/response/tree'
+import type { TreeClient, TreeDto, TreeDtoFile, TreeField, TreeGet, TreeService } from '../../api/response/tree'
 import { defaultSources, NO_SOURCES } from '../fieldType'
 import { buildTree, flatten, type TreeNode } from '../tree'
 import { createFieldBody, dtoGroups, dtoSelectGroups, queryOnly } from './fieldRows'
@@ -23,13 +23,13 @@ describe('createFieldBody', () => {
 })
 
 function file(id: string, name: string, dtoNames: string[]): TreeDtoFile {
-  return { id, saved_name: '', name, draft: false, errors: [], dtos: dtoNames.map((n) => ({ id: `${id}-${n}`, saved_name: '', name: n, fields: [], draft: false, errors: [] })) }
+  return { id, saved_name: '', name, draft: false, errors: [], dtos: dtoNames.map((n) => ({ source_id: null, id: `${id}-${n}`, saved_name: '', name: n, fields: [], draft: false, errors: [] })) }
 }
 
-const service: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+const service: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
   id: 'svc', name: 'maker-gui', template: 'maker', has_entities: false, has_api: true, fixed: true, entities: [],
   controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item',
-    endpoints: [{ id: 'ep', saved_name: '', name: 'list', method: 'Get', path: '', full_path: '', draft: false, errors: [], request_id: 'f-alpha-A1', response_id: null }],
+    endpoints: [{ retries: null, source_id: null, timeout_ms: null, id: 'ep', saved_name: '', name: 'list', method: 'Get', path: '', full_path: '', draft: false, errors: [], request_id: 'f-alpha-A1', response_id: null }],
   }],
   requests: [file('f-zeta', 'zeta', ['Z1']), file('f-item', 'item', ['ItemIn', 'AItem']), file('f-alpha', 'alpha', ['A1'])],
   responses: [file('f-res', 'item', ['ItemOut'])],
@@ -73,8 +73,8 @@ describe('queryOnly (№34)', () => {
   })
 
   it('Dto, вложенный object-полем в другой Dto, — не query, даже если endpoint GET', () => {
-    const inner: TreeField = { id: 'fx', saved_name: '', name: 'inner', type: 'object', dto_id: 'f-alpha-A1', array: false, optional: false, header: '', from_path: false, from_header: false, from_body: false, from_query: false, draft: false, errors: [] }
-    const holderDto: TreeDto = { id: 'f-item-H', saved_name: '', name: 'Holder', draft: false, errors: [], fields: [inner] }
+    const inner: TreeField = { source_id: null, id: 'fx', saved_name: '', name: 'inner', type: 'object', dto_id: 'f-alpha-A1', array: false, optional: false, header: '', from_path: false, from_header: false, from_body: false, from_query: false, draft: false, errors: [] }
+    const holderDto: TreeDto = { source_id: null, id: 'f-item-H', saved_name: '', name: 'Holder', draft: false, errors: [], fields: [inner] }
     const holder: TreeDtoFile = { ...file('f-item', 'item', []), dtos: [holderDto] }
     const withHolder: TreeGet = { ...data, services: [{ ...service, requests: [holder, file('f-alpha', 'alpha', ['A1'])] }] }
     const dto = flatten(buildTree(withHolder)).find((n) => n.kind === 'dto' && n.id === 'f-alpha-A1')
@@ -95,5 +95,24 @@ describe('dtoSelectGroups: варианты select у endpoint (№21)', () => {
     const groups = dtoSelectGroups(nodeOf('endpoint', 'ep'), 'request')
     expect(groups.map((g) => g.label)).toEqual(['item', 'alpha', 'zeta'])
     expect(groups[0].options).toEqual([{ value: 'f-item-ItemIn', label: 'ItemIn' }, { value: 'f-item-AItem', label: 'AItem' }])
+  })
+})
+
+describe('область API: ручной клиент (№31)', () => {
+  const manual: TreeClient = { id: 'mc', name: 'breed', saved_name: 'breed', source: '', source_id: null, url: '', timeout_ms: 10000, retries: 0,
+    endpoints: [{ id: 'mm', name: 'Create', saved_name: 'Create', method: 'POST', path: '/breeds', full_path: '/breeds', draft: false, request_id: 'mq-d', response_id: null, errors: [], source_id: null, timeout_ms: null, retries: null }],
+    requests: [{ id: 'mq', name: 'breed', saved_name: 'breed', draft: false, errors: [], dtos: [{ id: 'mq-d', name: 'BreedCreate', saved_name: 'BreedCreate', fields: [], draft: false, errors: [], source_id: null }] }],
+    responses: [{ id: 'mr', name: 'breed', saved_name: 'breed', draft: false, errors: [], dtos: [] }], stale: [], draft: false, errors: [] }
+  const roots = buildTree({ ...data, services: [{ ...service, has_clients: true, clients: [manual] }] })
+
+  it('список Request метода клиента — только Dto этого клиента', () => {
+    const method = flatten(roots).find((n) => n.kind === 'endpoint' && n.id === 'mm')
+    expect(method).toBeDefined()
+    expect(dtoSelectGroups(method as TreeNode, 'request').map((g) => [g.key, g.options.map((o) => o.value)])).toEqual([['mq', ['mq-d']]])
+  })
+
+  it('список Request endpoint сервиса не меняется', () => {
+    const ep = flatten(roots).find((n) => n.kind === 'endpoint' && n.id === 'ep') as TreeNode
+    expect(dtoSelectGroups(ep, 'request').map((g) => g.key)).toEqual(['f-item', 'f-alpha', 'f-zeta'])
   })
 })

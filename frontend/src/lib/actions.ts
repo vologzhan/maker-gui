@@ -1,17 +1,20 @@
+import { client } from '../api/controller/client'
+import type * as request from '../api/request'
 import { controller } from '../api/controller/controller'
 import { endpoint } from '../api/controller/endpoint'
 import { dto } from '../api/controller/dto'
 import { dtoFile } from '../api/controller/dto-file'
 import { entity } from '../api/controller/entity'
-import { savedNodeName } from './savedName'
-import { field } from '../api/controller/field'
+import { savedName, savedNodeName } from './savedName'
 import { service } from '../api/controller/service'
 import { HttpError, type FieldError } from '../api/http'
-import type { TreeController, TreeEndpoint, TreeEntity, TreeService } from '../api/response/tree'
-import { attributeUpdate, controllerUpdate, endpointUpdate, entityUpdate, serviceUpdate, type AttributeChange } from './panel/requests'
+import type { TreeClient, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeService } from '../api/response/tree'
+import { clientBody, endpointSettingsBody, type ClientChange, type EndpointSettings } from './clients'
+import { attributeUpdate, controllerUpdate, endpointUpdate, entityUpdate, fieldUpdate, serviceUpdate, type AttributeChange, type FieldChange } from './panel/requests'
 import type { M2mBody } from './panel/m2mRow'
 import type { EntityUpdate } from '../api/request/entity'
 import { attribute } from '../api/controller/attribute'
+import { field } from '../api/controller/field'
 import type { TreeAttribute } from '../api/response/tree'
 import { attributeDialog, linkTableDialog, renameTableDialog, type WriteDialog, type WriteInfo } from './writeDialog'
 import { createFieldBody } from './panel/fieldRows'
@@ -22,10 +25,10 @@ import { markLinkedGone, openLinked, type LinkChoice, type LinkedList, type Subm
 import { Cancelled } from './autosave'
 import type { Named } from './savedName'
 import { removeDialog, type RemoveDialog } from './removeDialog'
-import { NEW_FILE, type NodeCreateKind, type CreateRequest, type CreateValues } from './createDialog'
+import { MANUAL_SOURCE, NEW_FILE, type NodeCreateKind, type CreateRequest, type CreateValues } from './createDialog'
 import { createDialog } from './createDialog.svelte'
 import { treeStore } from './state.svelte'
-import { hasRecord, resolveSelection, type DtoSection, type NodeKind, type TreeNode } from './tree'
+import { flatten, hasRecord, isClientSection, resolveSelection, type DtoSection, type NodeKind, type TreeNode } from './tree'
 import { notifyError } from './toasts.svelte'
 
 type Text = { label: string; text: string }
@@ -55,6 +58,7 @@ export function runAction(action: CreateAction | RunAction): unknown {
 }
 
 export function sectionCreates(node: TreeNode): CreateAction[] {
+  if (isClientSection(node)) return [createItem('dto', node)]
   const kind = SECTION_CREATE[node.kind]
   if (!kind) return []
   return [createItem(kind, node)]
@@ -98,6 +102,10 @@ function createCall(request: CreateRequest, values: CreateValues, id: string): P
   const { name, path, method } = values
   if (request.kind === 'service') return service.create({ id, name, template: values.template, draft: false })
   const { anchor } = request
+  if (request.kind === 'client') {
+    if (values.source === MANUAL_SOURCE) return client.create({ service_id: anchor.id, id, name, url: values.url, draft: false })
+    return client.create({ service_id: anchor.id, id, name, source_id: values.source, url: values.url, draft: false })
+  }
   switch (request.kind) {
     case 'controller':
       return controller.create({ service_id: anchor.id, id, name, path, draft: false })
@@ -188,7 +196,7 @@ export async function saveOrReport(op: () => Promise<unknown>): Promise<void> {
   }
 }
 
-type RawList = { version: string; links: RawLink[]; endpoints?: RawNote[]; manual?: RawNote[] }
+type RawList = { version: string; links: RawLink[]; endpoints?: RawNote[]; manual?: RawNote[]; external?: RawNote[] }
 
 type WriteResult = {
   errors?: FieldError[]
@@ -203,9 +211,10 @@ export async function writeLinked<R extends WriteResult>(
 ): Promise<{ errors: FieldError[] }> {
   const first = await send('', [])
   if (first.linked === null || (quietWhenEmpty && isEmptyList(first.linked) && !dialog(first.linked).warning)) return { errors: first.errors ?? [] }
+  const current = currentService(id)
   const saved = await openLinked({
     ...dialog(first.linked),
-    linked: toList(first.linked),
+    linked: toList(first.linked, current),
     submit: async (version, choices) => {
       let next: R
       try {
@@ -216,7 +225,7 @@ export async function writeLinked<R extends WriteResult>(
       }
       const errors = next.errors ?? []
       if (errors.length > 0) throw new Error(errors[0].message)
-      return next.linked === null ? null : { ...toList(next.linked), texts: dialog(next.linked) }
+      return next.linked === null ? null : { ...toList(next.linked, current), texts: dialog(next.linked) }
     },
   })
   if (!saved) throw new Cancelled()
@@ -249,10 +258,10 @@ export function writeAttribute(table: Named, a: TreeAttribute, change: Attribute
 }
 
 function isEmptyList(linked: RawList): boolean {
-  return linked.links.length === 0 && (linked.endpoints ?? []).length === 0 && (linked.manual ?? []).length === 0
+  return linked.links.length === 0 && (linked.endpoints ?? []).length === 0 && (linked.manual ?? []).length === 0 && (linked.external ?? []).length === 0
 }
 
-function renameWith<R extends WriteResult>(
+export function renameWith<R extends WriteResult>(
   kind: ItemKind,
   from: string,
   to: string,
@@ -262,11 +271,52 @@ function renameWith<R extends WriteResult>(
   return writeLinked(send, () => ({ title: TEXT.renameTitle(noun(kind), from, to), text: '', confirmLabel: TEXT.rename }), id, true)
 }
 
+export function renameService(d: TreeService, name: string): Promise<{ errors: FieldError[] }> {
+  return renameWith('service', savedName(d), name, d.id, (version, choices) => service.update({ ...serviceUpdate(d, { name }), version, choices }))
+}
+
+export function renameClient(d: TreeClient, name: string): Promise<{ errors: FieldError[] }> {
+  return renameWith('client', savedName(d), name, d.id, (version, choices) => client.update({ ...clientBody(d, { name }), version, choices }))
+}
+
+export function writeClient(d: TreeClient, change: ClientChange): Promise<{ errors: FieldError[] }> {
+  return writeChange('client', savedName(d), d.id, (version, choices) => client.update({ ...clientBody(d, change), version, choices }))
+}
+
+export function writeEndpointSettings(method: TreeEndpoint, change: EndpointSettings): Promise<{ errors: FieldError[] }> {
+  return writeChange('endpoint', savedName(method), method.id, (version, choices) => endpoint.update({ ...endpointSettingsBody(method, change), version, choices }))
+}
+
+export function selectClient(node: TreeNode, items: request.ClientItem[]): Promise<void> {
+  return mutate(() => client.selection({ id: node.id, items }), node.key)
+}
+
+export function refreshClient(node: TreeNode): Promise<void> {
+  return mutate(() => client.refresh({ id: node.id }), node.key)
+}
+
+export function writeField(d: TreeField, change: FieldChange): Promise<{ errors: FieldError[] }> {
+  const body = fieldUpdate(d, change)
+  const send = (version: string, choices: LinkChoice[]) => field.update({ ...body, version, choices })
+  return change.name === undefined ? writeChange('field', savedName(d), d.id, send) : renameWith('field', savedName(d), change.name, d.id, send)
+}
+
+export function writeChange<R extends WriteResult>(
+  kind: ItemKind,
+  name: string,
+  id: string,
+  send: (version: string, choices: LinkChoice[]) => Promise<R>,
+): Promise<{ errors: FieldError[] }> {
+  return writeLinked(send, () => ({ title: TEXT.changeItemTitle(noun(kind), name), text: '', confirmLabel: TEXT.change }), id, true)
+}
+
 export function renameItem(node: TreeNode, name: string): Promise<unknown> {
   const from = savedNodeName(node)
   switch (node.kind) {
     case 'service':
-      return service.update(serviceUpdate(node.data as TreeService, { name }))
+      return renameService(node.data as TreeService, name)
+    case 'client':
+      return renameClient(node.data as TreeClient, name)
     case 'entity':
       return renameEntity(node.data as TreeEntity, name)
     case 'controller':
@@ -289,25 +339,29 @@ export async function renameNode(node: TreeNode, name: string): Promise<void> {
   await mutate(() => renameItem(node, name), node.key)
 }
 
-function deleteCall(node: TreeNode): Promise<unknown> {
-  const { id } = node
-  switch (node.kind) {
-    case 'service':
-      return service.delete({ id })
-    case 'endpoint':
-      return endpoint.delete({ id })
-    default:
-      return Promise.resolve()
+function currentService(id: string): string {
+  const node = flatten(treeStore.roots).find((n) => n.id === id)
+  for (let up = node ?? null; up !== null; up = up.parent) {
+    if (up.kind === 'service') return (up.data as TreeService).name
+  }
+  return ''
+}
+
+function toList(linked: RawList, current: string): LinkedList {
+  return {
+    version: linked.version,
+    links: linkViews(linked.links, current),
+    notes: [
+      ...noteViews(linked.endpoints ?? [], 'emptied', current),
+      ...noteViews(linked.manual ?? [], 'manual', current),
+      ...noteViews(linked.external ?? [], 'external', current),
+    ],
   }
 }
 
-function toList(linked: RawList): LinkedList {
-  return { version: linked.version, links: linkViews(linked.links), notes: [...noteViews(linked.endpoints ?? [], 'emptied'), ...noteViews(linked.manual ?? [], 'manual')] }
-}
-
-async function listOf(call: Promise<{ linked: RawList | null }>): Promise<LinkedList | null> {
+async function listOf(call: Promise<{ linked: RawList | null }>, id: string): Promise<LinkedList | null> {
   const { linked } = await call
-  return linked === null ? null : toList(linked)
+  return linked === null ? null : toList(linked, currentService(id))
 }
 
 export type RemoveOptions = {
@@ -368,9 +422,13 @@ function removeLinked(id: string, dialog: RemoveDialog, call: LinkedCall): Promi
   return removeWith({
     dialog,
     id,
-    preview: () => listOf(call(true, '', [])),
-    submit: (version, choices) => listOf(call(false, version, choices)),
+    preview: () => listOf(call(true, '', []), id),
+    submit: (version, choices) => listOf(call(false, version, choices), id),
   })
+}
+
+export function removeField(id: string, dialog: RemoveDialog): Promise<void> {
+  return removeLinked(id, dialog, (preview, version, choices) => field.delete({ id, preview, version, choices }))
 }
 
 export function removeDto(id: string, dialog: RemoveDialog): Promise<void> {
@@ -389,8 +447,14 @@ export function removeNode(node: TreeNode): Promise<void> {
       return removeLinked(id, dialog, (preview, version, choices) => dtoFile.delete({ id, preview, version, choices }))
     case 'dto':
       return removeDto(id, dialog)
+    case 'endpoint':
+      return removeLinked(id, dialog, (preview, version, choices) => endpoint.delete({ id, preview, version, choices }))
+    case 'service':
+      return removeLinked(id, dialog, (preview, version, choices) => service.delete({ id, preview, version, choices }))
+    case 'client':
+      return removePlain(id, dialog, () => client.delete({ id }))
     default:
-      return removeWith({ dialog, id, submit: async () => { await deleteCall(node); return null } })
+      return removeWith({ dialog, id, submit: async () => null })
   }
 }
 

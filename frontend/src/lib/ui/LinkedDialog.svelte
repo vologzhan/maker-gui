@@ -49,6 +49,7 @@
   const relevant = $derived(relevantNotes(notes, links, choices))
   const emptied = $derived(relevant.filter((n) => n.group === 'emptied'))
   const manual = $derived(relevant.filter((n) => n.group === 'manual'))
+  const external = $derived(relevant.filter((n) => n.group === 'external'))
   const ready = $derived(!locked && (requireName === null || typed === requireName))
   const wide = $derived(shown.length > 0)
 
@@ -76,6 +77,12 @@
       {#if manual.length > 0}
         <p class="head">{TEXT.manualNotes}</p>
         {#each manual as note (note.key)}
+          <Message text={note.text} warning />
+        {/each}
+      {/if}
+      {#if external.length > 0}
+        <p class="head">{TEXT.externalNotes}</p>
+        {#each external as note (note.key)}
           <Message text={note.text} warning />
         {/each}
       {/if}

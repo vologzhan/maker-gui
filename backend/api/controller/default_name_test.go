@@ -58,7 +58,7 @@ func TestNameRequired(t *testing.T) {
 	// изменение сервиса, таблицы и контроллера — черновик с ошибкой, диск не меняется (FAQ 2)
 	assert.Equal(t, requiredName()["errors"], a.ok("PUT", "/api/entity/"+entityId, map[string]any{"name": ""})["errors"])
 	assert.FileExists(t, filepath.Join(dir, "shop/entity/user.go"))
-	assert.Equal(t, requiredName(), a.ok("PUT", "/api/service/"+serviceId, map[string]any{"name": ""}))
+	assert.Equal(t, map[string]any{"errors": requiredName()["errors"], "linked": nil}, a.ok("PUT", "/api/service/"+serviceId, map[string]any{"name": ""}))
 	assert.Equal(t, requiredName()["errors"], a.ok("PUT", "/api/endpoint/"+epId, map[string]any{"name": "", "method": "GET", "path": "/:id"})["errors"])
 	assert.Equal(t, "", list(controllerNode(a, ctlId)["endpoints"])[0]["name"])
 	assert.Equal(t, requiredName()["errors"], a.ok("PUT", "/api/controller/"+ctlId, map[string]any{"name": "", "path": "/api/user"})["errors"])

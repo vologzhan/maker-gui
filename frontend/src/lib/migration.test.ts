@@ -11,12 +11,12 @@ import { migrationErrors } from './migrationErrors.svelte'
 import { toasts } from './toasts.svelte'
 import { buildTree, flatten, type TreeNode } from './tree'
 
-const shop: TreeService = { draft: false, errors: [],
+const shop: TreeService = { clients: [], has_clients: false, draft: false, errors: [],
   id: 'shop', name: 'shop', template: 'go', has_entities: false, has_api: true, requests: [], responses: [],
   fixed: false, entities: [], has_migrations: true, has_docker: false, saved_name: '',
   controllers: [{ draft: false, errors: [],
     id: 'ctl', saved_name: '', name: 'item', path: '/api/item',
-    endpoints: [{ id: 'ep', saved_name: '', name: 'list', method: 'Get', path: '/list', full_path: '/api/item/list', draft: false, errors: [], request_id: null, response_id: null }],
+    endpoints: [{ retries: null, source_id: null, timeout_ms: null, id: 'ep', saved_name: '', name: 'list', method: 'Get', path: '/list', full_path: '/api/item/list', draft: false, errors: [], request_id: null, response_id: null }],
   }],
   migration: { name: '20260101000000', up: 'CREATE TABLE t();', down: 'DROP TABLE t;' },
 }

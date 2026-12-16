@@ -1,4 +1,4 @@
-export type Entity = 'service' | 'api' | 'controller' | 'endpoint' | 'request' | 'response' | 'file' | 'dto' | 'entity' | 'column' | 'relation' | 'field' | 'container'
+export type Entity = 'service' | 'api' | 'controller' | 'endpoint' | 'request' | 'response' | 'file' | 'dto' | 'entity' | 'column' | 'relation' | 'field' | 'container' | 'client' | 'env'
 
 export type ItemKind = Exclude<Entity, 'relation' | 'container'>
 
@@ -18,6 +18,8 @@ export const ENTITY: Record<Entity, Forms> = {
   relation: { one: 'Relation', many: 'Relations' },
   field: { one: 'Field', many: 'Fields' },
   container: { one: 'Container', many: 'Containers' },
+  client: { one: 'Client', many: 'Clients' },
+  env: { one: 'Env', many: 'Envs' },
 }
 
 export const FIELD = {
@@ -29,6 +31,8 @@ export const FIELD = {
   type: 'Type',
   table: 'Table',
   fkTable: 'FK table',
+  ekTable: 'EK table',
+  refTable: 'FK / EK table',
   length: 'Length',
   unique: 'Unique',
   nullable: 'Nullable',
@@ -43,9 +47,15 @@ export const FIELD = {
   joinTo: 'JoinTo',
   request: 'Request',
   response: 'Response',
+  url: 'URL',
+  timeout: 'Timeout, ms',
+  retries: 'Retries',
 } as const
 
 export const SOURCE = { path: 'path', header: 'header', body: 'body', query: 'query' } as const
+
+export const STALE_KIND: Record<string, string> = { endpoint: 'Endpoint', dto: 'Dto', field: 'Field' }
+export const STALE_CHANGE: Record<string, string> = { removed: 'removed', changed: 'changed' }
 
 export const TEXT = {
   create: 'Create',
@@ -63,6 +73,18 @@ export const TEXT = {
   composeUp: 'docker compose up -d',
   composeDown: 'docker compose down',
   docker: 'Docker',
+  clientManual: 'Manual client',
+  clientUrlHint: 'Leave empty to take the address from the source service.',
+  clientSourceOf: (name: string) => `Source: ${name}`,
+  clientSourceMissing: 'The source service was not found.',
+  clientStale: 'The source changed outside maker-gui. The client code is rewritten only by Update.',
+  clientStaleMark: 'outdated',
+  staleLine: (kind: string, change: string, text: string) => `${STALE_KIND[kind] ?? kind} ${text}: ${STALE_CHANGE[change] ?? change}`,
+  clientUpdate: '↻ Update client',
+  clientEndpoints: 'Endpoints',
+  clientFields: 'Fields',
+  clientNoSharedRetries: 'Shared retries do not apply to POST and PATCH.',
+  clientNoItems: 'The source service has no written endpoints.',
   dockerRunning: 'Docker is running',
   dockerStopped: 'Docker is not running',
   dockerStarting: 'Docker is starting',
@@ -73,6 +95,7 @@ export const TEXT = {
   collapse: 'Collapse',
   empty: 'Nothing yet.',
   notFilled: 'not filled',
+  notWholeNumber: 'Enter a whole number.',
   noName: '(no name)',
   changeMe: 'change me',
   migration: 'Migration',
@@ -95,6 +118,7 @@ export const TEXT = {
   goToController: 'Go to controller',
   goToEndpoint: 'Go to endpoint',
   goToDto: 'Go to Dto',
+  goToClient: 'Go to client',
   goToFile: 'Go to file',
   usedBy: 'Used by',
   notUsed: 'Not used',
@@ -104,6 +128,9 @@ export const TEXT = {
   noneDto: 'None',
   emptiedNotes: 'Request or Response will become empty',
   manualNotes: 'Hand-written code to check',
+  externalNotes: 'Other services will change',
+  reviewChanges: 'Review changes',
+  changeItemTitle: (noun: string, name: string) => `Change ${noun}${quoted(name)}?`,
   newFile: 'New file',
   dtoNotChosen: 'Dto not selected',
   dtoNotFound: 'Dto not found',

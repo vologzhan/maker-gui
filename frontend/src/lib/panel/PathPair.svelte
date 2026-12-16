@@ -9,14 +9,23 @@
     prefix,
     value,
     message = '',
+    review = false,
     onsave,
-  }: { prefix: string; value: string; message?: string; onsave: (value: string) => Promise<unknown> } = $props()
+  }: {
+    prefix: string
+    value: string
+    message?: string
+    review?: boolean
+    onsave: (value: string) => Promise<unknown>
+  } = $props()
 </script>
 
 <ControlRow>
-  <span class="prefix"><TextInput disabled value={prefix} label={FIELD.groupPath} width={`calc(${prefix.length}ch + var(--input-chrome))`} /></span>
+  {#if prefix !== ''}
+    <span class="prefix"><TextInput disabled value={prefix} label={FIELD.groupPath} width={`calc(${prefix.length}ch + var(--input-chrome))`} /></span>
+  {/if}
   <div class="suffix">
-    <Field hideLabel label={FIELD.path} {value} {message} onsave={(v) => onsave(v as string)} />
+    <Field hideLabel label={FIELD.path} {value} {message} {review} onsave={(v) => onsave(v as string)} />
   </div>
 </ControlRow>
 

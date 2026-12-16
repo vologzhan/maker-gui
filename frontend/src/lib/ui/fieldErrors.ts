@@ -12,3 +12,7 @@ export function errorsOf(error: unknown): FieldError[] {
 export function messageText(message: string): string {
   return message === 'required' ? TEXT.notFilled : message
 }
+
+export function hasConfirm(errors: { name: string; message?: string; confirm?: boolean }[], name: string): boolean {
+  return errors.some((e) => e.name === name && e.confirm === true)
+}

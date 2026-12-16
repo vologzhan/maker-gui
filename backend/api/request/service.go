@@ -10,13 +10,18 @@ type ServiceCreate struct {
 }
 
 type ServiceUpdate struct {
-	Id       uuid.UUID `path:"id" json:"-"`
-	Name     string    `json:"name"`
-	Template string    `json:"template"`
+	Id       uuid.UUID    `path:"id" json:"-"`
+	Name     string       `json:"name"`
+	Template string       `json:"template"`
+	Version  string       `json:"version"`
+	Choices  []LinkChoice `json:"choices"`
 }
 
 type ServiceDelete struct {
-	Id uuid.UUID `path:"id" json:"-"`
+	Id      uuid.UUID    `path:"id" json:"-"`
+	Preview bool         `json:"preview"`
+	Version string       `json:"version"`
+	Choices []LinkChoice `json:"choices"`
 }
 
 type ServiceMigrate struct {

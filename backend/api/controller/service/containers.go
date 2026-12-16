@@ -23,19 +23,14 @@ func (c *Containers) Handle(ctx context.Context, req request.ServiceContainers) 
 	// дальше только папка на диске: дерево не нужно, другие запросы не ждут docker
 	http.Unlock(ctx)
 
-	res := &response.ServiceContainers{Containers: []response.ServiceContainer{}}
 	if !models.HasCompose(dir) {
-		return res, nil
+		return response.NewServiceContainers(false, nil), nil
 	}
-	res.HasCompose = true
 
 	containers, err := models.ComposeContainers(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
-	for _, ct := range containers {
-		res.Containers = append(res.Containers, response.ServiceContainer{Name: ct.Name, Status: ct.Status, Ports: ct.Ports})
-	}
 
-	return res, nil
+	return response.NewServiceContainers(true, containers), nil
 }

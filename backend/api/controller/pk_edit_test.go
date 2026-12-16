@@ -180,6 +180,7 @@ func TestPkEditDeferred(t *testing.T) {
 			pk := attributeById(a, "user", pkId)
 			assert.Equal(t, true, pk["draft"])
 			assert.Contains(t, errorsOf(pk), c.field+": "+c.message)
+			assert.Equal(t, true, byName(t, list(pk["errors"]), "name", c.field)["confirm"])
 		})
 	}
 }

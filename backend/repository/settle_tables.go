@@ -177,7 +177,7 @@ func (r *Repositories) updateEntity(s *models.Service, e *models.Entity, v model
 	names := r.renamedTables(g, e.Id(), v.Name, ops)
 	// смена связующей пары сбрасывает ручные имена m2m-сторон связки
 	changed := false
-	err = r.ChangeTablesNames(s, func() error {
+	err = r.changeTables(s, r.externalServices(g), func() error {
 		if changed, err = e.SetLinks(v.M2m, v.LinkColumns, v.LinkTables); err != nil {
 			return err
 		}
@@ -283,6 +283,9 @@ func (r *Repositories) writeAttribute(d *Draft[models.AttributeValues]) error {
 
 	return r.ChangeTables(e.Service(), func() error {
 		if err := e.ResolveFk(&v); err != nil {
+			return err
+		}
+		if err := e.ResolveEk(&v); err != nil {
 			return err
 		}
 		a, err := models.NewAttribute(e, d.Id, v)

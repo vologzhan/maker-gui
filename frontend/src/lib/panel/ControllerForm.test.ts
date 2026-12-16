@@ -10,7 +10,7 @@ const ROW_RE = (heading: string, label: string) =>
 
 function controllerNode(endpoints: TreeController['endpoints'] = [], path = '/api/item', template = 'maker') {
   const ctl: TreeController = { draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path, endpoints }
-  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+  const svc: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'svc', template, has_entities: false, has_api: true, requests: [], responses: [],
     fixed: true, entities: [], controllers: [ctl],
   }
@@ -20,7 +20,7 @@ function controllerNode(endpoints: TreeController['endpoints'] = [], path = '/ap
 }
 
 const ep = (id: string, name: string, method: string) =>
-  ({ id, saved_name: '', name, method, path: '/' + name, full_path: '', draft: false, errors: [], request_id: null, response_id: null })
+  ({ source_id: null, timeout_ms: null, retries: null, id, saved_name: '', name, method, path: '/' + name, full_path: '', draft: false, errors: [], request_id: null, response_id: null })
 
 describe('ControllerForm: страница контроллера (№14, 15.2)', () => {
   it('блока DTO нет: только имя, путь и таблица endpoint', () => {
@@ -60,7 +60,7 @@ describe('ControllerForm: строки endpoint — те же, что на ст�
 describe('ControllerForm: ошибки полей из дерева (шаг 7б)', () => {
   it('ошибка path из дерева показывает «не заполнено» под полем', () => {
     const node = controllerNode([], '')
-    node.errors = [{ name: 'path', message: 'required' }]
+    node.errors = [{ confirm: false, name: 'path', message: 'required' }]
     const html = render(ControllerForm, { props: { node } }).body
     expect(html).toContain('not filled')
   })

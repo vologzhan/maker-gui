@@ -4,7 +4,7 @@
   import { removeLabel, type ItemKind } from '../dictionary'
   import type { NodeKind, TreeNode } from '../tree'
 
-  const ITEM_KIND: Partial<Record<NodeKind, ItemKind>> = { service: 'service', entity: 'entity', controller: 'controller', endpoint: 'endpoint', dtoFile: 'file', dto: 'dto' }
+  const ITEM_KIND: Partial<Record<NodeKind, ItemKind>> = { service: 'service', entity: 'entity', controller: 'controller', endpoint: 'endpoint', dtoFile: 'file', dto: 'dto', client: 'client' }
 
   let { node }: { node: TreeNode } = $props()
 

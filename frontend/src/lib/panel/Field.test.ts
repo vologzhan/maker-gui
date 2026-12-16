@@ -40,3 +40,21 @@ describe('Field: фокус только по щелчку в само поле'
     expect(html).toContain('aria-label="Path"')
   })
 })
+
+describe('Field: «Review changes» под ошибкой с confirm (шаг 7)', () => {
+  it('ошибка и переданное действие — кнопка под сообщением', () => {
+    const html = render(Field, { props: { label: 'Path', value: '', message: 'Other services use it', review: true, onsave: noop } }).body
+    expect(html.indexOf('Other services use it')).toBeLessThan(html.indexOf('Review changes'))
+    expect(html).toMatch(/<button[^>]*>Review changes<\/button>/)
+  })
+
+  it('без ошибки кнопки нет даже с действием', () => {
+    const html = render(Field, { props: { label: 'Path', value: '', review: true, onsave: noop } }).body
+    expect(html).not.toContain('Review changes')
+  })
+
+  it('ошибка без действия — кнопки нет', () => {
+    const html = render(Field, { props: { label: 'Path', value: '', message: 'required', onsave: noop } }).body
+    expect(html).not.toContain('Review changes')
+  })
+})

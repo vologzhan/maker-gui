@@ -3,11 +3,11 @@ import type { TreeEndpoint, TreeGet, TreeService } from '../../api/response/tree
 import { buildTree, flatten, type TreeNode } from '../tree'
 import { backLink } from './backLink'
 
-const ep: TreeEndpoint = { id: 'ep', saved_name: '', name: 'list', method: 'GET', path: '/items', full_path: '/api/items', draft: false,
+const ep: TreeEndpoint = { retries: null, source_id: null, timeout_ms: null, id: 'ep', saved_name: '', name: 'list', method: 'GET', path: '/items', full_path: '/api/items', draft: false,
   errors: [], request_id: null, response_id: null, }
 
 function tree(): TreeNode[] {
-  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+  const svc: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'shop', template: 'go', has_entities: true, has_api: true, requests: [], responses: [],
     fixed: false,
     entities: [{ draft: false, errors: [], id: 'ent', saved_name: '', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],

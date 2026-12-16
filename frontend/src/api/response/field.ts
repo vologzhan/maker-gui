@@ -7,5 +7,10 @@ export type FieldCreate = {
 
 export type FieldUpdate = {
   errors: response.FieldError[]
+  linked: response.LinkList | null
+}
+
+export type FieldDelete = {
+  linked: response.LinkList | null
 }
 

@@ -9,16 +9,18 @@ import {
   type MenuItem,
   type RunAction,
 } from './actions'
+import { clientSources } from './clients'
+import { treeStore } from './state.svelte'
 import { composeStore } from './compose.svelte'
 import { ENTITY, TEXT, addProps, type ItemKind } from './dictionary'
 import { applyMigration, migrationError, migrationOf } from './migration'
 import { migrationBusy } from './migrationErrors.svelte'
 import { hasColumn, timestampColumns } from './panel/columnRows'
 import { addColumn, addDraftController, addDraftEndpoint, addDraftEntity, addDraftFile, addDraftService, addDto, addField, addTimestampColumn } from './panel/create'
-import { ancestor, dtoSelectGroups, queryOnly } from './panel/fieldRows'
+import { apiArea, dtoSelectGroups, queryOnly } from './panel/fieldRows'
 import { defaultSources } from './fieldType'
 import { savedNodeName } from './savedName'
-import type { TreeNode } from './tree'
+import { isManualClient, type TreeNode } from './tree'
 
 export type MenuGroup = { title: string | null; items: MenuItem[] }
 
@@ -69,6 +71,11 @@ function migrateAction(node: TreeNode, fromMenu: boolean): RunAction {
   return plain(TEXT.applyMigrations, null, () => applyMigration(node, fromMenu), idle || migrationBusy[node.id] === true)
 }
 
+export function clientCreates(node: TreeNode): CreateAction[] {
+  const sources = clientSources(treeStore.roots, node.parent)
+  return [{ ...addProps('client'), op: 'create', request: { kind: 'client', anchor: node, sources } }]
+}
+
 export function endpointCreate(node: TreeNode): CreateAction {
   return createItem('endpoint', node)
 }
@@ -92,9 +99,9 @@ export function columnActions(node: TreeNode): RunAction[] {
 }
 
 function fieldContext(node: TreeNode) {
-  const service = ancestor(node, 'service')
+  const area = apiArea(node)
   const section = node.section
-  if (node.kind !== 'dto' || !service || section === null) return null
+  if (node.kind !== 'dto' || !area || section === null) return null
   return { sources: defaultSources(section, queryOnly(node)), groups: dtoSelectGroups(node, section) }
 }
 
@@ -140,6 +147,13 @@ function groupsOf(node: TreeNode): MenuGroup[] {
     case 'entities':
     case 'dtoSection':
       return [{ title: null, items: sectionCreates(node) }]
+    case 'clients':
+      return [{ title: null, items: clientCreates(node) }]
+    case 'client':
+      return [
+        { title: null, items: isManualClient(node) ? [endpointCreate(node)] : [] },
+        { title: null, items: editItems(node) },
+      ]
     case 'service':
       return serviceGroups(node)
     case 'controller':

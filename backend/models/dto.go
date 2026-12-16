@@ -4,7 +4,9 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"math"
 	"path/filepath"
+	stdslices "slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -20,6 +22,8 @@ const (
 	dtoName          = "name"
 	dtoFactoryParams = "factory_params"
 	dtoFactoryBody   = "factory_body"
+	// dtoSource — имя Dto в источнике клиента
+	dtoSource = "source"
 )
 
 const (
@@ -42,8 +46,17 @@ func (d *Dto) File() *DtoFile   { return d.file }
 func (d *Dto) Section() Section { return d.file.section }
 
 // goName — имя Go-типа. Прочитанное с диска берётся как есть: UserDTO — не UserDto.
+// У клиента Request и Response лежат в одном пакете: раздел — окончание типа.
 func (d *Dto) goName() string {
-	name := d.node.ValueString(dtoName)
+	name := pascalName(d.node.ValueString(dtoName))
+	if d.file.client != nil {
+		name += strcase.ToPascal(string(d.Section()))
+	}
+
+	return name
+}
+
+func pascalName(name string) string {
 	if first, _ := utf8.DecodeRuneInString(name); unicode.IsUpper(first) {
 		return name
 	}
@@ -51,8 +64,22 @@ func (d *Dto) goName() string {
 	return strcase.ToPascal(name)
 }
 
-// typeName — тип с пакетом раздела: так он записан у endpoint и в TS.
-func (d *Dto) typeName() string { return string(d.Section()) + "." + d.goName() }
+// Source — имя Dto в источнике клиента; пусто — ссылки нет.
+func (d *Dto) Source() string { return SnakeName(d.node.ValueString(dtoSource)) }
+
+// SetSource задаёт ссылку Dto клиента на Dto источника name; пусто — убирает её.
+func (d *Dto) SetSource(name string) error {
+	return d.node.SetValues(map[string]string{dtoSource: pascalName(name)})
+}
+
+// typeName — тип с пакетом раздела: так он записан у endpoint и в TS. Dto клиента — в пакете методов.
+func (d *Dto) typeName() string {
+	if d.file.client != nil {
+		return d.goName()
+	}
+
+	return string(d.Section()) + "." + d.goName()
+}
 
 // Fields — поля Dto в порядке кода.
 func (d *Dto) Fields() ([]*Field, error) {
@@ -72,8 +99,8 @@ func (d *Dto) Fields() ([]*Field, error) {
 }
 
 // Dtos — все Dto раздела: по файлам, внутри файла — в порядке кода.
-func (s *Service) Dtos(section Section) ([]*Dto, error) {
-	files, err := s.DtoFiles(section)
+func (s *dtoSpace) Dtos(section Section) ([]*Dto, error) {
+	files, err := s.listFiles(section)
 	if err != nil {
 		return nil, err
 	}
@@ -91,11 +118,11 @@ func (s *Service) Dtos(section Section) ([]*Dto, error) {
 }
 
 // FindDto — Dto раздела по id; nil — такого нет.
-func (s *Service) FindDto(section Section, id uuid.UUID) (*Dto, error) {
+func (s *dtoSpace) FindDto(section Section, id uuid.UUID) (*Dto, error) {
 	return s.findDto(section, func(d *Dto) bool { return d.Id() == id })
 }
 
-func (s *Service) findDto(section Section, match func(*Dto) bool) (*Dto, error) {
+func (s *dtoSpace) findDto(section Section, match func(*Dto) bool) (*Dto, error) {
 	dtos, err := s.Dtos(section)
 	if err != nil {
 		return nil, err
@@ -113,17 +140,17 @@ func (s *Service) findDto(section Section, match func(*Dto) bool) (*Dto, error) 
 // ссылаются.
 func (d *Dto) Rename(name string) error {
 	name = SnakeName(name)
-	service, section := d.file.service, d.Section()
-	if err := service.checkDtoName(section, name, d); err != nil {
+	space, section := d.file.space, d.Section()
+	if err := space.checkDtoName(section, name, d); err != nil {
 		return err
 	}
 
 	// в коде ссылка — имя типа: поля и endpoint собираются, пока оно прежнее
-	refs, err := service.DtoRefs(section)
+	refs, err := space.DtoRefs(section)
 	if err != nil {
 		return err
 	}
-	endpoints, err := service.DtoEndpoints(d)
+	endpoints, err := space.DtoEndpoints(d)
 	if err != nil {
 		return err
 	}
@@ -158,7 +185,7 @@ func (d *Dto) Move(file *DtoFile) error {
 	if file == d.file {
 		return nil
 	}
-	if file.service != d.file.service || file.section != d.Section() {
+	if file.space != d.file.space || file.section != d.Section() {
 		return FieldErr("file_id", "file '%s' is not in %s of service '%s'", file.Name(), d.Section(), d.file.service.Name())
 	}
 	if _, err := file.Dtos(); err != nil {
@@ -188,8 +215,11 @@ func (d *Dto) Delete() error {
 }
 
 // FactoryChanged — фабрику написал человек: параметры или тело не равны заготовке maker (Р8).
-// Фабрики, удалённой из файла, править не нужно.
+// Фабрики, удалённой из файла, править не нужно, у Dto клиента её нет.
 func (d *Dto) FactoryChanged() bool {
+	if d.file.client != nil {
+		return false
+	}
 	params, body := d.node.ValueString(dtoFactoryParams), d.node.ValueString(dtoFactoryBody)
 
 	return params != "" || body != "" && body != factoryBody(d.goName())
@@ -200,27 +230,36 @@ func factoryBody(goName string) string { return "\treturn &" + goName + "{}" }
 
 // NewDto создаёт Dto в файле вместе с заготовкой фабрики.
 func NewDto(file *DtoFile, id uuid.UUID, name string) (*Dto, error) {
+	return newDtoAt(file, id, name, math.MaxInt)
+}
+
+// newDtoAt — NewDto на месте index среди Dto файла; больше их числа — в конец.
+func newDtoAt(file *DtoFile, id uuid.UUID, name string, index int) (*Dto, error) {
 	name = SnakeName(name)
-	if err := file.service.checkDtoName(file.section, name, nil); err != nil {
+	if err := file.space.checkDtoName(file.section, name, nil); err != nil {
 		return nil, err
 	}
 
-	node, err := file.node.CreateChild("dto", id, map[string]string{
+	node, err := file.node.CreateChildAt(file.dtoNamespace(), id, map[string]string{
 		dtoName:        name,
 		dtoFactoryBody: factoryBody(strcase.ToPascal(name)),
-	})
+	}, index)
 	if err != nil {
 		return nil, err
 	}
 
 	dto := &Dto{node, file, []*Field{}}
-	file.dtos = append(file.dtos, dto)
+	file.dtos = insertAt(file.dtos, dto, index)
 
 	return dto, nil
 }
 
-func (s *Service) checkDtoName(section Section, name string, self *Dto) error {
-	if errs := (DtoValues{name}).Validate(); len(errs) > 0 {
+func insertAt[T any](items []T, item T, index int) []T {
+	return stdslices.Insert(items, min(index, len(items)), item)
+}
+
+func (s *dtoSpace) checkDtoName(section Section, name string, self *Dto) error {
+	if errs := (DtoValues{Name: name}).Validate(); len(errs) > 0 {
 		return errs
 	}
 
@@ -235,7 +274,7 @@ func (s *Service) checkDtoName(section Section, name string, self *Dto) error {
 		}
 	}
 
-	return CheckDtoNameFree(section, name, others)
+	return s.nameFree(section, name, others)
 }
 
 // CheckDtoNameFree — имя Dto не занято в разделе (№37) и не сталкивается с фабрикой: type NewUser
@@ -257,6 +296,15 @@ func CheckDtoNameFree(section Section, name string, others []string) error {
 	return nil
 }
 
+// CheckClientDtoNameFree — имя Dto не занято в разделе клиента: фабрик и файлов TS у него нет.
+func CheckClientDtoNameFree(section Section, name string, others []string) error {
+	if stdslices.Contains(others, name) {
+		return NameTaken("name", "Dto '%s' already exists in %s", name, section)
+	}
+
+	return nil
+}
+
 // DtoRef — поле object: Dto From содержит Dto To. Indirect — через array или optional.
 type DtoRef struct {
 	Field, From, To uuid.UUID
@@ -266,7 +314,7 @@ type DtoRef struct {
 }
 
 // DtoRefs — записанные поля object раздела. Поля с неизвестным типом пропускаются: это не ссылки.
-func (s *Service) DtoRefs(section Section) ([]DtoRef, error) {
+func (s *dtoSpace) DtoRefs(section Section) ([]DtoRef, error) {
 	dtos, err := s.Dtos(section)
 	if err != nil {
 		return nil, err

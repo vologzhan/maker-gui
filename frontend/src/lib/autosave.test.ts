@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { HttpError } from '../api/http'
-import { Cancelled, adoptIncoming, autosave, commitPolicy } from './autosave'
+import { Cancelled, adoptIncoming, autosave, commitPolicy, resend, saveReported } from './autosave'
 
 describe('autosave', () => {
   it('отмена окна возвращает прежнее значение без ошибки и без сообщения', async () => {
@@ -79,5 +79,37 @@ describe('adoptIncoming', () => {
 
   it('совпадающее значение ничего не меняет', () => {
     expect(adoptIncoming('same', 'same')).toBeNull()
+  })
+})
+
+describe('saveReported: один путь для записи и «Review changes» (замечания 2, 3)', () => {
+  it('успех — ok без ошибки', async () => {
+    expect(await saveReported(async () => {}, vi.fn())).toEqual({ ok: true, error: null })
+  })
+
+  it('отмена окна — не ok, без ошибки и без отчёта', async () => {
+    const onOther = vi.fn()
+    expect(await saveReported(async () => { throw new Cancelled() }, onOther)).toEqual({ ok: false, error: null, cancelled: true })
+    expect(onOther).not.toHaveBeenCalled()
+  })
+
+  it('409 при повторе передаётся наружу для показа и перечитывания дерева', async () => {
+    const failure = new HttpError('файл изменён', 409)
+    const onOther = vi.fn()
+    expect(await saveReported(async () => { throw failure }, onOther)).toEqual({ ok: false, error: null })
+    expect(onOther).toHaveBeenCalledWith(failure)
+  })
+
+  it('400 возвращается текстом под полем', async () => {
+    expect(await saveReported(async () => { throw new HttpError('имя: пусто', 400) }, vi.fn())).toEqual({ ok: false, error: 'имя: пусто' })
+  })
+})
+
+describe('resend: «Review changes» повторяет запись даже без изменения значения (замечание 3)', () => {
+  it('значение совпадает с сохранённым — всё равно уходит в send', async () => {
+    const send = vi.fn(async () => {})
+    const out = await resend('a', 'a', send, vi.fn())
+    expect(send).toHaveBeenCalledWith('a')
+    expect(out).toEqual({ saved: 'a', error: null })
   })
 })

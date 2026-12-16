@@ -17,3 +17,18 @@ describe('DtoSelect у endpoint (замечание 4)', () => {
     expect(body).toMatch(/value="" disabled(="")? hidden/)
   })
 })
+
+describe('DtoSelect: «Review changes» при ошибке с confirm (шаг 7)', () => {
+  const props = { label: 'Request', value: '', groups: [], target: { reason: 'none' } as const, onsave: async () => {} }
+
+  it('ошибка с действием «Review changes» под полем', () => {
+    const html = render(DtoSelect, { props: { ...props, message: 'Other services will change', review: true } as never }).body
+    expect(html).toContain('Review changes')
+  })
+
+  it('без confirm действия нет', () => {
+    const html = render(DtoSelect, { props: { ...props, message: 'Other services will change' } as never }).body
+    expect(html).not.toContain('Review changes')
+  })
+})
+

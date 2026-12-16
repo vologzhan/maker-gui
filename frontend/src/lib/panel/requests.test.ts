@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TreeAttribute, TreeController, TreeEndpoint, TreeEntity, TreeField, TreeRelation, TreeService } from '../../api/response/tree'
 import { attributeUpdate, controllerUpdate, endpointUpdate, entityUpdate, fieldUpdate, httpMethod, relationUpdate, serviceUpdate } from './requests'
 
-const column: TreeAttribute = { id: 'col', saved_name: '', saved_type: '', name_db: 'title', type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+const column: TreeAttribute = { ek_column: '', ek_service: '', ek_table: '', ek_type: '', id: 'col', saved_name: '', saved_type: '', name_db: 'title', type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
   nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
 }
 
@@ -11,6 +11,7 @@ describe('attributeUpdate', () => {
     expect(attributeUpdate(column, { nullable: true })).toEqual({
       id: 'col', name_db: 'title', type: 'text', length: 0, default: '', fk_table: '',
       nullable: true, primary_key: false, unique: false, version: '', choices: [],
+      ek_service: '', ek_table: '',
     })
   })
 
@@ -87,7 +88,7 @@ describe('controllerUpdate', () => {
   })
 })
 
-const endpoint: TreeEndpoint = { 
+const endpoint: TreeEndpoint = { retries: null, source_id: null, timeout_ms: null, 
   id: 'ep', saved_name: '', name: 'create', method: 'Post', path: '/create', full_path: '/api/field/create',
   draft: false, errors: [], request_id: null, response_id: null,
 }
@@ -109,7 +110,7 @@ describe('endpointUpdate', () => {
   })
 })
 
-const bodyField: TreeField = { id: 'f', saved_name: '', name: 'title', type: 'string', array: false, optional: false, header: '', draft: false, errors: [],
+const bodyField: TreeField = { source_id: null, id: 'f', saved_name: '', name: 'title', type: 'string', array: false, optional: false, header: '', draft: false, errors: [],
   from_path: false, from_header: false, from_body: true, from_query: false, dto_id: null }
 
 describe('fieldUpdate', () => {
@@ -117,6 +118,7 @@ describe('fieldUpdate', () => {
     expect(fieldUpdate(bodyField, { type: 'int' })).toEqual({
       id: 'f', name: 'title', type: 'int', array: false, optional: false, header: '',
       from_path: false, from_header: false, from_body: true, from_query: false,
+      version: '', choices: [],
     })
   })
 
@@ -162,11 +164,35 @@ describe('relationUpdate (FAQ 36, 45, 53)', () => {
 describe('serviceUpdate', () => {
   it('переименование сохраняет набор: запрос несёт текущий template', () => {
     const d = { id: 'svc', name: 'shop', template: 'go' } as TreeService
-    expect(serviceUpdate(d, { name: 'store' })).toEqual({ id: 'svc', name: 'store', template: 'go' })
+    expect(serviceUpdate(d, { name: 'store' })).toEqual({ id: 'svc', name: 'store', template: 'go', version: '', choices: [] })
   })
 
   it('смена набора черновика сохраняет имя', () => {
     const d = { id: 'svc', name: '', template: 'go' } as TreeService
-    expect(serviceUpdate(d, { template: 'maker' })).toEqual({ id: 'svc', name: '', template: 'maker' })
+    expect(serviceUpdate(d, { template: 'maker' })).toEqual({ id: 'svc', name: '', template: 'maker', version: '', choices: [] })
+  })
+})
+
+describe('attributeUpdate: EK (FAQ 4, 13)', () => {
+  const ek: TreeAttribute = { ...column, name_db: 'user_id', type: 'ek', ek_service: 'user-service', ek_table: 'user', ek_column: 'id', ek_type: 'int', default: '0' }
+
+  it('выбор таблицы шлёт type ek, ek_service и ek_table', () => {
+    const body = attributeUpdate(column, { type: 'ek', ek_service: 'user-service', ek_table: 'user', name_db: 'user_id' })
+    expect(body).toMatchObject({ type: 'ek', ek_service: 'user-service', ek_table: 'user', fk_table: '' })
+  })
+
+  it('смена ek на другой тип очищает ссылку', () => {
+    expect(attributeUpdate(ek, { type: 'int' })).toMatchObject({ ek_service: '', ek_table: '' })
+  })
+
+  it('смена fk на ek очищает FK-таблицу, а ссылка EK не попадает в FK', () => {
+    const fk: TreeAttribute = { ...column, type: 'fk', fk_table: 'post', fk_column: 'id', fk_type: 'int' }
+    expect(attributeUpdate(fk, { type: 'ek', ek_service: 'user-service', ek_table: 'user' })).toMatchObject({ fk_table: '', ek_table: 'user' })
+  })
+
+  it('без смены цели ссылка сохраняется, по умолчанию сверяется с типом цели', () => {
+    expect(attributeUpdate(ek, { nullable: true })).toMatchObject({ ek_service: 'user-service', ek_table: 'user', default: '0' })
+    expect(attributeUpdate(ek, { type: 'string' }).default).toBe('')
+    expect(attributeUpdate(ek, { type: 'int', nullable: true }).default).toBe('0')
   })
 })

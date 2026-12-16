@@ -18,11 +18,12 @@ func (c *Create) Handle(ctx context.Context, req request.EndpointCreate) (*respo
 	v := models.EndpointValues{
 		Name: req.Name, Method: req.Method, Path: req.Path,
 		Request: optional.Value(req.RequestId), Response: optional.Value(req.ResponseId),
+		TimeoutMs: req.TimeoutMs, Retries: req.Retries,
 	}
 	errs, err := c.rep.PutEndpoint(req.ControllerId, req.Id, v, repository.Creation(req.Draft))
 	if err != nil {
 		return nil, err
 	}
 
-	return &response.EndpointCreate{Errors: response.FieldErrors(errs)}, nil
+	return response.NewEndpointCreate(errs), nil
 }

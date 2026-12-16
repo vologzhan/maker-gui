@@ -26,8 +26,10 @@ export function attributeUpdate(d: TreeAttribute, change: AttributeChange): Attr
     name_db: change.name_db ?? d.name_db,
     type,
     length: type === 'string' ? (change.length ?? d.length) : 0,
-    default: pkTypeChanged ? '' : (change.default ?? keptDefault(d, type, nullable, change.fk_table)),
+    default: pkTypeChanged ? '' : (change.default ?? keptDefault(d, type, nullable, change)),
     fk_table: type === 'fk' ? (change.fk_table ?? d.fk_table) : '',
+    ek_service: type === 'ek' ? (change.ek_service ?? d.ek_service) : '',
+    ek_table: type === 'ek' ? (change.ek_table ?? d.ek_table) : '',
     nullable,
     primary_key: d.primary_key,
     unique: change.unique ?? d.unique,
@@ -36,10 +38,15 @@ export function attributeUpdate(d: TreeAttribute, change: AttributeChange): Attr
   }
 }
 
-function keptDefault(d: TreeAttribute, type: string, nullable: boolean, fkTable?: string): string {
+function keptDefault(d: TreeAttribute, type: string, nullable: boolean, change: AttributeChange): string {
   if (type === d.type && nullable === d.nullable) return d.default
-  const sameTarget = d.type === 'fk' && (fkTable ?? d.fk_table) === d.fk_table
-  return defaultFits(d.default, type, nullable, sameTarget ? d.fk_type : '') ? d.default : ''
+  return defaultFits(d.default, type, nullable, keptTargetType(d, change)) ? d.default : ''
+}
+
+function keptTargetType(d: TreeAttribute, change: AttributeChange): string {
+  if (d.type === 'fk') return (change.fk_table ?? d.fk_table) === d.fk_table ? d.fk_type : ''
+  if (d.type === 'ek') return (change.ek_service ?? d.ek_service) === d.ek_service && (change.ek_table ?? d.ek_table) === d.ek_table ? d.ek_type : ''
+  return ''
 }
 
 export function entityUpdate(d: TreeEntity, change: { name?: string }): EntityUpdate {
@@ -47,7 +54,7 @@ export function entityUpdate(d: TreeEntity, change: { name?: string }): EntityUp
 }
 
 export function serviceUpdate(d: TreeService, change: { name?: string; template?: string }): ServiceUpdate {
-  return { id: d.id, name: change.name ?? d.name, template: change.template ?? d.template }
+  return { id: d.id, name: change.name ?? d.name, template: change.template ?? d.template, version: '', choices: [] }
 }
 
 export function controllerUpdate(d: TreeController, change: { name?: string; path?: string }): ControllerUpdate {
@@ -82,6 +89,8 @@ export type FieldChange = Partial<Omit<FieldUpdate, 'id' | 'dto_id'>> & { dto_id
 
 export function fieldUpdate(d: TreeField, change: FieldChange): FieldUpdate {
   return {
+    version: '',
+    choices: [],
     id: d.id,
     name: change.name ?? d.name,
     type: change.type ?? d.type,

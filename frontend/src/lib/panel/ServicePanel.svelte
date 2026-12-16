@@ -4,9 +4,8 @@
   import { setIssueNode } from '../issues.svelte'
   import NameField from './NameField.svelte'
   import type { TreeService } from '../../api/response/tree'
-  import { service } from '../../api/controller/service'
-  import { saveForm } from '../actions'
-  import { serviceUpdate } from './requests'
+  import { renameService, saveForm } from '../actions'
+  import { hasConfirm } from '../ui/fieldErrors'
   import type { TreeNode } from '../tree'
   import ComposeBlock from './ComposeBlock.svelte'
   import MigrationBlock from './MigrationBlock.svelte'
@@ -22,6 +21,8 @@
 
   const data = $derived(node.data as TreeService)
   const fixed = $derived(data.fixed)
+
+  const saveName = (name: string) => saveForm(() => renameService(data, name))
 </script>
 
 <div class="service">
@@ -34,7 +35,8 @@
         name={data.name}
         disabled={fixed}
         message={fieldMessage(node.errors, 'name')}
-        onsave={(name) => saveForm(() => service.update(serviceUpdate(data, { name })))}
+        review={hasConfirm(node.errors, 'name')}
+        onsave={saveName}
       />
       <SectionLinks {node} />
       <ComposeBlock {node} />

@@ -136,5 +136,46 @@ func TestColumnTypeDb(t *testing.T) {
 }
 
 func TestColumnTypes(t *testing.T) {
-	assert.Equal(t, []string{"int", "float", "bool", "string", "text", "uuid", "json", "datetime", "date", "time", "fk"}, ColumnTypes)
+	assert.Equal(t, []string{"int", "float", "bool", "string", "text", "uuid", "json", "datetime", "date", "time", "fk", "ek"}, ColumnTypes)
+}
+
+// Имя, под которым поле ждёт сервис: из тегов, без них — имя Go.
+func TestWireName(t *testing.T) {
+	for tag, want := range map[string]string{
+		`path:"user_id" json:"-"`:         "user_id",
+		`path:"id" query:"q" json:"body"`: "id",
+		`query:"q" json:"body,omitempty"`: "body",
+		`query:"q" json:"-"`:              "q",
+		`query:"q"`:                       "q",
+		`header:"X-Id" json:"-"`:          "full_name",
+		`header:"X-Id"`:                   "full_name",
+		`header:"X-Id" json:",omitempty"`: "FullName",
+		`json:"-"`:                        "full_name",
+		`json:",omitempty"`:               "FullName",
+		``:                                "FullName",
+	} {
+		assert.Equal(t, want, WireName(tag, "FullName", "full_name"), tag)
+	}
+}
+
+// Правка меняет только свои теги (№49): параметры json и чужие теги остаются.
+func TestKeepTags(t *testing.T) {
+	all := []string{"path", "header", "query", "json"}
+	for name, tt := range map[string]struct {
+		old, new string
+		own      []string
+		want     string
+	}{
+		"новое поле":          {"", `json:"id"`, all, `json:"id"`},
+		"чужие теги":          {`json:"id" validate:"required,oneof=a  b" form:"id"`, `json:"name"`, all, `json:"name" validate:"required,oneof=a  b" form:"id"`},
+		"чужой тег впереди":   {`validate:"min=1" json:"id"`, `json:"id"`, all, `json:"id" validate:"min=1"`},
+		"параметры json":      {`json:"id,omitempty,string"`, `json:"name"`, all, `json:"name,omitempty,string"`},
+		"json выключен":       {`json:"id,omitempty" query:"id"`, `query:"id" json:"-"`, all, `query:"id" json:"-"`},
+		"json с именем «-»":   {`json:"-,"`, `json:"id"`, all, `json:"id"`},
+		"источник снят":       {`path:"id" header:"X-Id" json:"-"`, `json:"id"`, all, `json:"id"`},
+		"свой только json":    {`query:"id" json:"id"`, `json:"name"`, []string{"json"}, `json:"name" query:"id"`},
+		"тег внутри значения": {`example:"a json:\"x,omitempty\" b"`, `json:"id"`, all, `json:"id" example:"a json:\"x,omitempty\" b"`},
+	} {
+		assert.Equal(t, tt.want, KeepTags(tt.old, tt.new, tt.own), name)
+	}
 }

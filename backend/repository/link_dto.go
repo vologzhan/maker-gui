@@ -12,22 +12,58 @@ import (
 // DeleteDtoType удаляет Dto id — записанный или черновик — по выбору req (№19.4, №20). Не nil-список —
 // ничего не записано: нужен (новый) выбор.
 func (r *Repositories) DeleteDtoType(id uuid.UUID, req LinkRequest) (*models.LinkList, error) {
-	serviceId, _, ok := r.filePlace(r.dtoFile(id))
+	areaId, _, ok := r.filePlace(r.dtoFile(id))
 	if !ok {
-		return nil, notFound("repository: dto '%s' not found", id)
+		return nil, r.missing("dto", id)
 	}
 
-	return r.deleteLinked(serviceId, id, req, models.DeleteDtoLinks, &apiDelete{dtos: map[uuid.UUID]bool{id: true}})
+	return r.deleteLinked(areaId, id, req, models.DeleteDtoLinks, models.DeleteFromSource(id), &apiDelete{dtos: map[uuid.UUID]bool{id: true}})
+}
+
+// onlyClients — удаление узла, от которого в своём разделе ничего не зависит: в списке только клиенты.
+func onlyClients(_ models.ApiGraph, root uuid.UUID) models.LinkList {
+	return models.LinkList{Root: root}
+}
+
+// DeleteEndpointNode удаляет endpoint id — записанный или черновик. Не nil-список — ничего не записано.
+func (r *Repositories) DeleteEndpointNode(id uuid.UUID, req LinkRequest) (*models.LinkList, error) {
+	ownerId, _, err := r.endpointPlace(id)
+	if err != nil {
+		return nil, err
+	}
+
+	return r.deleteLinked(r.areaOf(ownerId), id, req, onlyClients, models.DeleteFromSource(id), &apiDelete{endpoint: id})
+}
+
+// DeleteFieldNode удаляет поле id — записанное или черновик. Не nil-список — ничего не записано.
+func (r *Repositories) DeleteFieldNode(id uuid.UUID, req LinkRequest) (*models.LinkList, error) {
+	dtoId, _, err := r.fieldPlace(uuid.Nil, id, PutUpdate)
+	if err != nil {
+		return nil, err
+	}
+	areaId, _, _ := r.filePlace(r.dtoFile(dtoId))
+
+	return r.deleteLinked(areaId, id, req, onlyClients, models.DeleteFromSource(id), &apiDelete{fields: []uuid.UUID{id}})
 }
 
 // DeleteFileWithDtos удаляет файл id вместе с Dto, которые в нём показаны.
 func (r *Repositories) DeleteFileWithDtos(id uuid.UUID, req LinkRequest) (*models.LinkList, error) {
-	serviceId, _, ok := r.filePlace(id)
+	areaId, _, ok := r.filePlace(id)
 	if !ok {
-		return nil, notFound("repository: file '%s' not found", id)
+		return nil, r.missing("file", id)
+	}
+	if err := r.checkFilesEditable(areaId); err != nil {
+		return nil, err
 	}
 
-	return r.deleteLinked(serviceId, id, req, models.DeleteFileLinks, &apiDelete{dtos: map[uuid.UUID]bool{}, files: []uuid.UUID{id}})
+	var dtos []uuid.UUID
+	for dto := range r.dtos {
+		if r.dtoFile(dto) == id {
+			dtos = append(dtos, dto)
+		}
+	}
+
+	return r.deleteLinked(areaId, id, req, models.DeleteFileLinks, models.DeleteFromSource(dtos...), &apiDelete{dtos: map[uuid.UUID]bool{}, files: []uuid.UUID{id}})
 }
 
 // DeleteControllerWithFiles удаляет контроллер id с endpoint и, по выбору, файлы его имени (№26). У
@@ -37,13 +73,14 @@ func (r *Repositories) DeleteControllerWithFiles(id uuid.UUID, req LinkRequest) 
 		return nil, notFound("repository: controller '%s' not found", id)
 	}
 
-	return r.deleteLinked(r.parentOf(id), id, req, models.DeleteControllerLinks, &apiDelete{dtos: map[uuid.UUID]bool{}, controller: id})
+	return r.deleteLinked(r.parentOf(id), id, req, models.DeleteControllerLinks, models.DeleteFromSource(id), &apiDelete{dtos: map[uuid.UUID]bool{}, controller: id})
 }
 
-// apiDelete — удаление узлов API: контроллер (uuid.Nil — нет), файлы, все удаляемые Dto и действия над
+// apiDelete — удаление узлов API: контроллер и endpoint (uuid.Nil — нет), файлы, все удаляемые Dto и действия над
 // полями, которые на них ссылаются.
 type apiDelete struct {
 	controller uuid.UUID
+	endpoint   uuid.UUID
 	files      []uuid.UUID
 	dtos       map[uuid.UUID]bool
 	unlink     []uuid.UUID
@@ -59,24 +96,29 @@ type dtoMove struct {
 	file *models.DtoFile
 }
 
-func (r *Repositories) deleteLinked(serviceId, id uuid.UUID, req LinkRequest, links func(models.ApiGraph, uuid.UUID) models.LinkList, p *apiDelete) (*models.LinkList, error) {
-	g, err := r.apiGraph(serviceId, uuid.Nil)
+// deleteLinked удаляет узел id области areaId со связанными по выбору req; source — то же удаление в снимке
+// источника.
+func (r *Repositories) deleteLinked(areaId, id uuid.UUID, req LinkRequest, links func(models.ApiGraph, uuid.UUID) models.LinkList, source models.SourceEdit, p *apiDelete) (*models.LinkList, error) {
+	g, err := r.apiGraph(areaId, uuid.Nil)
 	if err != nil {
 		return nil, err
 	}
-	list := links(g, id)
-	if req.Preview || req.Version != list.Version() {
-		return &list, nil
+	list, err := r.withClients(areaId, g, links(g, id), source)
+	if err != nil {
+		return nil, err
 	}
-	ops, ok := models.Resolve(list, req.Choices)
+	ops, ok := req.accept(list)
 	if !ok {
 		return &list, nil
 	}
 	if err := r.planDelete(p, g, ops); err != nil {
 		return nil, err
 	}
-	if s, ok := r.services[serviceId]; ok {
-		if err := r.writeDraft(func() error { return r.deleteApi(s, p) }); err != nil {
+	if area := r.area(areaId); area != nil {
+		err := r.writeDraft(func() error {
+			return r.changeApi(area.Service(), ops, func() error { return r.deleteApi(area, p) })
+		})
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -139,16 +181,24 @@ func (r *Repositories) planMoves(p *apiDelete, fileId uuid.UUID) error {
 	return nil
 }
 
-// deleteApi — записанное одной записью: ссылки убираются, пока Dto на месте, затем удаляются сами узлы.
-func (r *Repositories) deleteApi(s *models.Service, p *apiDelete) error {
+// deleteApi — удаление записанного в памяти: ссылки убираются, пока Dto на месте, затем удаляются сами узлы.
+func (r *Repositories) deleteApi(area models.ApiArea, p *apiDelete) error {
 	for _, m := range p.moves {
 		if err := m.dto.Move(m.file); err != nil {
 			return midWrite(err)
 		}
 	}
-	if err := r.unlinkDtos(s, p); err != nil {
+	if err := r.unlinkDtos(area, p); err != nil {
 		return midWrite(err)
 	}
+	if err := r.deleteDtoNodes(p); err != nil {
+		return err
+	}
+
+	return r.deleteOwners(p)
+}
+
+func (r *Repositories) deleteDtoNodes(p *apiDelete) error {
 	for id := range p.dtos {
 		if d, ok := r.dtos[id]; ok {
 			if err := d.Delete(); err != nil {
@@ -165,18 +215,30 @@ func (r *Repositories) deleteApi(s *models.Service, p *apiDelete) error {
 			r.DeleteDtoFile(f)
 		}
 	}
+
+	return nil
+}
+
+// deleteOwners — контроллер и endpoint.
+func (r *Repositories) deleteOwners(p *apiDelete) error {
 	if c, ok := r.controllers[p.controller]; ok {
 		if err := c.Delete(); err != nil {
 			return err
 		}
 		r.DeleteController(c)
 	}
+	if e, ok := r.endpoints[p.endpoint]; ok {
+		if err := e.Delete(); err != nil {
+			return err
+		}
+		r.DeleteEndpoint(e)
+	}
 
-	return s.Flush()
+	return nil
 }
 
 // unlinkDtos убирает записанные ссылки на удаляемые Dto: поля — по выбору, endpoint — всегда (№20).
-func (r *Repositories) unlinkDtos(s *models.Service, p *apiDelete) error {
+func (r *Repositories) unlinkDtos(area models.ApiArea, p *apiDelete) error {
 	for _, id := range p.fields {
 		if f, ok := r.fields[id]; ok {
 			if err := f.Delete(); err != nil {
@@ -200,7 +262,7 @@ func (r *Repositories) unlinkDtos(s *models.Service, p *apiDelete) error {
 		if !ok {
 			continue
 		}
-		endpoints, err := s.DtoEndpoints(d)
+		endpoints, err := area.DtoEndpoints(d)
 		if err != nil {
 			return err
 		}
@@ -242,7 +304,9 @@ func (r *Repositories) afterApiDelete(p *apiDelete) {
 	for _, id := range p.files {
 		r.DeleteDraft(id)
 	}
-	if p.controller != uuid.Nil {
-		r.DeleteDraft(p.controller)
+	for _, id := range []uuid.UUID{p.controller, p.endpoint} {
+		if id != uuid.Nil {
+			r.DeleteDraft(id)
+		}
 	}
 }

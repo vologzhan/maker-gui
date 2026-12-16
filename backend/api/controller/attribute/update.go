@@ -22,6 +22,7 @@ func (c *Update) Handle(ctx context.Context, req request.AttributeUpdate) (*resp
 		Type:       typeconv.ColumnType{Name: req.Type, Length: req.Length},
 		Default:    req.Default,
 		FkTable:    req.FkTable,
+		Ek:         models.EkRef{Service: req.EkService, Table: req.EkTable},
 		Nullable:   req.Nullable,
 		PrimaryKey: req.PrimaryKey,
 		Unique:     req.Unique,
@@ -30,18 +31,5 @@ func (c *Update) Handle(ctx context.Context, req request.AttributeUpdate) (*resp
 	if err != nil {
 		return nil, err
 	}
-	if links == nil {
-		return &response.AttributeUpdate{Errors: response.FieldErrors(errs)}, nil
-	}
-
-	return &response.AttributeUpdate{Errors: []response.FieldError{}, Linked: linked(*links)}, nil
-}
-
-// linked — список правки PK в ответе: строки, итоговый PK и предупреждение (№15, №24).
-func linked(links repository.PkLinks) *response.AttributeLinked {
-	list := links.List
-	return &response.AttributeLinked{
-		Version: list.Version(), Links: response.LinkRows(list.Links), PkName: links.Name.To, PkType: links.PkType,
-		Recreated: list.Warning.Recreated, NotNull: list.Warning.NotNull,
-	}
+	return response.NewAttributeUpdate(errs, links), nil
 }

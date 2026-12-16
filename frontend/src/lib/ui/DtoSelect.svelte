@@ -17,6 +17,7 @@
     hideLabel = false,
     oncreate,
     none = false,
+    review = false,
     onsave,
   }: {
     label: string
@@ -27,6 +28,7 @@
     hideLabel?: boolean
     oncreate?: () => void
     none?: boolean
+    review?: boolean
     onsave: (value: string) => Promise<unknown>
   } = $props()
 </script>
@@ -42,6 +44,7 @@
     confirm={oncreate ? async (next) => allowDtoPick(next as string, oncreate) : undefined}
     {value}
     {message}
+    {review}
     onsave={(v) => onsave(v as string)}
   />
   <ControlSlot labeled={!hideLabel}><GoToButton {target} /></ControlSlot>

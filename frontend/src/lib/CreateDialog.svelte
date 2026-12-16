@@ -9,7 +9,7 @@
   import { untrack } from 'svelte'
   import type { FieldError } from '../api/http'
   import { submitCreate, suggestDtoName } from './actions'
-  import { createTitle, initialValues, linkTableOptions, NEW_FILE, withLink, withName, type CreateRequest } from './createDialog'
+  import { createTitle, initialValues, linkTableOptions, MANUAL_SOURCE, NEW_FILE, splitCreateErrors, withLink, withName, withSource, type CreateRequest } from './createDialog'
   import { OBJECT_TYPE, refName } from './fieldType'
   import { HTTP_METHODS } from './panel/requests'
   import { errorsOf, fieldMessage, messageText } from './ui/fieldErrors'
@@ -21,6 +21,11 @@
   const kind = $derived(request.kind)
   const options = $derived(request.kind === 'entity' ? linkTableOptions(request.anchor) : [])
   const templates = $derived(request.kind === 'service' ? request.templates : [])
+  const sourceIds = $derived(request.kind === 'client' ? [...request.sources.map((s) => s.id), MANUAL_SOURCE] : [])
+  const sourceLabel = (id: string) => {
+    if (id === MANUAL_SOURCE) return TEXT.clientManual
+    return request.kind === 'client' ? (request.sources.find((s) => s.id === id)?.name ?? id) : id
+  }
   const fileIds = $derived(request.kind === 'endpointDto' ? [...request.files.map((f) => f.id), NEW_FILE] : [])
   const fileLabel = (id: string) => {
     if (id === NEW_FILE) return TEXT.newFile
@@ -47,11 +52,15 @@
       await submitCreate(request, $state.snapshot(values))
     } catch (failure) {
       const list = errorsOf(failure)
+      const split = splitCreateErrors(list)
       if (list.length === 0) notifyError(failure)
-      else {
-        errors = list.filter((e) => e.name !== '')
-        const form = list.find((e) => e.name === '')
-        if (form) notifyError(new Error(form.message))
+      else if (split.confirms.length > 0) {
+        onclose()
+        await treeStore.reload().catch(notifyError)
+        for (const e of [...split.confirms, ...split.fields, ...(split.form ? [split.form] : [])]) notifyError(new Error(e.message))
+      } else {
+        errors = split.fields
+        if (split.form) notifyError(new Error(split.form.message))
       }
     } finally {
       busy = false
@@ -88,7 +97,7 @@
       </LabeledField>
     {/if}
   {/if}
-  {#if kind === 'endpointDto'}
+  {#if kind === 'endpointDto' && request.kind === 'endpointDto' && !request.fixedFile}
     <LabeledField title={FIELD.file}>
       <Select label={FIELD.file} value={values.file} options={fileIds} optionLabel={fileLabel} onchange={(file) => (values = { ...values, file })} />
       {@render below('file_id')}
@@ -99,6 +108,17 @@
         {@render below('file_name')}
       </LabeledField>
     {/if}
+  {/if}
+  {#if kind === 'client' && request.kind === 'client'}
+    <LabeledField title={FIELD.source}>
+      <Select label={FIELD.source} value={values.source} options={sourceIds} optionLabel={sourceLabel} onchange={(id) => (values = withSource(values, request.sources, id))} />
+      {@render below('source_id')}
+    </LabeledField>
+    <LabeledField title={FIELD.url}>
+      <TextInput label={FIELD.url} bind:value={values.url} />
+      {#if values.source !== MANUAL_SOURCE}<p>{TEXT.clientUrlHint}</p>{/if}
+      {@render below('url')}
+    </LabeledField>
   {/if}
   {#if kind === 'endpoint'}
     <LabeledField title={FIELD.method}>

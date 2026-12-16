@@ -51,7 +51,14 @@ npm run ui-check -- <папка для скриншотов, путь относ
      `user_id: string` (header, заголовок `User-Id`);
    - endpoint `search` (POST `/search`) с Request `search_query` и Response `search_result`; endpoint `archive` (GET) без Dto;
    - таблица `tag` с самоссылкой `parent_id → tag` (обратная связь — условное имя, «change me»);
-   - таблица `product`: колонки `id` (создаётся шаблоном), `title string(255)`, `price float NULL`, `created_at datetime`.
+   - таблица `product`: колонки `id` (создаётся шаблоном), `title string(255)`, `price float NULL`, `created_at datetime`,
+     `owner_id` EK на таблицу `user` сервиса `<имя>-users`, после перечитывания — `sku string(64)` (перечитывание забывает миграцию);
+   - сервис-источник `<имя>-users`: контроллер `user` с endpoint `get` (GET `/:id`: path `id`, query `verbose`, header `Token`,
+     ответ `user` с вложенным `profile`) и `archive`; таблица `user` (`name`, `email` NULL);
+   - сервис-источник `<имя>-billing`: контроллер `billing`, endpoint `charge` (POST `/charge`, body `amount`, ответ `receipt`
+     с полями `id` и `paid`); поле `paid` убирают из Go-файла мимо maker-gui и перечитывают: клиент устаревает;
+   - endpoint `ping` у `-users` (в клиенте выбран): его Response — черновик Dto `card`, записанный после ссылки, поэтому ссылка ждёт выбора (кадры 19e–19g);
+   - клиенты основного сервиса: к `-users` (выбраны `get` и `ping`, поле `email` снято), к `-billing` (устаревший), ручной `payments` с endpoint `refund`.
    Шаблон `maker` создать нельзя — показывается копия maker-gui.
 4. В `.env` тестового сервиса — свободный `POSTGRES_PORT`.
 5. Скриншоты (окно 1680×1000, раскрыт только тестовый сервис).
@@ -105,6 +112,24 @@ npm run ui-check -- <папка для скриншотов, путь относ
 | 13h-goto-table | после «Перейти к таблице» у связки product_tag: открыта таблица tag | TASK 1 |
 | 14-page-service-maker | фиксированный сервис maker-gui (шаблон maker) | 6, 7 |
 | 14b-menu-service-maker | контекстное меню maker-gui: действий нет — заглушка «No actions» | — |
+| 17-page-clients | раздел Clients: список клиентов и «+ Client» | — |
+| 17a-menu-clients | меню раздела Clients: «Add client» | — |
+| 17b-dialog-create-client | окно «Add client»: выбор вида (источники и «Manual client»), Name, URL | — |
+| 17c-dialog-client-url-error | окно «Add client», Manual client, адрес «not an url»: ошибка под полем URL | — |
+| 18-page-client-service | клиент к сервису: адрес, таймаут, повторы; endpoint `get` отмечен (POST — подсказка о повторах); поле `email` снято | — |
+| 18a-client-endpoint-settings | таймаут 2500 и повторы 2 у отмеченного endpoint сохранились после перезагрузки страницы | — |
+| 18d-client-endpoint-bad-timeout | таймаут `-5`: «must be greater than 0» под полем, клиент в дереве — черновик (курсив) | — |
+| 18b-page-client-stale | устаревший клиент: список изменённого в источнике и кнопка «Update client» | — |
+| 18c-page-client-manual | ручной клиент `payments`: адрес, endpoint `refund`, Requests и Responses | — |
+| 18e-page-client-manual-method | метод `refund` ручного клиента: без поля префикса пути (Group path), путь в одну строку | — |
+| 19-page-endpoint-used-by | endpoint `user/get` источника: «Used by» с клиентом «сервис / клиент» | — |
+| 19a-page-table-used-by | таблица `user` источника: «Used by» с EK `product / owner_id` | — |
+| 19b-page-table-ek | таблица `product`: колонка `owner_id` «EK int» с таблицей `user` | — |
+| 19c-dialog-linked-services | переименование таблицы `user`: окно «Other services will change», строка «Service: …» | — |
+| 19d-dialog-change-endpoint | смена метода endpoint `get`: окно «Change endpoint» с «Service: …» | — |
+| 19e-page-endpoint-review | endpoint `ping` источника: Response `card` с ошибкой «Other services will change…» и кнопкой «Review changes» под полем | — |
+| 19f-dialog-review-endpoint | после клика «Review changes» — окно «Change Dto of endpoint?» с «Service: …, … / user_ping: changed» | — |
+| 19g-endpoint-review-done | после «Change»: ошибка под полем пропала, Response остался `card`; файл клиента `ping` содержит `CardResponse` (проверяет скрипт) | — |
 | 15a-containers-starting | пока идёт docker compose up -d --wait: жёлтый индикатор у заголовка «Docker» и в дереве | — |
 | 15-containers-up | «Docker» после нажатия docker compose up -d (зелёный индикатор) | 8, 13 |
 | 13g-migration-block | страница сервиса: блок «Migration» (имя, UP/DOWN, «Apply migrations»), в дереве «New migration» и жёлтый пунктир у сервиса | — |

@@ -20,5 +20,5 @@ func (c *Create) Handle(ctx context.Context, req request.EntityCreate) (*respons
 		return nil, err
 	}
 
-	return &response.EntityCreate{Errors: response.FieldErrors(errs)}, nil
+	return response.NewEntityCreate(errs), nil
 }

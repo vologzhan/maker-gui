@@ -38,7 +38,7 @@ func TestGoServiceBuilds(t *testing.T) {
 		entityId := uuid.New().String()
 		a.ok("POST", "/api/entity/service/"+serviceId, map[string]any{"id": entityId, "name": table})
 		for _, typ := range columnTypes(a) {
-			if typ == "fk" {
+			if typ == "fk" || typ == "ek" {
 				continue
 			}
 			a.ok("POST", "/api/attribute/entity/"+entityId, map[string]any{

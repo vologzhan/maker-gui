@@ -13,7 +13,7 @@ function opened(section: TreeNode): TreeNode {
 
 function entitiesSection(): TreeNode {
   const ent: TreeEntity = { draft: false, errors: [], id: 'ent', saved_name: '', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }
-  const svc: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
+  const svc: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
     id: 'go', name: 'shop', template: 'go', has_entities: true, has_api: false, requests: [], responses: [],
     fixed: false, entities: [ent], controllers: [],
   }
@@ -25,7 +25,7 @@ function entitiesSection(): TreeNode {
 const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '')
 
 function controllersSection(): TreeNode {
-  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+  const svc: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'go', name: 'shop', template: 'go', has_entities: false, has_api: true, requests: [], responses: [],
     fixed: false, entities: [], controllers: [],
   }
@@ -36,8 +36,8 @@ function controllersSection(): TreeNode {
 
 describe('SectionPanel: контроллеры с редактируемыми endpoint', () => {
   it('у контроллера поля name и path, справа значок перехода и корзина; endpoint — строки таблицы с name, method, префиксом и path, затем переход и корзина; под ними «+ Endpoint»', () => {
-    const ep = { id: 'ep', saved_name: '', name: 'list', method: 'post', path: '/list', full_path: '/api/item/list', draft: false, errors: [], request_id: null, response_id: null }
-    const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+    const ep = { source_id: null, timeout_ms: null, retries: null, id: 'ep', saved_name: '', name: 'list', method: 'post', path: '/list', full_path: '/api/item/list', draft: false, errors: [], request_id: null, response_id: null }
+    const svc: TreeService = { has_clients: false, clients: [], draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
       id: 'go', name: 'shop', template: 'go', has_entities: false, has_api: true, requests: [], responses: [],
       fixed: false, entities: [],
       controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', endpoints: [ep] }],
@@ -100,8 +100,8 @@ describe('SectionHeader: действия сразу за заголовком, 
 
 describe('SectionPanel: блок на каждый контроллер', () => {
   it('у каждого контроллера свой сворачиваемый блок с таблицей своих endpoint', () => {
-    const ep = (id: string, name: string) => ({ id, saved_name: '', name, method: 'get', path: '', full_path: '', draft: false, errors: [], request_id: null, response_id: null })
-    const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+    const ep = (id: string, name: string) => ({ source_id: null, timeout_ms: null, retries: null, id, saved_name: '', name, method: 'get', path: '', full_path: '', draft: false, errors: [], request_id: null, response_id: null })
+    const svc: TreeService = { has_clients: false, clients: [], draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
       id: 'go', name: 'shop', template: 'go', has_entities: false, has_api: true, requests: [], responses: [],
       fixed: false, entities: [],
       controllers: [
@@ -129,7 +129,7 @@ describe('SectionPanel: подписи «Сервис <имя>» над заго
   })
 })
 
-const homeService = (over: Partial<TreeService>): TreeService => ({ draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+const homeService = (over: Partial<TreeService>): TreeService => ({ has_clients: false, clients: [], draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
   id: 'x', name: 'x', template: 'go', has_entities: false, has_api: false, requests: [], responses: [], fixed: false,
   entities: [], controllers: [], ...over,
 })
@@ -181,8 +181,8 @@ describe('SectionPanel: список сервисов', () => {
 
 describe('SectionPanel: страница API — подразделы со счётчиками и переходом (№15.4)', () => {
   function apiNode(): TreeNode {
-    const file = { id: 'f', saved_name: '', name: 'user', draft: false, errors: [], dtos: [{ id: 'd', saved_name: '', name: 'UserCreate', fields: [], draft: false, errors: [] }] }
-    const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+    const file = { id: 'f', saved_name: '', name: 'user', draft: false, errors: [], dtos: [{ source_id: null, id: 'd', saved_name: '', name: 'UserCreate', fields: [], draft: false, errors: [] }] }
+    const svc: TreeService = { has_clients: false, clients: [], draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
       id: 'go', name: 'shop', template: 'go', has_entities: false, has_api: true, requests: [file], responses: [],
       fixed: false, entities: [], controllers: [{ draft: false, errors: [], id: 'c', saved_name: '', name: 'item', path: '/api/item', endpoints: [] }],
     }

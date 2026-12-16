@@ -45,11 +45,26 @@ func (r *Root) Services() ([]*Service, error) {
 				continue
 			}
 
-			_ = newService(node, r, r.apiOnDisk(name))
+			_ = newService(node, r, r.onDisk(name, "controller"), r.onDisk(name, clientNamespace))
 		}
 	}
 
 	return r.services, nil
+}
+
+// ServiceNamed — записанный сервис набора с именем name; nil — такого нет.
+func (r *Root) ServiceNamed(name string) (*Service, error) {
+	services, err := r.Services()
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range services {
+		if s.Name() == name {
+			return s, nil
+		}
+	}
+
+	return nil, nil
 }
 
 // Reload перечитывает исходники: прежние модели набора больше не действительны.
@@ -95,7 +110,8 @@ func (r *Root) CheckNotFixed() error {
 	return nil
 }
 
-// checkServiceNameFree — имя сервиса не занято другим сервисом набора (сравнение в kebab).
+// checkServiceNameFree — имя сервиса не занято другим сервисом набора (сравнение в kebab) или посторонней
+// папкой, которая появилась на диске после чтения.
 func (r *Root) checkServiceNameFree(name string, self *Service) error {
 	services, err := r.Services()
 	if err != nil {
@@ -107,8 +123,12 @@ func (r *Root) checkServiceNameFree(name string, self *Service) error {
 			return NameTaken("name", "service '%s' already exists", name)
 		}
 	}
+	folder := strcase.ToKebab(name)
+	if self != nil && strcase.ToKebab(self.Name()) == folder {
+		return nil
+	}
 
-	return nil
+	return checkNoFolder(r.set.SrcDir, folder)
 }
 
 // forgetService убирает сервис из списка набора.

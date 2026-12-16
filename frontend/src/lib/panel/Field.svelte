@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { TEXT } from '../dictionary'
   import { untrack } from 'svelte'
-  import { adoptIncoming, autosave, commitPolicy, type FieldKind } from '../autosave'
-  import { reportSaveError } from '../actions'
+  import { commitPolicy, type FieldKind } from '../autosave'
+  import { FieldSave } from '../fieldSave.svelte'
   import Checkbox from '../ui/Checkbox.svelte'
   import Select from '../ui/Select.svelte'
   import type { SelectGroup } from '../ui/selectGroup'
   import TextInput from '../ui/TextInput.svelte'
   import Message from '../ui/Message.svelte'
+  import ReviewButton from '../ui/ReviewButton.svelte'
   import { issueNode, liveErrors, newFieldId } from '../issues.svelte'
   import { messageText } from '../ui/fieldErrors'
   import { returningFocus } from '../focusTrap'
@@ -28,6 +28,8 @@
     hideLabel = false,
     oninput,
     confirm,
+    check,
+    review = false,
     onsave,
   }: {
     label: string
@@ -43,22 +45,17 @@
     hideLabel?: boolean
     oninput?: (value: string) => void
     confirm?: (next: Value) => Promise<boolean>
+    check?: (text: string) => string | null
+    review?: boolean
     onsave: (value: Value) => Promise<unknown>
   } = $props()
 
-  let local = $state<Value>(untrack(() => value))
-  let saved = $state<Value>(untrack(() => value))
-  let error = $state<string | null>(null)
-  let busy = $state(false)
+  const field = new FieldSave<Value>(untrack(() => value), () => ({ confirm, check, onsave }))
   let root: HTMLDivElement
 
   $effect(() => {
-    const adopted = adoptIncoming(untrack(() => saved), value)
-    if (adopted) {
-      local = adopted.value
-      saved = adopted.value
-      error = null
-    }
+    const incoming = value
+    untrack(() => field.adopt(incoming))
   })
 
   const needsValue = $derived(message !== '')
@@ -66,7 +63,7 @@
   const issueKey = issueNode()
   const fieldId = newFieldId()
 
-  const hasError = $derived(needsValue || error !== null)
+  const hasError = $derived(needsValue || field.error !== null)
   const warned = $derived(warning !== '' && !hasError)
 
   $effect(() => {
@@ -80,47 +77,29 @@
   })
 
   function commit(next: Value, event: 'blur' | 'change') {
-    if (commitPolicy(kind) !== event || busy) return
-    void returningFocus(root.querySelector<HTMLElement>('input, select'), () => save(next))
-  }
-
-  async function save(next: Value) {
-    local = next
-    if (confirm && next !== saved && !(await confirm(next))) {
-      local = saved
-      error = null
-      return
-    }
-    busy = true
-    try {
-      const outcome = await autosave(saved, next, onsave, reportSaveError)
-      saved = outcome.saved
-      error = outcome.error
-      if (outcome.cancelled) local = saved
-    } finally {
-      busy = false
-    }
+    if (commitPolicy(kind) !== event || field.busy) return
+    void returningFocus(root.querySelector<HTMLElement>('input, select'), () => field.save(next))
   }
 </script>
 
-<div class="field" bind:this={root} class:invalid={needsValue || error !== null} class:warned class:checkbox={kind === 'checkbox'}>
+<div class="field" bind:this={root} class:invalid={needsValue || field.error !== null} class:warned class:checkbox={kind === 'checkbox'}>
   {#if !hideLabel}
     <span class="title">{label}</span>
   {/if}
   {#if kind === 'checkbox'}
-    <Checkbox {label} checked={local as boolean} disabled={disabled || busy} onchange={(v) => commit(v, 'change')} />
+    <Checkbox {label} checked={field.shown as boolean} disabled={disabled || field.busy} onchange={(v) => commit(v, 'change')} />
   {:else if kind === 'select'}
-    <Select {label} {options} {groups} {optionLabel} disabled={disabled || busy} invalid={needsValue || error !== null} value={local as string} onchange={(v) => commit(v, 'change')} />
+    <Select {label} {options} {groups} {optionLabel} disabled={disabled || field.busy} invalid={needsValue || field.error !== null} value={field.shown as string} onchange={(v) => commit(v, 'change')} />
   {:else}
     <TextInput
       {label}
-      value={local as string}
+      value={field.shown as string}
       {placeholder}
-      disabled={disabled || busy}
-      invalid={needsValue || error !== null}
+      disabled={disabled || field.busy}
+      invalid={needsValue || field.error !== null}
       warning={warned}
       oninput={(v) => {
-        local = v
+        field.shown = v
         oninput?.(v)
       }}
       onblur={(v) => commit(v, 'blur')}
@@ -130,7 +109,8 @@
     />
   {/if}
   {#if needsValue}<Message text={messageText(message)} />{/if}
-  {#if error}<Message text={error} />{/if}
+  {#if needsValue && review}<ReviewButton onclick={() => void field.review()} />{/if}
+  {#if field.error}<Message text={field.error} />{/if}
   {#if warned}<Message warning text={warning} />{/if}
 </div>
 

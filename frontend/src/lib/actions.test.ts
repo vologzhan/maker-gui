@@ -39,26 +39,26 @@ import { HttpError } from '../api/http'
 import { toasts } from './toasts.svelte'
 import { treeStore } from './state.svelte'
 
-const goService: TreeService = { draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
+const goService: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: true, has_docker: false, saved_name: '', migration: null,
   id: 'go', name: 'shop', template: 'go', has_entities: true, has_api: false, requests: [], responses: [],
   fixed: false,
   entities: [{ draft: false, errors: [], 
     id: 'ent', saved_name: '', name: 'product', m2m: false, link_columns: [], link_tables: [], relations: [],
-    attributes: [{ id: 'col', saved_name: '', saved_type: '', name_db: 'column', type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+    attributes: [{ ek_column: '', ek_service: '', ek_table: '', ek_type: '', id: 'col', saved_name: '', saved_type: '', name_db: 'column', type: 'text', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
       nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
     }],
   }],
   controllers: [],
 }
 
-const makerService: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+const makerService: TreeService = { clients: [], has_clients: false, draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
   id: 'mk', name: 'maker-gui', template: 'maker', has_entities: false, has_api: true,
-  requests: [{ id: 'file', saved_name: '', name: 'field_api', draft: false, errors: [], dtos: [{ draft: false, errors: [], id: 'dto', saved_name: '', name: 'FieldItem', fields: [] }] }],
+  requests: [{ id: 'file', saved_name: '', name: 'field_api', draft: false, errors: [], dtos: [{ source_id: null, draft: false, errors: [], id: 'dto', saved_name: '', name: 'FieldItem', fields: [] }] }],
   responses: [],
   fixed: true, entities: [],
   controllers: [{ draft: false, errors: [], 
     id: 'ctl', saved_name: '', name: 'field', path: '/api/field',
-    endpoints: [{ 
+    endpoints: [{ retries: null, source_id: null, timeout_ms: null, 
       id: 'ep', saved_name: '', name: 'create', method: 'Post', path: '/create', full_path: '/api/field/create',
       draft: false, errors: [], request_id: null, response_id: null,
     }],

@@ -3,7 +3,7 @@ import type { TreeAttribute } from '../../api/response/tree'
 import { canRemove, hasColumn, timestampColumnBody, timestampColumns, columnRows, createColumnBody, fkTableOptions, rowTypeLabel, rowTypeOptions, typeLabel, typeLocked } from './columnRows'
 
 function column(name: string, type: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
-  return { id: name, saved_name: '', saved_type: '', name_db: name, type, length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+  return { ek_service: '', ek_table: '', ek_column: '', ek_type: '', id: name, saved_name: '', saved_type: '', name_db: name, type, length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
     nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
     ...extra,
   }
@@ -110,5 +110,17 @@ describe('колонки времени: created_at, updated_at, deleted_at', ()
     const attrs = [column('created_at', 'datetime')]
     expect(hasColumn(attrs, 'created_at')).toBe(true)
     expect(hasColumn(attrs, 'updated_at')).toBe(false)
+  })
+})
+
+describe('EK-строка (FAQ 4, 13)', () => {
+  it('тип ek — isEk, без длины; подпись EK без цели, EK int / EK uuid с целью', () => {
+    const [ek] = columnRows([column('user_id', 'ek', { ek_service: 'user-service', ek_table: 'user', ek_column: 'id', ek_type: 'uuid' })])
+    expect(ek.isEk).toBe(true)
+    expect(ek.isRef).toBe(true)
+    expect(ek.showLength).toBe(false)
+    expect(rowTypeLabel(ek)('ek')).toBe('EK uuid')
+    expect(rowTypeLabel(columnRows([column('user_id', 'ek')])[0])('ek')).toBe('EK')
+    expect(typeLabel('ek')).toBe('EK')
   })
 })

@@ -61,6 +61,7 @@ func gids(names []string) []uuid.UUID {
 // shopApi — контроллеры user и item со своими файлами; файл common ничей.
 func shopApi() *apiOf {
 	b := &apiOf{}
+	b.Service = "shop"
 	b.controller("user").controller("item")
 	b.file("request/user", "user_create", "filter").file("request/common", "address")
 	b.file("response/user", "user_create", "user_view").file("response/item", "item_list")
@@ -142,7 +143,7 @@ func TestDeleteDtoLinks(t *testing.T) {
 	list := DeleteDtoLinks(b.ApiGraph, gid("request/address"))
 
 	assert.Equal(t, []string{"request / filter / to: unlink", "request / user_create / home: unlink"}, rowsOf(list), "своё поле не входит")
-	assert.Equal(t, []LinkNote{{gid("item.find"), KindEndpoint, "item / find", []uuid.UUID{gid("request/address")}}}, list.Endpoints)
+	assert.Equal(t, []LinkNote{{Service: "shop", Id: gid("item.find"), Kind: KindEndpoint, Text: "item / find", Causes: []uuid.UUID{gid("request/address")}}}, list.Endpoints)
 	assert.Equal(t, list.Endpoints, list.Manual, "имя http занято (Р10)")
 
 	ops, ok := Resolve(list, choicesOf(list, map[string]LinkAction{"request / filter / to": ActionDelete}))

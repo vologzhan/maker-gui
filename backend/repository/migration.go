@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"maps"
 	"time"
 
 	"github.com/google/uuid"
@@ -45,69 +46,138 @@ func (r *Repositories) MigrateUp(ctx context.Context, s *models.Service) error {
 // После правки FK-колонки сервиса следуют за своими целями (FAQ 6), связи bun в моделях
 // выводятся заново с сохранением ручных имён (FAQ 31, 39).
 func (r *Repositories) ChangeTables(s *models.Service, edit func() error) error {
-	return r.changeTables(s, edit, nil)
+	return r.changeTables(s, nil, edit, nil)
 }
 
-// ChangeTablesNames — ChangeTables; rename меняет ручные имена связей, снятые до правки, перед
-// синхронизацией файлов.
-func (r *Repositories) ChangeTablesNames(s *models.Service, edit func() error, rename func(models.RelationNames) error) error {
-	return r.changeTables(s, edit, rename)
+// changeTables — ChangeTables, за которой следуют сервисы others с колонками EK на s: у изменившихся — своя
+// текущая миграция, запись у всех одна (FAQ 10, 36). rename (если задан) меняет ручные имена связей s до
+// синхронизации файлов.
+func (r *Repositories) changeTables(s *models.Service, others []*models.Service, edit func() error, rename func(models.RelationNames) error) error {
+	own, err := r.newTableEdit(s)
+	if err != nil {
+		return err
+	}
+	targets, err := s.EkTargets()
+	if err != nil {
+		return err
+	}
+	followers := make([]*tableEdit, len(others))
+	for i, other := range others {
+		if followers[i], err = r.newTableEdit(other); err != nil {
+			return err
+		}
+	}
+
+	if err := edit(); err != nil {
+		return err
+	}
+	if err := own.sync(r, rename); err != nil {
+		return err
+	}
+	changed := []*models.Service{s}
+	for _, t := range followers {
+		ok, err := t.follow(r, s, targets)
+		if err != nil {
+			return midWrite(err)
+		}
+		if ok {
+			changed = append(changed, t.service)
+		}
+	}
+
+	return flushServices(changed...)
 }
 
-// changeTables — правка таблиц; rename (если задан) меняет ручные имена связей до синхронизации файлов.
-func (r *Repositories) changeTables(s *models.Service, edit func() error, rename func(models.RelationNames) error) error {
-	before, err := s.FkTargets()
-	if err != nil {
-		return err
+// tableEdit — сервис, снятый до правки таблиц: колонки, цели FK, ручные имена связей и текущая миграция
+// (nil — в шаблоне её нет).
+type tableEdit struct {
+	service   *models.Service
+	columns   map[uuid.UUID]models.AttributeValues
+	fks       models.FkTargets
+	names     models.RelationNames
+	migration *migration
+}
+
+func (r *Repositories) newTableEdit(s *models.Service) (*tableEdit, error) {
+	t := &tableEdit{service: s}
+	var err error
+	if t.columns, err = columnsOf(s); err != nil {
+		return nil, err
 	}
-	names, err := s.ManualRelationNames()
-	if err != nil {
-		return err
+	if t.fks, err = s.FkTargets(); err != nil {
+		return nil, err
 	}
-	change := func() error {
-		if err := edit(); err != nil {
-			return err
-		}
-		if err := s.SyncFks(before); err != nil {
-			return err
-		}
-		if rename != nil {
-			if err := rename(names); err != nil {
-				return err
-			}
-		}
-		return s.SyncRelations(names)
+	if t.names, err = s.ManualRelationNames(); err != nil {
+		return nil, err
+	}
+	if s.HasMigrations() {
+		t.migration, err = r.currentMigration(s)
 	}
 
-	if !s.HasMigrations() {
-		if err := change(); err != nil {
+	return t, err
+}
+
+// follow приводит сервис к изменённым таблицам сервиса target, снятым до правки в before; false — его
+// колонки не изменились.
+func (t *tableEdit) follow(r *Repositories, target *models.Service, before models.EkTargets) (bool, error) {
+	if err := t.service.FollowEks(target, before); err != nil {
+		return false, err
+	}
+	columns, err := columnsOf(t.service)
+	if err != nil || maps.Equal(t.columns, columns) {
+		return false, err
+	}
+
+	return true, t.sync(r, nil)
+}
+
+// sync приводит ссылки FK, связи и текущую миграцию сервиса к изменённым таблицам; на диск — при Flush.
+func (t *tableEdit) sync(r *Repositories, rename func(models.RelationNames) error) error {
+	if err := t.service.SyncFks(t.fks); err != nil {
+		return err
+	}
+	if rename != nil {
+		if err := rename(t.names); err != nil {
 			return err
 		}
-		return s.Flush()
 	}
-
-	m, err := r.currentMigration(s)
+	if err := t.service.SyncRelations(t.names); err != nil || t.migration == nil {
+		return err
+	}
+	cur, err := t.service.Schema()
 	if err != nil {
 		return err
 	}
-	if err := change(); err != nil {
+	if err := t.migration.write(t.service, cur); err != nil {
 		return err
 	}
-	cur, err := s.Schema()
-	if err != nil {
-		return err
-	}
-	if err := m.write(s, cur); err != nil {
-		return err
-	}
-
-	if m.file == nil {
-		delete(r.migrations, s.Id())
+	if t.migration.file == nil {
+		delete(r.migrations, t.service.Id())
 	} else {
-		r.migrations[s.Id()] = m
+		r.migrations[t.service.Id()] = t.migration
 	}
 
-	return s.Flush()
+	return nil
+}
+
+// columnsOf — записанные колонки сервиса по id.
+func columnsOf(s *models.Service) (map[uuid.UUID]models.AttributeValues, error) {
+	entities, err := s.Entities()
+	if err != nil {
+		return nil, err
+	}
+	out := map[uuid.UUID]models.AttributeValues{}
+	for _, e := range entities {
+		attrs, err := e.Attributes()
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range attrs {
+			out[a.Id()] = a.Values()
+		}
+	}
+
+	return out, nil
 }
 
 // currentMigration — текущая миграция сервиса или новая: снимок схемы и имя

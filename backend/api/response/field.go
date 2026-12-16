@@ -6,4 +6,9 @@ type FieldCreate struct {
 
 type FieldUpdate struct {
 	Errors []FieldError `json:"errors"`
+	Linked *LinkList    `json:"linked"`
+}
+
+type FieldDelete struct {
+	Linked *LinkList `json:"linked"`
 }

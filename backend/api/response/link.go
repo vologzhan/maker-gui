@@ -14,13 +14,15 @@ type Link struct {
 	Causes  []uuid.UUID `json:"causes"`
 	Owner   *uuid.UUID  `json:"owner"`
 	UsedBy  []string    `json:"used_by"`
+	Service string      `json:"service"`
 }
 
 type LinkNote struct {
-	Id     uuid.UUID   `json:"id"`
-	Kind   string      `json:"kind"`
-	Text   string      `json:"text"`
-	Causes []uuid.UUID `json:"causes"`
+	Id      uuid.UUID   `json:"id"`
+	Kind    string      `json:"kind"`
+	Text    string      `json:"text"`
+	Causes  []uuid.UUID `json:"causes"`
+	Service string      `json:"service"`
 }
 
 type LinkList struct {
@@ -28,4 +30,5 @@ type LinkList struct {
 	Links     []Link     `json:"links"`
 	Endpoints []LinkNote `json:"endpoints"`
 	Manual    []LinkNote `json:"manual"`
+	External  []LinkNote `json:"external"`
 }

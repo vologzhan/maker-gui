@@ -13,6 +13,8 @@ export type AttributeCreate = {
   type: string
   length: number
   unique: boolean
+  ek_service: string
+  ek_table: string
 }
 
 export const AttributeCreate: Sources<AttributeCreate> = {
@@ -26,6 +28,8 @@ export const AttributeCreate: Sources<AttributeCreate> = {
   type: 'body',
   length: 'body',
   unique: 'body',
+  ek_service: 'body',
+  ek_table: 'body',
 }
 
 export type AttributeUpdate = {
@@ -40,6 +44,8 @@ export type AttributeUpdate = {
   unique: boolean
   version: string
   choices: request.LinkChoice[]
+  ek_service: string
+  ek_table: string
 }
 
 export const AttributeUpdate: Sources<AttributeUpdate> = {
@@ -54,18 +60,24 @@ export const AttributeUpdate: Sources<AttributeUpdate> = {
   unique: 'body',
   version: 'body',
   choices: 'body',
+  ek_service: 'body',
+  ek_table: 'body',
 }
 
 export type AttributeName = {
   entity_id: types.Uuid
   id: types.Uuid
   fk_table: string
+  ek_service: string
+  ek_table: string
 }
 
 export const AttributeName: Sources<AttributeName> = {
   entity_id: 'body',
   id: 'body',
   fk_table: 'body',
+  ek_service: 'body',
+  ek_table: 'body',
 }
 
 export type AttributeDelete = {

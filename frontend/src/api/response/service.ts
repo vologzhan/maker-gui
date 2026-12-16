@@ -7,6 +7,7 @@ export type ServiceCreate = {
 
 export type ServiceUpdate = {
   errors: response.FieldError[]
+  linked: response.LinkList | null
 }
 
 export type ServiceContainers = {
@@ -18,5 +19,9 @@ export type ServiceContainer = {
   name: string
   status: string
   ports: string
+}
+
+export type ServiceDelete = {
+  linked: response.LinkList | null
 }
 

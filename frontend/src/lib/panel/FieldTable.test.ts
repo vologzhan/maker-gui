@@ -6,14 +6,14 @@ import { fieldUpdate } from './requests'
 import FieldTable from './FieldTable.svelte'
 
 function field(over: Partial<TreeField>): TreeField {
-  return { id: 'fld', name: 'user_id', saved_name: '', type: 'int', array: false, optional: false, header: '', draft: false, errors: [],
+  return { source_id: null, id: 'fld', name: 'user_id', saved_name: '', type: 'int', array: false, optional: false, header: '', draft: false, errors: [],
     from_path: false, from_header: false, from_body: true, from_query: false, dto_id: null, ...over }
 }
 
 function dtoNode(section: 'request' | 'response', fields: TreeField[]): TreeNode {
-  const dto = { id: 'dto', saved_name: '', name: 'UserCreate', fields, draft: false, errors: [] }
+  const dto = { source_id: null, id: 'dto', saved_name: '', name: 'UserCreate', fields, draft: false, errors: [] }
   const file: TreeDtoFile = { id: 'file', saved_name: '', name: 'user', dtos: [dto], draft: false, errors: [] }
-  const svc: TreeService = { id: 'svc', name: 'svc', saved_name: '', template: 'maker', has_entities: false, has_api: true, fixed: true,
+  const svc: TreeService = { clients: [], has_clients: false, id: 'svc', name: 'svc', saved_name: '', template: 'maker', has_entities: false, has_api: true, fixed: true,
     draft: false, errors: [], has_migrations: false, has_docker: false, migration: null, entities: [], controllers: [],
     requests: section === 'request' ? [file] : [], responses: section === 'response' ? [file] : [] }
   const node = flatten(buildTree({ templates: [], field_types: ['int', 'object'], column_types: [], services: [svc] })).find((n) => n.id === 'dto')

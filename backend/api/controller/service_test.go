@@ -25,7 +25,7 @@ func TestRenameAndDeleteService(t *testing.T) {
 	a.ok("POST", "/api/service", map[string]any{"id": otherId, "name": "other"})
 
 	out := a.ok("PUT", "/api/service/"+otherId, map[string]any{"name": "shop"})
-	assert.Equal(t, []any{map[string]any{"name": "name", "message": "service 'shop' already exists"}}, out["errors"])
+	assert.Equal(t, []any{map[string]any{"name": "name", "message": "service 'shop' already exists", "confirm": false}}, out["errors"])
 	assert.DirExists(t, filepath.Join(dir, "other"))
 
 	// имя освободилось — черновик other записывается каскадом (FAQ 7)

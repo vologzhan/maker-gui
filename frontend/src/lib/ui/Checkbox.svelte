@@ -5,6 +5,7 @@
     text,
     title,
     disabled = false,
+    indeterminate = false,
     onchange,
   }: {
     checked: boolean
@@ -12,12 +13,19 @@
     text?: string
     title?: string
     disabled?: boolean
+    indeterminate?: boolean
     onchange: (checked: boolean) => void
   } = $props()
+
+  let input: HTMLInputElement | undefined = $state()
+
+  $effect(() => {
+    if (input) input.indeterminate = indeterminate
+  })
 </script>
 
 {#snippet box()}
-  <input type="checkbox" aria-label={label} {checked} {disabled} onchange={(e) => onchange(e.currentTarget.checked)} />
+  <input bind:this={input} type="checkbox" aria-label={label} {checked} {disabled} onchange={(e) => onchange(e.currentTarget.checked)} />
 {/snippet}
 
 {#if text}

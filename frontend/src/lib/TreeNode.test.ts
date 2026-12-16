@@ -5,7 +5,7 @@ import TreeNodeRow from './TreeNode.svelte'
 import { icons } from './icons'
 
 function controllerNode(): TreeNode {
-  const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go',
+  const svc = { has_clients: false, clients: [], draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go',
     has_entities: false, has_api: true, requests: [], responses: [], fixed: false,
     entities: [], controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', endpoints: [] }] }
   const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'controller')
@@ -39,7 +39,7 @@ describe('TreeNode: строка меню (FAQ 3)', () => {
 
 describe('TreeNode: метка связки (FAQ 28)', () => {
   function entityRow(m2m: boolean) {
-    const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go',
+    const svc = { has_clients: false, clients: [], draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go',
       has_entities: true, has_api: false, requests: [], responses: [], fixed: false, controllers: [],
       entities: [{ draft: false, errors: [], id: 'pt', saved_name: '', name: 'post_tag', attributes: [], m2m, link_columns: [], link_tables: [], relations: [] }] }
     const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === 'entity')
@@ -58,12 +58,12 @@ describe('TreeNode: метка связки (FAQ 28)', () => {
 
 describe('TreeNode: значок по типу узла', () => {
   function rowOf(kind: TreeNode['kind']): string {
-    const svc = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go',
+    const svc = { has_clients: false, clients: [], draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go',
       has_entities: true, has_api: true, responses: [], fixed: false,
       entities: [{ draft: false, errors: [], id: 'e', saved_name: '', name: 'product', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
-      requests: [{ draft: false, errors: [], id: 'rf', saved_name: '', name: 'user', dtos: [{ draft: false, errors: [], id: 'rd', saved_name: '', name: 'UserCreate', fields: [] }] }],
+      requests: [{ draft: false, errors: [], id: 'rf', saved_name: '', name: 'user', dtos: [{ source_id: null, draft: false, errors: [], id: 'rd', saved_name: '', name: 'UserCreate', fields: [] }] }],
       controllers: [{ draft: false, errors: [], id: 'ctl', saved_name: '', name: 'item', path: '/api/item', endpoints: [
-        { id: 'ep', saved_name: '', name: 'get', method: 'GET', path: '/x', full_path: '/api/item/x', draft: false, errors: [], request_id: null, response_id: null },
+        { source_id: null, timeout_ms: null, retries: null, id: 'ep', saved_name: '', name: 'get', method: 'GET', path: '/x', full_path: '/api/item/x', draft: false, errors: [], request_id: null, response_id: null },
       ] }] }
     const node = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] })).find((n) => n.kind === kind)
     if (!node) throw new Error(`нет узла ${kind}`)
@@ -88,5 +88,31 @@ describe('TreeNode: черновик без подписи draft (FAQ 29.2)', ()
     const html = render(TreeNodeRow, { props: props({ node: { ...controllerNode(), draft: true } }) }).body
     expect(html).not.toContain('>draft<')
     expect(html).toMatch(/class="name[^"]*\bdraft\b/)
+  })
+})
+
+describe('TreeNode: клиенты в дереве (шаг 9, шаг 17)', () => {
+  function clientRow(stale: { kind: string; change: string; text: string }[]) {
+    const client = { id: 'cl', name: 'billing', saved_name: 'billing', source: 'billing', source_id: 'src', url: 'http://x', timeout_ms: 1, retries: 0,
+      endpoints: [], requests: [], responses: [], stale, draft: false, errors: [] }
+    const svc = { has_clients: true, clients: [client], draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null, id: 'go', name: 'shop', template: 'go',
+      has_entities: false, has_api: false, requests: [], responses: [], fixed: false, entities: [], controllers: [] }
+    const roots = flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] }))
+    return { roots, row: (kind: TreeNode['kind']) => render(TreeNodeRow, { props: props({ node: roots.find((n) => n.kind === kind) }) }).body }
+  }
+  const iconPath = (html: string) => html.match(/<span class="kind-icon[^"]*"><svg[^>]*><path d="([^"]+)"/)?.[1] ?? null
+
+  it('устаревший клиент помечен в дереве', () => {
+    expect(clientRow([{ kind: 'field', change: 'removed', text: 'x' }]).row('client')).toContain('outdated')
+  })
+
+  it('клиент без расхождений метки не имеет', () => {
+    expect(clientRow([]).row('client')).not.toContain('outdated')
+  })
+
+  it('у раздела Clients и у клиента есть значок', () => {
+    const { row } = clientRow([])
+    expect(iconPath(row('clients'))).toBe(icons.folder.d)
+    expect(iconPath(row('client'))).toBe(icons.letterH.d)
   })
 })

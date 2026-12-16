@@ -273,7 +273,7 @@ func TestEmpty(t *testing.T) {
 
 // Общий код maker-gui и сервисов шаблона go не расходится
 func TestTemplateHasSameCode(t *testing.T) {
-	for _, name := range []string{"bind.go", "add.go", "empty.go", "method.go"} {
+	for _, name := range []string{"bind.go", "add.go", "empty.go", "method.go", "client.go"} {
 		own, err := os.ReadFile(name)
 		require.NoError(t, err)
 		template, err := os.ReadFile("../../../templates/go/{!service-name}/util/http/" + name + ".t")

@@ -20,5 +20,5 @@ func (c *Update) Handle(ctx context.Context, req request.DtoFileUpdate) (*respon
 		return nil, err
 	}
 
-	return &response.DtoFileUpdate{Errors: response.FieldErrors(errs), Linked: response.Links(list)}, nil
+	return response.NewDtoFileUpdate(errs, list), nil
 }

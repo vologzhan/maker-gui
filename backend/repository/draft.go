@@ -7,7 +7,7 @@ import (
 	"github.com/vologzhan/maker-gui/models"
 )
 
-// Draft — черновик узла любого из 8 видов: живёт только в памяти (FAQ 2, 8), хранит id узла,
+// Draft — черновик узла любого из 9 видов: живёт только в памяти (FAQ 2, 8), хранит id узла,
 // id родителя и последние значения. Черновик с id записанного узла — его незаписанные значения.
 type Draft[V models.DraftValues] struct {
 	Id       uuid.UUID
@@ -100,7 +100,7 @@ func (d *drafts[V]) removeUnder(gone map[uuid.UUID]bool) {
 // draftStores — черновики всех видов: родительские виды раньше дочерних.
 func (r *Repositories) draftStores() []draftStore {
 	return []draftStore{
-		&r.serviceDrafts, &r.entityDrafts, &r.controllerDrafts,
+		&r.serviceDrafts, &r.entityDrafts, &r.controllerDrafts, &r.clientDrafts,
 		&r.attrDrafts, &r.endpointDrafts, &r.fileDrafts, &r.dtoDrafts, &r.fieldDrafts,
 	}
 }

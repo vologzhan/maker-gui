@@ -1,13 +1,15 @@
 package response
 
-func NewEntityCreate() *EntityCreate {
-	return &EntityCreate{}
+import "github.com/vologzhan/maker-gui/models"
+
+func NewEntityCreate(errs models.FieldErrors) *EntityCreate {
+	return &EntityCreate{Errors: FieldErrors(errs)}
 }
 
-func NewEntityUpdate() *EntityUpdate {
-	return &EntityUpdate{}
+func NewEntityUpdate(errs models.FieldErrors, list *models.LinkList) *EntityUpdate {
+	return &EntityUpdate{Errors: FieldErrors(errs), Linked: NewLinkList(list)}
 }
 
-func NewEntityDelete() *EntityDelete {
-	return &EntityDelete{}
+func NewEntityDelete(list *models.LinkList) *EntityDelete {
+	return &EntityDelete{Linked: NewLinkList(list)}
 }

@@ -2,6 +2,7 @@ package env
 
 import (
 	"fmt"
+	"▶Service➡Module≔◀/client"
 	"▶Service➡Module≔◀/repository"
 
 	"github.com/spf13/viper"
@@ -34,4 +35,11 @@ func MigrationsDir() string {
 
 func HttpPort() string {
 	return viper.GetString("HTTP_PORT")
+}
+
+func Clients() client.Config {
+	return client.Config{
+		// maker:keep-clients
+⏩		▶ClientName◀: viper.GetString("▶⬇Client➡Env◀_URL"),⏪
+	}
 }

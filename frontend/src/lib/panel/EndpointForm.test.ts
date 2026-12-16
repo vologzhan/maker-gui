@@ -9,12 +9,12 @@ const ROW_RE = (heading: string, label: string) =>
   new RegExp(`<div class="section-header[^"]*">(?:(?!</div>)[\\s\\S])*?<h2>${heading}(?:<!--[^>]*-->)*</h2>(?:(?!</div>)[\\s\\S])*?aria-label="${label}"`)
 
 function endpointNode(service: Partial<TreeService>, ep: Partial<TreeEndpoint> = {}) {
-  const svc: TreeService = { draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
+  const svc: TreeService = { has_clients: false, clients: [], draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'svc', template: 'maker', has_entities: false, has_api: true, requests: [], responses: [],
     fixed: true, entities: [], controllers: [],
     ...service,
   }
-  const endpoint: TreeEndpoint = { 
+  const endpoint: TreeEndpoint = { retries: null, source_id: null, timeout_ms: null, 
     id: 'ep', saved_name: '', name: 'list', method: 'Get', path: '', full_path: '/api/item', draft: false, errors: [],
     request_id: null, response_id: null, ...ep,
   }
@@ -25,7 +25,7 @@ function endpointNode(service: Partial<TreeService>, ep: Partial<TreeEndpoint> =
 }
 
 const withDtos: Partial<TreeService> = {
-  requests: [{ id: 'f', saved_name: '', name: 'user', draft: false, errors: [], dtos: [{ id: 'rq', saved_name: '', name: 'UserCreate', fields: [], draft: false, errors: [] }] }] as TreeDtoFile[],
+  requests: [{ id: 'f', saved_name: '', name: 'user', draft: false, errors: [], dtos: [{ source_id: null, id: 'rq', saved_name: '', name: 'UserCreate', fields: [], draft: false, errors: [] }] }] as TreeDtoFile[],
 }
 
 describe('EndpointForm', () => {
@@ -77,7 +77,7 @@ describe('EndpointForm', () => {
     expect(html).toContain('aria-label="Request"')
     expect(html).toContain('aria-label="Response"')
     expect(html).toContain('UserCreate')
-    const failed = render(EndpointForm, { props: { node: endpointNode(withDtos, { errors: [{ name: 'response_id', message: 'unknown dto' }] }) } }).body
+    const failed = render(EndpointForm, { props: { node: endpointNode(withDtos, { errors: [{ confirm: false, name: 'response_id', message: 'unknown dto' }] }) } }).body
     expect(failed).toContain('unknown dto')
     expect(failed).toContain('role="alert"')
   })

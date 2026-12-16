@@ -13,11 +13,13 @@ type Update struct {
 	rep *repository.Repositories
 }
 
+// Handle: linked в ответе — ничего не записано, нужен выбор по этому списку.
 func (c *Update) Handle(ctx context.Context, req request.ServiceUpdate) (*response.ServiceUpdate, error) {
-	errs, err := c.rep.PutService(req.Id, models.ServiceValues{Template: req.Template, Name: req.Name}, repository.PutUpdate)
+	v := models.ServiceValues{Template: req.Template, Name: req.Name}
+	errs, list, err := c.rep.UpdateService(req.Id, v, repository.LinkRequest{Version: req.Version, Choices: request.LinkChoices(req.Choices)})
 	if err != nil {
 		return nil, err
 	}
 
-	return &response.ServiceUpdate{Errors: response.FieldErrors(errs)}, nil
+	return response.NewServiceUpdate(errs, list), nil
 }

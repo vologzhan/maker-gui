@@ -58,7 +58,7 @@ type settler interface {
 func (r *Repositories) settlers() []settler {
 	return []settler{
 		r.serviceKind(), r.entityKind(), r.attributeKind(),
-		r.controllerKind(), r.fileKind(), r.dtoKind(), r.fieldKind(), r.endpointKind(),
+		r.controllerKind(), r.fileKind(), r.dtoKind(), r.fieldKind(), r.clientKind(), r.endpointKind(),
 	}
 }
 
@@ -135,7 +135,7 @@ func put[V models.DraftValues](r *Repositories, k draftKind[V], parentId, id uui
 		if err != nil {
 			return nil, err
 		}
-		if errs = errs.WithoutUnsaved(); len(errs) > 0 {
+		if errs = errs.WithoutWaiting(); len(errs) > 0 {
 			return nil, errs
 		}
 	}
@@ -151,7 +151,7 @@ func put[V models.DraftValues](r *Repositories, k draftKind[V], parentId, id uui
 	}
 
 	errs, err := k.nodeErrors(id, fail)
-	if err != nil || !strict || len(errs.WithoutUnsaved()) == 0 || fail != nil && fail.id != id {
+	if err != nil || !strict || len(errs.WithoutWaiting()) == 0 || fail != nil && fail.id != id {
 		return errs, err
 	}
 	r.DeleteDraft(id)
@@ -233,10 +233,7 @@ func (r *Repositories) serviceRoot(id uuid.UUID, template string, how Put) (*mod
 // writeService создаёт сервис с id черновика или переименовывает записанный.
 func (r *Repositories) writeService(d *Draft[models.ServiceValues]) error {
 	if s, ok := r.services[d.Id]; ok {
-		if err := s.Rename(d.Values.Name); err != nil {
-			return err
-		}
-		return s.Flush()
+		return r.renameService(s, d.Values.Name)
 	}
 	root, err := r.Root(d.Values.Template)
 	if err != nil {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dtoTarget, tableTarget } from './goTo'
+import { dtoTarget, ekTableTarget, tableTarget } from './goTo'
 import { linkTables } from './linkTables'
 import type { TreeNode } from '../tree'
 
@@ -35,5 +35,27 @@ describe('dtoTarget: переход к Dto из select endpoint (№21)', () => 
     const endpoint = node('endpoint', 'list')
     expect(dtoTarget(endpoint, null)).toEqual({ reason: 'Dto not selected' })
     expect(dtoTarget(endpoint, 'gone')).toEqual({ reason: 'Dto not found' })
+  })
+})
+
+function withParents(nodes: TreeNode[], parent: TreeNode | null = null): TreeNode[] {
+  for (const n of nodes) {
+    n.parent = parent
+    withParents(n.children, n)
+  }
+  return nodes
+}
+
+describe('ekTableTarget: переход к таблице EK в другом сервисе (TASK 1, №13)', () => {
+  it('ведёт к таблице указанного сервиса', () => {
+    const roots = withParents([node('services', 'root', [node('service', 'user-service', [node('entities', 'user-service', [node('entity', 'user')])])])])
+    const target = ekTableTarget(roots, 'user-service', 'user')
+    expect(target).toMatchObject({ label: 'Go to table' })
+    expect(target).not.toHaveProperty('reason')
+  })
+
+  it('без таблицы или при неизвестном сервисе — причина', () => {
+    expect(ekTableTarget([], 'user-service', '')).toEqual({ reason: 'Table not selected' })
+    expect(ekTableTarget([], 'user-service', 'user')).toEqual({ reason: 'Table not found' })
   })
 })

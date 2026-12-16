@@ -171,7 +171,7 @@ func TestFkDraftToDraftTable(t *testing.T) {
 	a.ok("POST", "/api/service/reload", nil)
 	col := list(entityNamed(a, "post")["attributes"])[1]
 	assert.Equal(t, "author", col["fk_table"])
-	assert.Equal(t, []any{map[string]any{"name": "name_db", "message": "required"}}, col["errors"])
+	assert.Equal(t, []any{map[string]any{"name": "name_db", "message": "required", "confirm": false}}, col["errors"])
 
 	out = a.ok("PUT", "/api/attribute/"+colId, map[string]any{"name_db": "author_id", "type": "fk", "fk_table": "author"})
 	assert.Equal(t, []string{}, errorsOf(out))
@@ -196,7 +196,7 @@ func TestColumnWriteErrorKeepsId(t *testing.T) {
 	assert.Equal(t, before, readFile(t, file))
 	col := attributeNamed(a, "x", "note")
 	assert.Equal(t, true, col["draft"])
-	assert.Equal(t, []any{map[string]any{"name": "fk_table", "message": "table 'post_tag' has no single primary key"}}, col["errors"])
+	assert.Equal(t, []any{map[string]any{"name": "fk_table", "message": "table 'post_tag' has no single primary key", "confirm": false}}, col["errors"])
 
 	code, out := a.do("PUT", "/api/attribute/"+colId, map[string]any{"name_db": "post_id", "type": "fk", "fk_table": "post"})
 	assert.Equal(t, http.StatusOK, code)

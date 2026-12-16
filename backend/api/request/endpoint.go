@@ -11,6 +11,8 @@ type EndpointCreate struct {
 	Draft        bool       `json:"draft"`
 	RequestId    *uuid.UUID `json:"request_id"`
 	ResponseId   *uuid.UUID `json:"response_id"`
+	TimeoutMs    *int       `json:"timeout_ms"`
+	Retries      *int       `json:"retries"`
 }
 
 type EndpointUpdate struct {
@@ -22,8 +24,13 @@ type EndpointUpdate struct {
 	ResponseId *uuid.UUID   `json:"response_id"`
 	Version    string       `json:"version"`
 	Choices    []LinkChoice `json:"choices"`
+	TimeoutMs  *int         `json:"timeout_ms"`
+	Retries    *int         `json:"retries"`
 }
 
 type EndpointDelete struct {
-	Id uuid.UUID `path:"id" json:"-"`
+	Id      uuid.UUID    `path:"id" json:"-"`
+	Preview bool         `json:"preview"`
+	Version string       `json:"version"`
+	Choices []LinkChoice `json:"choices"`
 }

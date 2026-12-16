@@ -6,6 +6,7 @@ type ServiceCreate struct {
 
 type ServiceUpdate struct {
 	Errors []FieldError `json:"errors"`
+	Linked *LinkList    `json:"linked"`
 }
 
 type ServiceContainers struct {
@@ -17,4 +18,8 @@ type ServiceContainer struct {
 	Name   string `json:"name"`
 	Status string `json:"status"`
 	Ports  string `json:"ports"`
+}
+
+type ServiceDelete struct {
+	Linked *LinkList `json:"linked"`
 }

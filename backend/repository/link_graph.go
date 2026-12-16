@@ -1,18 +1,21 @@
 package repository
 
 import (
+	"slices"
+
 	"github.com/google/uuid"
 	"github.com/vologzhan/maker-gui/models"
-	"github.com/vologzhan/maker-gui/util/typeconv"
 )
 
 // linkGraph — снимок таблиц и колонок сервиса serviceId для списка связанных сущностей (№18):
 // записанные таблицы и колонки, незаписанные таблицы и колонки, черновик поверх записанной
-// колонки — второй слой её ссылки, связка-черновик — её цели (draftLinkColumns).
+// колонки — второй слой её ссылки, связка-черновик — её цели (draftLinkColumns). За ними — таблицы
+// других сервисов с колонками EK на него.
 func (r *Repositories) linkGraph(serviceId uuid.UUID) (models.LinkGraph, error) {
-	var g models.LinkGraph
+	g := models.LinkGraph{ServiceId: serviceId}
 	ids := map[string]uuid.UUID{}
 	if s, ok := r.services[serviceId]; ok {
+		g.Service = s.Name()
 		entities, err := s.Entities()
 		if err != nil {
 			return models.LinkGraph{}, err
@@ -21,7 +24,7 @@ func (r *Repositories) linkGraph(serviceId uuid.UUID) (models.LinkGraph, error) 
 			ids[e.NameDb()] = e.Id()
 		}
 		for _, e := range entities {
-			if err := r.addWrittenTable(&g, e, ids); err != nil {
+			if err := r.addWrittenTable(&g, e, false, ids); err != nil {
 				return models.LinkGraph{}, err
 			}
 		}
@@ -31,9 +34,120 @@ func (r *Repositories) linkGraph(serviceId uuid.UUID) (models.LinkGraph, error) 
 			r.addDraftTable(&g, d, ids)
 		}
 	}
+	if err := r.addExternalTables(&g, serviceId, ids); err != nil {
+		return models.LinkGraph{}, err
+	}
 	r.addColumnDrafts(&g, ids)
 
 	return g, nil
+}
+
+// addExternalTables — таблицы других сервисов набора, записанные и черновики, у которых колонка или её
+// черновик — EK на сервис снимка. На незаписанный сервис ссылок нет.
+func (r *Repositories) addExternalTables(g *models.LinkGraph, serviceId uuid.UUID, ids map[string]uuid.UUID) error {
+	s, ok := r.services[serviceId]
+	if !ok {
+		return nil
+	}
+	services, err := s.Root().Services()
+	if err != nil {
+		return err
+	}
+	for _, other := range services {
+		if other == s {
+			continue
+		}
+		if err := r.addEkTables(g, s, other, ids); err != nil {
+			return err
+		}
+	}
+	r.addEkDraftTables(g, s)
+
+	return nil
+}
+
+// addEkTables — записанные таблицы сервиса other, у которых колонка или её черновик — EK на сервис s.
+func (r *Repositories) addEkTables(g *models.LinkGraph, s, other *models.Service, ids map[string]uuid.UUID) error {
+	entities, err := other.Entities()
+	if err != nil {
+		return err
+	}
+	for _, e := range entities {
+		attrs, err := e.Attributes()
+		if err != nil {
+			return err
+		}
+		written := slices.ContainsFunc(attrs, func(a *models.Attribute) bool { return refersToEk(s, a.Values()) })
+		if !written && !r.hasEkDraft(s, e.Id()) {
+			continue
+		}
+		if err := r.addWrittenTable(g, e, true, ids); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// addEkDraftTables — незаписанные таблицы других сервисов набора с черновиками EK на сервис s.
+func (r *Repositories) addEkDraftTables(g *models.LinkGraph, s *models.Service) {
+	for _, d := range r.entityDrafts.items {
+		_, written := r.entities[d.Id]
+		if written || d.ParentId == s.Id() || !r.hasEkDraft(s, d.Id) {
+			continue
+		}
+		if root, err := r.setOfService(d.ParentId); err == nil && root == s.Root() {
+			g.Tables = append(g.Tables, models.GraphTable{
+				Id: d.Id, Name: d.Values.Name, Draft: true, External: true, Service: r.serviceLabel(d.ParentId),
+			})
+		}
+	}
+}
+
+// serviceLabel — имя записанного сервиса или черновика id.
+func (r *Repositories) serviceLabel(id uuid.UUID) string {
+	if s, ok := r.services[id]; ok {
+		return s.Name()
+	}
+	if d := r.serviceDrafts.find(id); d != nil {
+		return d.Values.Name
+	}
+
+	return ""
+}
+
+func refersToEk(s *models.Service, v models.AttributeValues) bool { return v.Ek.Service == s.Name() }
+
+// hasEkDraft — у таблицы id есть черновик колонки EK на сервис s.
+func (r *Repositories) hasEkDraft(s *models.Service, id uuid.UUID) bool {
+	return slices.ContainsFunc(r.attrDrafts.children(id), func(d *Draft[models.AttributeValues]) bool {
+		return refersToEk(s, d.Values)
+	})
+}
+
+// externalServices — записанные сервисы таблиц других сервисов снимка g.
+func (r *Repositories) externalServices(g models.LinkGraph) []*models.Service {
+	var out []*models.Service
+	for _, t := range g.Tables {
+		e, ok := r.entities[t.Id]
+		if ok && t.External && !slices.Contains(out, e.Service()) {
+			out = append(out, e.Service())
+		}
+	}
+
+	return out
+}
+
+// refTarget — цель колонки таблицы t со значениями v: таблица сервиса снимка; у EK на таблицу, которой в нём
+// нет, — сам сервис.
+func refTarget(g *models.LinkGraph, t models.GraphTable, v models.AttributeValues, ids map[string]uuid.UUID) uuid.UUID {
+	ref := g.Ref(t, v)
+	target := columnTarget(ref, ids)
+	if target == uuid.Nil && ref != "" && t.External {
+		return g.ServiceId
+	}
+
+	return target
 }
 
 // columnTarget — id таблицы-цели слоя колонки по fk_table; uuid.Nil — цели нет.
@@ -57,12 +171,13 @@ func targetId(ref string, ids map[string]uuid.UUID) []uuid.UUID {
 	return nil
 }
 
-func (r *Repositories) addWrittenTable(g *models.LinkGraph, e *models.Entity, ids map[string]uuid.UUID) error {
+// addWrittenTable — записанная таблица e; external — она из другого сервиса.
+func (r *Repositories) addWrittenTable(g *models.LinkGraph, e *models.Entity, external bool, ids map[string]uuid.UUID) error {
 	attrs, err := e.Attributes()
 	if err != nil {
 		return err
 	}
-	table := models.GraphTable{Id: e.Id(), Name: e.NameDb(), M2m: e.M2m()}
+	table := models.GraphTable{Id: e.Id(), Name: e.NameDb(), M2m: e.M2m(), External: external, Service: e.Service().Name()}
 	taken, err := e.TakenColumnNames()
 	if err != nil {
 		return err
@@ -79,7 +194,7 @@ func (r *Repositories) addWrittenTable(g *models.LinkGraph, e *models.Entity, id
 		}
 		g.Columns = append(g.Columns, models.GraphColumn{
 			Id: a.Id(), Table: e.Id(), Link: v.Link, PkRow: v.PkRow,
-			Layers: []models.GraphLayer{{Name: v.NameDb, Target: columnTarget(v.FkTable, ids)}},
+			Layers: []models.GraphLayer{{Name: v.NameDb, Target: refTarget(g, table, v, ids)}},
 		})
 	}
 	g.Tables = append(g.Tables, table)
@@ -125,18 +240,12 @@ func (r *Repositories) draftLinkSlot(id uuid.UUID) (*Draft[models.EntityValues],
 // addColumnDrafts — черновики колонок таблиц снимка: поверх записанной — второй слой имени и цели,
 // незаписанные — колонки с меткой draft.
 func (r *Repositories) addColumnDrafts(g *models.LinkGraph, ids map[string]uuid.UUID) {
-	inGraph := map[uuid.UUID]bool{}
-	for _, t := range g.Tables {
-		inGraph[t.Id] = true
-	}
 	for _, d := range r.attrDrafts.items {
-		if !inGraph[d.ParentId] {
+		table, ok := graphTable(*g, []uuid.UUID{d.ParentId})
+		if !ok {
 			continue
 		}
-		layer := models.GraphLayer{Name: d.Values.NameDb, Draft: true}
-		if d.Values.Type.Name == typeconv.ColumnFk {
-			layer.Target = columnTarget(d.Values.FkTable, ids)
-		}
+		layer := models.GraphLayer{Name: d.Values.NameDb, Draft: true, Target: refTarget(g, table, d.Values, ids)}
 		if i := columnIndex(g, d.Id); i >= 0 {
 			g.Columns[i].Layers = append(g.Columns[i].Layers, layer)
 			continue

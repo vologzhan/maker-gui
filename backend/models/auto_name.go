@@ -178,6 +178,25 @@ func freeDtoName(base string, taken []string) string {
 	return SnakeName(FreeName(base, names, SnakeName))
 }
 
+// MethodDtoName — свободное имя Dto для метода ручного клиента: имя метода, занятое — с номером от 2.
+func MethodDtoName(method string, taken []string) string {
+	return freeMethodDtoName(SnakeName(method), taken)
+}
+
+func freeMethodDtoName(base string, taken []string) string {
+	names := make([]Named, 0, len(taken))
+	for _, name := range taken {
+		names = append(names, Named{Name: name})
+	}
+
+	return SnakeName(FreeName(base, names, SnakeName))
+}
+
+// RenamedMethodDtoName — RenamedDtoName для метода ручного клиента: автоимя Dto — имя метода.
+func RenamedMethodDtoName(name, from, to string, taken []string) (string, bool) {
+	return renamedAuto(name, SnakeName(from), SnakeName(to), func(base string) string { return freeMethodDtoName(base, taken) })
+}
+
 // RenamedDtoName — имя Dto с автоименем name, когда контроллер или endpoint переименован: номер
 // сохраняется, а если такое имя занято (taken — остальные Dto раздела) — берётся свободный. false —
 // имя ручное или не меняется (№29).
@@ -185,16 +204,23 @@ func RenamedDtoName(name string, from, to DtoParts, taken []string) (string, boo
 	if from.empty() || to.empty() {
 		return "", false
 	}
+
+	return renamedAuto(name, from.base(), to.base(), func(base string) string { return freeDtoName(base, taken) })
+}
+
+// renamedAuto — имя, которое получит name с автоименем from, когда автоимя стало to; имена — в записи
+// SnakeName, free — свободное имя по основе. false — имя ручное или не меняется.
+func renamedAuto(name, from, to string, free func(string) string) (string, bool) {
 	// номер без подчёркивания: user_create2 (SnakeName)
-	number, ok := strings.CutPrefix(name, from.base())
-	if !ok || number != "" && !numbered(from.base()+"_"+number, from.base()) || from.base() == to.base() {
+	number, ok := strings.CutPrefix(name, from)
+	if !ok || number != "" && !numbered(from+"_"+number, from) || from == to {
 		return "", false
 	}
-	if renamed := to.base() + number; freeDtoName(renamed, taken) == renamed {
+	if renamed := to + number; free(renamed) == renamed {
 		return renamed, true
 	}
 
-	return freeDtoName(to.base(), taken), true
+	return free(to), true
 }
 
 // numbered — name равно base или base_N, где N от 2 (номера FreeName).

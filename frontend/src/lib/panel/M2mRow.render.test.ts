@@ -4,7 +4,7 @@ import type { TreeAttribute, TreeEntity } from '../../api/response/tree'
 import M2mRow from './M2mRow.svelte'
 
 function attr(name: string, extra: Partial<TreeAttribute> = {}): TreeAttribute {
-  return { id: name, saved_name: '', saved_type: '', name_db: name, type: 'int', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
+  return { ek_service: '', ek_table: '', ek_column: '', ek_type: '', id: name, saved_name: '', saved_type: '', name_db: name, type: 'int', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
     nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [],
     ...extra,
   }

@@ -6,7 +6,7 @@ import { openRows } from './openRows.svelte'
 import { rowSummary } from './rowSummary'
 import SectionPanel from './SectionPanel.svelte'
 
-const column = (id: string, over: Partial<TreeAttribute> = {}): TreeAttribute => ({
+const column = (id: string, over: Partial<TreeAttribute> = {}): TreeAttribute => ({ ek_service: '', ek_table: '', ek_column: '', ek_type: '', 
   id, saved_name: '', saved_type: '', name_db: id, type: 'int', length: 0, default: '', fk_table: '', fk_column: '', fk_type: '',
   nullable: false, primary_key: false, unique: false, link: false, pk_row: false, draft: false, errors: [], ...over,
 })
@@ -16,11 +16,11 @@ const table = (id: string, attributes: TreeAttribute[], over: Partial<TreeEntity
 })
 const ctl: TreeController = {
   id: 'item', name: 'item', saved_name: '', path: '/api/item', draft: false, errors: [],
-  endpoints: [{ id: 'list', saved_name: '', name: 'list', method: 'get', path: '', full_path: '', draft: false, errors: [], request_id: null, response_id: null }],
+  endpoints: [{ retries: null, source_id: null, timeout_ms: null, id: 'list', saved_name: '', name: 'list', method: 'get', path: '', full_path: '', draft: false, errors: [], request_id: null, response_id: null }],
 }
 
 function nodes(entities: TreeEntity[]): TreeNode[] {
-  const svc: TreeService = { id: 'shop', name: 'shop', saved_name: '', template: 'go', has_entities: true, has_api: true, requests: [], responses: [],
+  const svc: TreeService = { clients: [], has_clients: false, id: 'shop', name: 'shop', saved_name: '', template: 'go', has_entities: true, has_api: true, requests: [], responses: [],
     fixed: false, entities, controllers: [ctl], migration: null, has_migrations: false, has_docker: false, draft: false, errors: [] }
   return flatten(buildTree({ templates: [], field_types: [], column_types: [], services: [svc] }))
 }
@@ -51,7 +51,7 @@ describe('строки списков свёрнуты по умолчанию',
   })
 
   it('таблица с ошибкой и черновик раскрыты', () => {
-    expect(page([table('broken', [column('id', { errors: [{ name: 'type', message: 'x' }] })])], 'entities')).toContain('aria-expanded="true"')
+    expect(page([table('broken', [column('id', { errors: [{ confirm: false, name: 'type', message: 'x' }] })])], 'entities')).toContain('aria-expanded="true"')
     expect(page([table('fresh', [], { draft: true })], 'entities')).toContain('aria-expanded="true"')
   })
 

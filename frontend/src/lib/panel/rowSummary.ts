@@ -1,4 +1,4 @@
-import type { TreeController, TreeDto, TreeDtoFile, TreeEntity, TreeService } from '../../api/response/tree'
+import type { TreeClient, TreeController, TreeDto, TreeDtoFile, TreeEntity, TreeService } from '../../api/response/tree'
 import { plural, TEXT, type Entity } from '../dictionary'
 import type { TreeNode } from '../tree'
 
@@ -33,5 +33,9 @@ export function rowSummary(node: TreeNode): RowSummary {
   }
   if (node.kind === 'dtoFile') return { mark: '', details: null, count: plural('dto', (node.data as TreeDtoFile).dtos.length) }
   if (node.kind === 'dto') return { mark: '', details: null, count: plural('field', (node.data as TreeDto).fields.length) }
+  if (node.kind === 'client') {
+    const client = node.data as TreeClient
+    return { mark: client.stale.length > 0 ? TEXT.clientStaleMark : '', details: null, count: '' }
+  }
   return { mark: '', details: null, count: '' }
 }

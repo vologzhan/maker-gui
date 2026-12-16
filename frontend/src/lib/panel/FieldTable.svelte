@@ -6,8 +6,8 @@
   import type { TreeDto, TreeField } from '../../api/response/tree'
   import type { DtoSection, TreeNode } from '../tree'
   import { errorMessage } from '../tree'
-  import { field } from '../../api/controller/field'
-  import { removePlain, saveForm } from '../actions'
+  import { removeField, saveForm, writeField } from '../actions'
+  import { hasConfirm } from '../ui/fieldErrors'
   import { headerHint, OBJECT_TYPE, type SourceFlags } from '../fieldType'
   import { treeStore } from '../state.svelte'
   import RemoveConfirm from '../ui/RemoveConfirm.svelte'
@@ -19,7 +19,7 @@
   import Field from './Field.svelte'
   import { dtoSelectGroups } from './fieldRows'
   import { dtoTarget } from './goTo'
-  import { fieldUpdate, type FieldChange } from './requests'
+  import type { FieldChange } from './requests'
 
   let { node }: { node: TreeNode } = $props()
 
@@ -29,7 +29,7 @@
   const groups = $derived(dtoSelectGroups(node, section))
 
   function save(f: TreeField, change: FieldChange) {
-    return saveForm(() => field.update(fieldUpdate(f, change)))
+    return saveForm(() => writeField(f, change))
   }
 
   function changeType(f: TreeField, type: string) {
@@ -47,15 +47,15 @@
     {#each fields as f (f.id)}
       <tr data-row={f.id}>
         <td>
-          <NameField hideLabel name={f.name} message={fieldMessage(f.errors, 'name')} onsave={(name) => save(f, { name })} />
+          <NameField hideLabel name={f.name} message={fieldMessage(f.errors, 'name')} review={hasConfirm(f.errors, 'name')} onsave={(name) => save(f, { name })} />
           {#if !f.draft && errorMessage(f.errors, 'type')}<Message text={TEXT.typeUnknownInCode(errorMessage(f.errors, 'type'))} />{/if}
         </td>
         <td>
           <ControlRow>
-            <Field hideLabel label={FIELD.type} kind="select" options={treeStore.fieldTypes} value={f.type} message={fieldMessage(f.errors, 'type')} onsave={(v) => changeType(f, v as string)} />
+            <Field hideLabel label={FIELD.type} kind="select" options={treeStore.fieldTypes} value={f.type} message={fieldMessage(f.errors, 'type')} review={hasConfirm(f.errors, 'type')} onsave={(v) => changeType(f, v as string)} />
             {#if f.type === OBJECT_TYPE}
               <GoToField target={dtoTarget(node, f.dto_id)}>
-                <Field hideLabel label={FIELD.dto} kind="select" {groups} value={f.dto_id ?? ''} message={fieldMessage(f.errors, 'dto_id')} onsave={(v) => save(f, { dto_id: v as string })} />
+                <Field hideLabel label={FIELD.dto} kind="select" {groups} value={f.dto_id ?? ''} message={fieldMessage(f.errors, 'dto_id')} review={hasConfirm(f.errors, 'dto_id')} onsave={(v) => save(f, { dto_id: v as string })} />
               </GoToField>
             {/if}
           </ControlRow>
@@ -68,11 +68,11 @@
         </td>
         {#if hasSource}
           <td>
-            <SourceChecks sources={sourcesOf(f)} header={f.header} hint={headerHint(f.name)} message={fieldMessage(f.errors, 'sources')} headerMessage={fieldMessage(f.errors, 'header')} onsave={(change) => save(f, change)} />
+            <SourceChecks sources={sourcesOf(f)} header={f.header} hint={headerHint(f.name)} message={fieldMessage(f.errors, 'sources')} headerMessage={fieldMessage(f.errors, 'header')} review={hasConfirm(f.errors, 'sources') || hasConfirm(f.errors, 'header')} onsave={(change) => save(f, change)} />
           </td>
         {/if}
         <td class="actions">
-          <RemoveConfirm label={removeLabel('field')} onclick={() => void removePlain(f.id, fieldRemoveDialog(f), () => field.delete({ id: f.id }))} />
+          <RemoveConfirm label={removeLabel('field')} onclick={() => void removeField(f.id, fieldRemoveDialog(f))} />
         </td>
       </tr>
     {/each}

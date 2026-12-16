@@ -20,5 +20,5 @@ func (c *Create) Handle(ctx context.Context, req request.ControllerCreate) (*res
 		return nil, err
 	}
 
-	return &response.ControllerCreate{Errors: response.FieldErrors(errs)}, nil
+	return response.NewControllerCreate(errs), nil
 }

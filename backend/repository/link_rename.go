@@ -53,7 +53,7 @@ func (r *Repositories) UpdateEntity(id uuid.UUID, v models.EntityValues, req Lin
 // или прежнего имени нет.
 func (r *Repositories) renameList(serviceId, id uuid.UUID, v models.EntityValues) (models.LinkGraph, models.LinkList, error) {
 	errs, err := r.EntityErrors(serviceId, id, v)
-	if err != nil || len(errs.WithoutUnsaved()) > 0 {
+	if err != nil || len(errs.WithoutWaiting()) > 0 {
 		return models.LinkGraph{}, models.LinkList{}, err
 	}
 	g, err := r.linkGraph(serviceId)
@@ -103,6 +103,16 @@ func (r *Repositories) confirmedOps(id uuid.UUID, list models.LinkList) ([]model
 	return models.Resolve(list, c.choices)
 }
 
+// confirmText — текст ошибки черновика, который ждёт выбора по списку list: own — если правка меняет
+// только свой сервис.
+func confirmText(g models.LinkGraph, list models.LinkList, own string) string {
+	if list.ChangesOthers(g.Service) {
+		return confirmClients
+	}
+
+	return own
+}
+
 // confirmedRename — действия переименования записанной таблицы e в name по выбору из put (Р1):
 // списка нет — пусто; выбора для этого списка нет — ошибка поля name.
 func (r *Repositories) confirmedRename(e *models.Entity, name string) (models.LinkGraph, []models.LinkOp, error) {
@@ -110,9 +120,10 @@ func (r *Repositories) confirmedRename(e *models.Entity, name string) (models.Li
 	if err != nil {
 		return models.LinkGraph{}, nil, err
 	}
-	ops, ok := r.confirmedOps(e.Id(), models.RenameTableLinks(g, e.Id(), name))
+	list := models.RenameTableLinks(g, e.Id(), name)
+	ops, ok := r.confirmedOps(e.Id(), list)
 	if !ok {
-		return g, nil, models.FieldErrors{{Name: "name", Message: confirmLinked}}
+		return g, nil, models.ConfirmErr("name", confirmText(g, list, confirmLinked))
 	}
 
 	return g, ops, nil
@@ -176,18 +187,23 @@ func (r *Repositories) renamedTables(g models.LinkGraph, id uuid.UUID, name stri
 	return out
 }
 
-// followNames переводит ссылки черновиков таблиц снимка g по имени (fk_table, цели связки-черновика)
-// на новые имена names — и при Keep, и у ручных имён (№18).
+// followNames переводит ссылки черновиков таблиц снимка g по имени (fk_table, ek_table других сервисов,
+// цели связки-черновика) на новые имена names — и при Keep, и у ручных имён (№18).
 func (r *Repositories) followNames(g models.LinkGraph, serviceId uuid.UUID, names map[string]string) {
 	if len(names) == 0 {
 		return
 	}
-	inGraph := map[uuid.UUID]bool{}
-	for _, t := range g.Tables {
-		inGraph[t.Id] = true
-	}
 	for _, d := range r.attrDrafts.items {
-		if name, ok := names[d.Values.FkTable]; ok && inGraph[d.ParentId] {
+		table, ok := graphTable(g, []uuid.UUID{d.ParentId})
+		if !ok {
+			continue
+		}
+		name, ok := names[g.Ref(table, d.Values)]
+		switch {
+		case !ok:
+		case table.External:
+			d.Values.Ek.Table = name
+		default:
 			d.Values.FkTable = name
 		}
 	}

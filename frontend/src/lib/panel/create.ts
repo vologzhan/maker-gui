@@ -30,7 +30,7 @@ export async function addLinkColumn(entityId: string, table: string): Promise<st
   const id = crypto.randomUUID()
   let created = false
   await saveOrReport(async () => {
-    const { name } = await attribute.name({ entity_id: entityId, id, fk_table: table })
+    const { name } = await attribute.name({ entity_id: entityId, id, fk_table: table, ek_service: '', ek_table: '' })
     const result = await attribute.create({ ...createColumnBody(entityId, id, 'fk'), name_db: name, fk_table: table })
     created = true
     return result

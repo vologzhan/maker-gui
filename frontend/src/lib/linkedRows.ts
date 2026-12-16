@@ -14,7 +14,7 @@ export type Choices = Record<string, string>
 
 export type Shown<T extends LinkRow = LinkRow> = { row: T; depth: number; parent: string | null }
 
-export type NoteGroup = 'emptied' | 'manual'
+export type NoteGroup = 'emptied' | 'manual' | 'external'
 
 export type NoteView = { key: string; group: NoteGroup; text: string; causes: string[] }
 
@@ -44,14 +44,14 @@ export function shownRows<T extends LinkRow>(links: T[], choices: Choices): Show
   for (let changed = true; changed; ) {
     changed = false
     for (const l of links) {
-      if (l.kind === 'table' && !visible.has(l.id) && causeFired(l)) {
+      if (!visible.has(l.id) && causeFired(l)) {
         visible.add(l.id)
         changed = true
       }
     }
   }
   for (const l of links) {
-    if (l.kind !== 'table' && causeFired(l) && (l.owner === null || !fired(l.owner))) visible.add(l.id)
+    if (l.kind !== 'table' && l.owner !== null && fired(l.owner)) visible.delete(l.id)
   }
 
   const depth = new Map<string, number>()

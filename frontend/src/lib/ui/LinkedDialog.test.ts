@@ -42,4 +42,11 @@ describe('LinkedDialog', () => {
     expect(html).toContain('Hand-written code to check')
     expect(html.match(/user \/ get/g)).toHaveLength(2)
   })
+
+  it('внешние изменения — отдельным блоком, даже без строк окна', () => {
+    const notes = [{ key: 'external:0', group: 'external' as const, text: 'Service: billing, shop client', causes: ['ep'] }]
+    const html = render(LinkedDialog, { props: { ...props, notes, links: [], choices: {} } }).body
+    expect(html).toContain('Other services will change')
+    expect(html).toContain('Service: billing, shop client')
+  })
 })

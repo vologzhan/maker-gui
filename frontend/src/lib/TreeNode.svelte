@@ -10,6 +10,7 @@
   import { composeStore } from './compose.svelte'
   import { migrationError, migrationOf } from './migration'
   import { dockerStatus } from './panel/compose'
+  import { rowSummary } from './panel/rowSummary'
 
   let {
     node,
@@ -51,12 +52,15 @@
     endpoint: icons.letterC,
     dtoFile: icons.letterF,
     dto: icons.letterD,
+    clients: icons.folder,
+    client: icons.letterH,
   }
   const kindIcon = $derived(KIND_ICON[node.kind])
   const service = $derived(node.kind === 'service' ? (node.data as TreeService) : null)
   const docker = $derived(service?.has_docker ? dockerStatus(composeStore.of(node.id)) : null)
   const migration = $derived(service ? migrationOf(node) : null)
   const migrationFailed = $derived(service ? migrationError(node) !== undefined : false)
+  const clientMark = $derived(node.kind === 'client' ? rowSummary(node).mark : '')
   const m2m = $derived(node.kind === 'entity' && (node.data as TreeEntity | null)?.m2m === true)
 </script>
 
@@ -90,7 +94,8 @@
       {#if kindIcon}<span class="kind-icon"><Icon icon={kindIcon} strokeWidth={2} /></span>{/if}
       <span class="node-name" title={node.name}><NodeName {node} /></span>
       {#if template}<span class="badge">{template}</span>{/if}
-      {#if m2m}<span class="m2m-mark">{TEXT.m2mMark}</span>{/if}
+      {#if m2m}<span class="tree-mark">{TEXT.m2mMark}</span>{/if}
+      {#if clientMark}<span class="tree-mark">{clientMark}</span>{/if}
       {#if docker}<StatusDot {...docker} />{/if}
       {#if migration || migrationFailed}
         <span class="draft-mark" class:failed={migrationFailed} title={migrationFailed ? TEXT.migrationFailed : TEXT.newMigrationTitle}>{migration ? TEXT.newMigration : TEXT.migrationFailed}</span>
@@ -173,7 +178,7 @@
     border-radius: 3px;
     background: var(--badge);
   }
-  .m2m-mark {
+  .tree-mark {
     font-size: var(--font-small);
     color: var(--muted);
   }

@@ -9,9 +9,13 @@ import (
 // ColumnFk — логический тип внешнего ключа: цель — таблица (fk_table), колонка и тип выводятся из её PK.
 const ColumnFk = "fk"
 
-// ColumnTypes — логические типы колонок таблицы: типы полей и date, time, text (FAQ 8), fk последним (TASK),
+// ColumnEk — логический тип внешнего ключа в другой сервис (external key): цель — таблица
+// (ek_service, ek_table), колонка и тип выводятся из её PK; в БД — без REFERENCES (FAQ 4).
+const ColumnEk = "ek"
+
+// ColumnTypes — логические типы колонок таблицы: типы полей и date, time, text (FAQ 8), fk и ek последними (TASK),
 // в порядке списка в интерфейсе.
-var ColumnTypes = []string{"int", "float", "bool", "string", "text", "uuid", "json", "datetime", "date", "time", ColumnFk}
+var ColumnTypes = []string{"int", "float", "bool", "string", "text", "uuid", "json", "datetime", "date", "time", ColumnFk, ColumnEk}
 
 // defaultVarcharLength — длина string-колонки, если не задана (FAQ 8).
 const defaultVarcharLength = 255

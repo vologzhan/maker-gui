@@ -16,7 +16,7 @@ import { toasts } from './toasts.svelte'
 
 const data: TreeGet = {
   templates: [], field_types: [], column_types: [],
-  services: [{
+  services: [{ clients: [], has_clients: false, 
     draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
     id: 'svc', name: 'shop', template: 'maker', has_entities: true, has_api: false, requests: [], responses: [], fixed: false,
     entities: [{ draft: false, errors: [], id: 'post', saved_name: '', name: 'post', attributes: [], m2m: false, link_columns: [], link_tables: [], relations: [] }],
@@ -80,20 +80,20 @@ describe('удаление таблицы через одно окно', () => {
   })
 
   it('DTO, колонка, поле: после ошибки записи нет — только Cancel, запись есть — можно повторить', async () => {
-    const column: TreeAttribute = {
+    const column: TreeAttribute = { ek_column: '', ek_service: '', ek_table: '', ek_type: '', 
       id: 'col', saved_name: '', saved_type: '', name_db: 'title', default: '', fk_table: '', fk_column: '', fk_type: '', nullable: false, primary_key: false,
       draft: false, type: 'int', length: 0, unique: false, link: false, pk_row: false, errors: [],
     }
-    const field = (id: string): TreeField => ({ id, saved_name: '', name: id, type: 'string', array: false, optional: false, header: '', from_path: false, from_header: false, from_body: false, from_query: false, dto_id: null, draft: false, errors: [] })
+    const field = (id: string): TreeField => ({ source_id: null, id, saved_name: '', name: id, type: 'string', array: false, optional: false, header: '', from_path: false, from_header: false, from_body: false, from_query: false, dto_id: null, draft: false, errors: [] })
     const own = { draft: false, errors: [] }
     const full: TreeService = {
       ...data.services[0], has_api: true, responses: [],
       entities: [{ ...data.services[0].entities[0], attributes: [column] }],
       controllers: [{
         ...own, id: 'ctl', saved_name: '', name: 'item', path: '/item',
-        endpoints: [{ ...own, id: 'ep', saved_name: '', name: 'get', method: 'GET', path: '/', full_path: '/item', request_id: 'dto', response_id: null }],
+        endpoints: [{ retries: null, source_id: null, timeout_ms: null, ...own, id: 'ep', saved_name: '', name: 'get', method: 'GET', path: '/', full_path: '/item', request_id: 'dto', response_id: null }],
       }],
-      requests: [{ ...own, id: 'file', saved_name: '', name: 'item', dtos: [{ ...own, id: 'dto', saved_name: '', name: 'tag', fields: [field('dtoField')] }] }],
+      requests: [{ ...own, id: 'file', saved_name: '', name: 'item', dtos: [{ source_id: null, ...own, id: 'dto', saved_name: '', name: 'tag', fields: [field('dtoField')] }] }],
     }
     const dialog = { title: 't', text: 'x', parts: [] }
     const fail = () => Promise.reject(new HttpError('conflict', 409))
@@ -127,7 +127,7 @@ describe('удаление таблицы через одно окно', () => {
 describe('удаление контроллера: две группы и выбор Keep', () => {
   const ctlData: TreeGet = {
     templates: [], field_types: [], column_types: [],
-    services: [{
+    services: [{ clients: [], has_clients: false, 
       draft: false, errors: [], has_migrations: false, has_docker: false, saved_name: '', migration: null,
       id: 'svc', name: 'shop', template: 'maker', has_entities: false, has_api: true, fixed: false,
       entities: [], requests: [], responses: [],

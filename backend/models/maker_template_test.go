@@ -121,7 +121,7 @@ func TestTemplateApi(t *testing.T) {
 
 			item := create(t, service, "response", map[string]string{"name": "user"})
 			view := create(t, item, "dto", map[string]string{"name": "user_view", "factory_body": factoryBody("UserView")})
-			create(t, view, "field", map[string]string{"name": "created_at", "type_go": "time.Time", "type_ts": "types.Time", "array": "1", "optional": "1"})
+			create(t, view, "field", map[string]string{"name": "created_at", "type_go": "time.Time", "type_ts": "types.Time", "array": "1", "optional": "1", "tags": `json:"created_at"`})
 
 			ctl := create(t, service, "controller", map[string]string{"name": "user", "path": "/api/user", "has_endpoints": "1"})
 			create(t, ctl, "endpoint", map[string]string{
@@ -256,8 +256,8 @@ func TestTemplateApi(t *testing.T) {
 				{"name": "Address", "type_go": "Address", "array": "1", "optional": "", "tags": `json:"address"`},
 			}, values(t, child(t, user, "dto", "UserCreate"), "field", fieldKeys...))
 			assert.Equal(t, []map[string]string{
-				{"name": "CreatedAt", "type_go": "time.Time", "array": "1", "optional": "1"},
-			}, values(t, child(t, child(t, service, "response", "user"), "dto", "UserView"), "field", fieldKeys[:4]...))
+				{"name": "CreatedAt", "type_go": "time.Time", "array": "1", "optional": "1", "tags": `json:"created_at"`},
+			}, values(t, child(t, child(t, service, "response", "user"), "dto", "UserView"), "field", fieldKeys...))
 			assert.Equal(t, []map[string]string{
 				{"name": "Create", "method": "Post", "path": "/:id", "request": "request.UserCreate", "response": "http.Empty", "body": "\treturn nil, nil"},
 				{"name": "GetAll", "method": "Get", "path": "", "request": "http.Empty", "response": "response.UserView", "body": todoBody},
@@ -374,8 +374,8 @@ func TestTemplateDtoNamedTime(t *testing.T) {
 	root := readTemplate(t, "maker", dir)
 	item := create(t, newShopNode(t, root, "github.com/vologzhan/shop"), "response", map[string]string{"name": "item"})
 	dto := create(t, item, "dto", map[string]string{"name": "time", "factory_body": factoryBody("Time")})
-	create(t, dto, "field", map[string]string{"name": "at", "type_go": "time.Time", "type_ts": "types.Time"})
-	create(t, dto, "field", map[string]string{"name": "next", "type_go": "Time", "type_ts": "response.Time", "optional": "1"})
+	create(t, dto, "field", map[string]string{"name": "at", "type_go": "time.Time", "type_ts": "types.Time", "tags": `json:"at"`})
+	create(t, dto, "field", map[string]string{"name": "next", "type_go": "Time", "type_ts": "response.Time", "optional": "1", "tags": `json:"next"`})
 	require.NoError(t, root.Flush())
 
 	assertFiles(t, filepath.Join(dir, "shop"), map[string]string{
@@ -415,7 +415,7 @@ func TestTemplateReadsSelf(t *testing.T) {
 				name := d.ValueString("name")
 				dtos[section+"."+name] = true
 				count[section]++
-				assert.Equal(t, factoryBody(name), d.ValueString("factory_body"), "%s.%s", section, name)
+				assert.NotEmpty(t, d.ValueString("factory_body"), "%s.%s", section, name)
 				fields, err := d.Children("field")
 				require.NoError(t, err)
 				assert.NotEmpty(t, fields, "%s.%s", section, name)
@@ -436,5 +436,5 @@ func TestTemplateReadsSelf(t *testing.T) {
 			}
 		}
 	}
-	assert.Equal(t, map[string]int{"controller": 10, "endpoint": 34, "request": 33, "response": 40}, count)
+	assert.Equal(t, map[string]int{"controller": 11, "endpoint": 39, "request": 39, "response": 49}, count)
 }

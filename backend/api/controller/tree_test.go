@@ -109,7 +109,7 @@ func TestTreeMaker(t *testing.T) {
 	require.NotEmpty(t, req)
 	assert.Equal(t, map[string]any{
 		"id": req[0]["id"], "name": "file_id", "saved_name": "file_id", "type": "uuid", "array": false, "optional": false,
-		"dto_id": nil, "from_path": true, "from_header": false, "from_body": false, "from_query": false, "header": "", "draft": false, "errors": []any{},
+		"dto_id": nil, "from_path": true, "from_header": false, "from_body": false, "from_query": false, "header": "", "draft": false, "errors": []any{}, "source_id": nil,
 	}, req[0])
 
 	sid := svc["id"].(string)
@@ -185,7 +185,7 @@ func TestTreeNodesHaveDraftAndErrors(t *testing.T) {
 		}
 	}
 	assert.Equal(t, true, ep["draft"])
-	assert.Equal(t, []any{map[string]any{"name": "method", "message": "required"}}, ep["errors"], "черновик endpoint без метода")
+	assert.Equal(t, []any{map[string]any{"name": "method", "message": "required", "confirm": false}}, ep["errors"], "черновик endpoint без метода")
 	assert.Equal(t, []any{}, ctl["errors"])
 }
 

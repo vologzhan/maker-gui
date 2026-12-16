@@ -19,5 +19,5 @@ func (c *Create) Handle(ctx context.Context, req request.DtoCreate) (*response.D
 		return nil, err
 	}
 
-	return &response.DtoCreate{Errors: response.FieldErrors(errs)}, nil
+	return response.NewDtoCreate(errs), nil
 }

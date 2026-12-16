@@ -17,7 +17,7 @@ var noErrors = map[string]any{"errors": []any{}}
 var noLinks = map[string]any{"errors": []any{}, "linked": nil}
 
 func requiredName() map[string]any {
-	return map[string]any{"errors": []any{map[string]any{"name": "name", "message": "required"}}}
+	return map[string]any{"errors": []any{map[string]any{"name": "name", "message": "required", "confirm": false}}}
 }
 
 // newShop — записанный сервис shop с контроллером item.
@@ -71,7 +71,7 @@ func TestControllerStrictCreate(t *testing.T) {
 
 	draftId := uuid.New().String()
 	out = a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": draftId, "name": "item", "draft": true})
-	assert.Equal(t, []any{map[string]any{"name": "name", "message": "controller 'item' already exists"}}, out["errors"])
+	assert.Equal(t, []any{map[string]any{"name": "name", "message": "controller 'item' already exists", "confirm": false}}, out["errors"])
 	assert.Equal(t, true, controllerNode(a, draftId)["draft"])
 }
 
@@ -90,7 +90,7 @@ func TestControllerUnderServiceDraft(t *testing.T) {
 	assert.Equal(t, noErrors, a.ok("POST", "/api/controller/service/"+serviceId, map[string]any{"id": ctlId, "name": "item"}))
 	assert.Equal(t, true, controllerNode(a, ctlId)["draft"])
 
-	assert.Equal(t, noErrors, a.ok("PUT", "/api/service/"+serviceId, map[string]any{"name": "shop"}))
+	assert.Equal(t, noLinks, a.ok("PUT", "/api/service/"+serviceId, map[string]any{"name": "shop"}))
 	assert.FileExists(t, filepath.Join(dir, "shop/api/request/item.go"))
 	assert.Equal(t, false, serviceNode(a, serviceId)["draft"])
 	assert.Equal(t, false, controllerNode(a, ctlId)["draft"])
@@ -110,7 +110,7 @@ func TestServiceNameTaken(t *testing.T) {
 	otherId := uuid.New().String()
 	a.ok("POST", "/api/service", map[string]any{"id": otherId, "name": "other"})
 	out = a.ok("PUT", "/api/service/"+otherId, map[string]any{"name": "shop"})
-	assert.Equal(t, []any{map[string]any{"name": "name", "message": "service 'shop' already exists"}}, out["errors"])
+	assert.Equal(t, []any{map[string]any{"name": "name", "message": "service 'shop' already exists", "confirm": false}}, out["errors"])
 	assert.Equal(t, true, serviceNode(a, otherId)["draft"])
 	assert.Equal(t, false, serviceNode(a, serviceId)["draft"])
 }
@@ -129,7 +129,7 @@ func TestSettleStopsOnChangedOnDisk(t *testing.T) {
 	}
 
 	out := a.ok("PUT", "/api/controller/"+orderId, map[string]any{"name": "item"})
-	assert.Equal(t, []any{map[string]any{"name": "name", "message": "controller 'item' already exists"}}, out["errors"])
+	assert.Equal(t, []any{map[string]any{"name": "name", "message": "controller 'item' already exists", "confirm": false}}, out["errors"])
 
 	order := filepath.Join(dir, "shop/api/controller/order/di.go")
 	require.NoError(t, os.WriteFile(order, []byte(readFile(t, order)+"\n// edited\n"), 0o644))

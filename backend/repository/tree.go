@@ -18,13 +18,15 @@ type Tree struct {
 }
 
 // Node — общее у узлов дерева: id, эффективные значения, есть ли незаписанные значения, ошибки.
-// Saved — значения на диске, без учёта черновика; nil — узел не записан.
+// Saved — значения на диске, без учёта черновика; nil — узел не записан. Source — узел источника, которому
+// соответствует узел клиента; uuid.Nil — не найден или узел не в клиенте.
 type Node[V models.DraftValues] struct {
 	Id     uuid.UUID
 	Values V
 	Draft  bool
 	Errors models.FieldErrors
 	Saved  *V
+	Source uuid.UUID
 }
 
 type ServiceNode struct {
@@ -37,6 +39,16 @@ type ServiceNode struct {
 	Entities    []*EntityNode
 	Controllers []*ControllerNode
 	// Requests и Responses — файлы Dto разделов
+	Requests  []*DtoFileNode
+	Responses []*DtoFileNode
+	Clients   []*ClientNode
+}
+
+// ClientNode — клиент сервиса; Request и Response — по одному файлу. Stale — расхождения с источником.
+type ClientNode struct {
+	Node[models.ClientValues]
+	Stale     []models.Stale
+	Endpoints []*EndpointNode
 	Requests  []*DtoFileNode
 	Responses []*DtoFileNode
 }
@@ -154,6 +166,9 @@ func (r *Repositories) register() (map[uuid.UUID]bool, error) {
 			if err := r.registerDtos(s, alive); err != nil {
 				return nil, err
 			}
+			if err := r.registerClients(s, alive); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return alive, nil
@@ -198,9 +213,9 @@ func (r *Repositories) registerControllers(s *models.Service, alive map[uuid.UUI
 	return nil
 }
 
-func (r *Repositories) registerDtos(s *models.Service, alive map[uuid.UUID]bool) error {
+func (r *Repositories) registerDtos(a models.ApiArea, alive map[uuid.UUID]bool) error {
 	for _, section := range models.Sections {
-		files, err := s.DtoFiles(section)
+		files, err := a.DtoFiles(section)
 		if err != nil {
 			return err
 		}
@@ -208,7 +223,7 @@ func (r *Repositories) registerDtos(s *models.Service, alive map[uuid.UUID]bool)
 			r.CreateDtoFile(f)
 			alive[f.Id()] = true
 		}
-		dtos, err := s.Dtos(section)
+		dtos, err := a.Dtos(section)
 		if err != nil {
 			return err
 		}
@@ -234,7 +249,7 @@ func (b *treeBuilder) service(root *models.Root, s *models.Service) (*ServiceNod
 		HasDocker: models.HasCompose(s.Dir()), Migration: b.r.Migration(s.Id()),
 		Entities: []*EntityNode{}, Controllers: []*ControllerNode{},
 	}
-	node.Caps.Api = s.HasApi()
+	node.Caps.Api, node.Caps.Clients = s.HasApi(), s.HasClients()
 	node.Values.Template = root.Name()
 	if err := node.check(b.r.ServiceErrors(node.Id, node.Values)); err != nil {
 		return nil, err
@@ -270,6 +285,10 @@ func (b *treeBuilder) service(root *models.Root, s *models.Service) (*ServiceNod
 	}
 	sortByName(node.Controllers, func(n *ControllerNode) string { return n.Values.Name })
 
+	if node.Clients, err = b.clients(s); err != nil {
+		return nil, err
+	}
+
 	return node, b.serviceChildDrafts(node)
 }
 
@@ -290,7 +309,7 @@ func (b *treeBuilder) serviceDraft(d *Draft[models.ServiceValues]) (*ServiceNode
 	return node, b.serviceChildDrafts(node)
 }
 
-// serviceChildDrafts дописывает незаписанные таблицы и контроллеры сервиса и собирает файлы Dto.
+// serviceChildDrafts дописывает незаписанные таблицы, контроллеры и клиентов сервиса и собирает файлы Dto.
 func (b *treeBuilder) serviceChildDrafts(node *ServiceNode) error {
 	for _, d := range b.r.entityDrafts.children(node.Id) {
 		if _, written := b.r.entities[d.Id]; written {
@@ -306,18 +325,11 @@ func (b *treeBuilder) serviceChildDrafts(node *ServiceNode) error {
 		}
 		node.Entities = append(node.Entities, entity)
 	}
-	for _, d := range b.r.controllerDrafts.children(node.Id) {
-		if _, written := b.r.controllers[d.Id]; written {
-			continue
-		}
-		controller := &ControllerNode{Node: draftNode(d), Endpoints: []*EndpointNode{}}
-		if err := controller.check(b.r.ControllerErrors(node.Id, d.Id, d.Values)); err != nil {
-			return err
-		}
-		if err := b.endpointDrafts(controller); err != nil {
-			return err
-		}
-		node.Controllers = append(node.Controllers, controller)
+	if err := b.controllerDrafts(node); err != nil {
+		return err
+	}
+	if err := b.clientDrafts(node); err != nil {
+		return err
 	}
 
 	var err error
@@ -329,11 +341,31 @@ func (b *treeBuilder) serviceChildDrafts(node *ServiceNode) error {
 	return err
 }
 
-// files — файлы раздела сервиса с Dto: записанные по имени, затем черновики.
-func (b *treeBuilder) files(serviceId uuid.UUID, section models.Section) ([]*DtoFileNode, error) {
+// controllerDrafts дописывает незаписанные контроллеры сервиса.
+func (b *treeBuilder) controllerDrafts(node *ServiceNode) error {
+	for _, d := range b.r.controllerDrafts.children(node.Id) {
+		if _, written := b.r.controllers[d.Id]; written {
+			continue
+		}
+		controller := &ControllerNode{Node: draftNode(d), Endpoints: []*EndpointNode{}}
+		if err := controller.check(b.r.ControllerErrors(node.Id, d.Id, d.Values)); err != nil {
+			return err
+		}
+		var err error
+		if controller.Endpoints, err = b.endpoints(d.Id, controller.fullPath); err != nil {
+			return err
+		}
+		node.Controllers = append(node.Controllers, controller)
+	}
+
+	return nil
+}
+
+// files — файлы раздела области areaId с Dto: записанные по имени, затем черновики.
+func (b *treeBuilder) files(areaId uuid.UUID, section models.Section) ([]*DtoFileNode, error) {
 	out := []*DtoFileNode{}
-	if s, ok := b.r.services[serviceId]; ok {
-		files, err := s.DtoFiles(section)
+	if area := b.r.area(areaId); area != nil {
+		files, err := area.DtoFiles(section)
 		if err != nil {
 			return nil, err
 		}
@@ -343,19 +375,19 @@ func (b *treeBuilder) files(serviceId uuid.UUID, section models.Section) ([]*Dto
 		}
 		sortByName(out, func(n *DtoFileNode) string { return n.Values.Name })
 	}
-	for _, d := range b.r.fileDrafts.children(serviceId) {
+	for _, d := range b.r.fileDrafts.children(areaId) {
 		if _, written := b.r.files[d.Id]; written || d.Values.Section != section {
 			continue
 		}
 		out = append(out, &DtoFileNode{Node: draftNode(d)})
 	}
 
-	written, drafts, err := b.r.sectionDtos(serviceId, section)
+	written, drafts, err := b.r.sectionDtos(areaId, section)
 	if err != nil {
 		return nil, err
 	}
 	for _, node := range out {
-		if err := node.check(b.r.DtoFileErrors(serviceId, node.Id, node.Values)); err != nil {
+		if err := node.check(b.r.DtoFileErrors(areaId, node.Id, node.Values)); err != nil {
 			return nil, err
 		}
 		node.Values.Name = b.r.fileDraftName(node.Values)
@@ -447,6 +479,7 @@ func (b *treeBuilder) attribute(entityId uuid.UUID, a *models.Attribute) (*Attri
 	}
 	node.addErrors(errs)
 	node.Values.FkTable = b.r.entityRefName(node.Values.FkTable)
+	node.Values.Ek.Table = b.r.entityRefName(node.Values.Ek.Table)
 
 	return &node, nil
 }
@@ -462,6 +495,7 @@ func (b *treeBuilder) attributeDrafts(entity *EntityNode) error {
 			return err
 		}
 		node.Values.FkTable = b.r.entityRefName(node.Values.FkTable)
+		node.Values.Ek.Table = b.r.entityRefName(node.Values.Ek.Table)
 		entity.Attributes = append(entity.Attributes, node)
 	}
 	return nil
@@ -476,54 +510,49 @@ func (b *treeBuilder) controller(c *models.Controller) (*ControllerNode, error) 
 		return nil, err
 	}
 
-	endpoints, err := c.Endpoints()
+	var err error
+	node.Endpoints, err = b.endpoints(c.Id(), node.fullPath)
+
+	return node, err
+}
+
+// endpoints — записанные endpoint контроллера или ручного клиента ownerId, затем черновики. fullPath —
+// полный адрес по пути из черновика.
+func (b *treeBuilder) endpoints(ownerId uuid.UUID, fullPath func(string) string) ([]*EndpointNode, error) {
+	written, err := b.r.ownedEndpoints(ownerId)
 	if err != nil {
 		return nil, err
 	}
-	for _, e := range endpoints {
-		endpoint, err := b.endpoint(node, e)
-		if err != nil {
+	out := make([]*EndpointNode, 0, len(written))
+	for _, e := range written {
+		// неизвестные типы — ошибки полей, их добавляет EndpointErrors
+		disk, err := e.Values()
+		if _, err := fieldErrors(err); err != nil {
 			return nil, err
 		}
-		node.Endpoints = append(node.Endpoints, endpoint)
+		node := &EndpointNode{Node: effective(&b.r.endpointDrafts, e.Id(), disk), FullPath: e.FullPath()}
+		if node.Draft {
+			node.FullPath = fullPath(node.Values.Path)
+		}
+		out = append(out, node)
+	}
+	for _, d := range b.r.endpointDrafts.children(ownerId) {
+		if _, isWritten := b.r.endpoints[d.Id]; !isWritten {
+			out = append(out, &EndpointNode{Node: draftNode(d), FullPath: fullPath(d.Values.Path)})
+		}
+	}
+	for _, node := range out {
+		if err := node.check(b.r.EndpointErrors(ownerId, node.Id, node.Values)); err != nil {
+			return nil, err
+		}
 	}
 
-	return node, b.endpointDrafts(node)
-}
-
-// endpointDrafts дописывает незаписанные endpoint контроллера.
-func (b *treeBuilder) endpointDrafts(node *ControllerNode) error {
-	for _, d := range b.r.endpointDrafts.children(node.Id) {
-		if _, written := b.r.endpoints[d.Id]; written {
-			continue
-		}
-		endpoint := &EndpointNode{Node: draftNode(d), FullPath: node.fullPath(d.Values.Path)}
-		if err := endpoint.check(b.r.EndpointErrors(node.Id, d.Id, d.Values)); err != nil {
-			return err
-		}
-		node.Endpoints = append(node.Endpoints, endpoint)
-	}
-
-	return nil
+	return out, nil
 }
 
 // fullPath — полный путь endpoint с путём path в контроллере (путь контроллера по умолчанию — от имени).
 func (n *ControllerNode) fullPath(path string) string {
 	return models.ControllerPathOrDefault(n.Values.Name, n.Values.Path) + path
-}
-
-func (b *treeBuilder) endpoint(controller *ControllerNode, e *models.Endpoint) (*EndpointNode, error) {
-	// неизвестные типы — ошибки полей, их добавляет EndpointErrors
-	disk, err := e.Values()
-	if _, err := fieldErrors(err); err != nil {
-		return nil, err
-	}
-	node := &EndpointNode{Node: effective(&b.r.endpointDrafts, e.Id(), disk), FullPath: e.FullPath()}
-	if node.Draft {
-		node.FullPath = controller.fullPath(node.Values.Path)
-	}
-
-	return node, node.check(b.r.EndpointErrors(controller.Id, e.Id(), node.Values))
 }
 
 // fields — поля Dto dtoId в порядке кода, затем черновики в порядке создания.
@@ -571,7 +600,12 @@ func effective[V models.DraftValues](store *drafts[V], id uuid.UUID, disk V) Nod
 		node.Saved = &disk
 		return node
 	}
-	return Node[V]{id, disk, false, nil, &disk}
+	return diskNode(id, disk)
+}
+
+// diskNode — записанный узел без черновика.
+func diskNode[V models.DraftValues](id uuid.UUID, disk V) Node[V] {
+	return Node[V]{Id: id, Values: disk, Errors: models.FieldErrors{}, Saved: &disk}
 }
 
 // draftNode — узел со значениями черновика и ошибками его последней записи.
@@ -655,6 +689,14 @@ func sortByName[T any](items []T, name func(T) string) {
 	slices.SortStableFunc(items, func(a, b T) int {
 		return strings.Compare(strcase.ToKebab(name(a)), strcase.ToKebab(name(b)))
 	})
+}
+
+// sortedByName — копия items в порядке sortByName.
+func sortedByName[T any](items []T, name func(T) string) []T {
+	items = slices.Clone(items)
+	sortByName(items, name)
+
+	return items
 }
 
 func boolOrder(b bool) int {
